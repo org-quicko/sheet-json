@@ -14,9 +14,9 @@ TypeScript toolkit featuring spreadsheet-like data structure &amp; related utili
 npm install @org-quicko/sheet
 ```
 
-## Zod schemas and accessors
+## Zod schemas and utils
 
-`@org-quicko/sheet/zod` validates workbook JSON with [zod](https://zod.dev) and reads and updates it with getters and setters that have the same names as the generated class methods. It works on plain JSON and returns new objects, so the data can pass from a server to a browser as it is. Install `zod` to use it.
+`@org-quicko/sheet/zod` validates workbook JSON with [zod](https://zod.dev) and reads and updates it with utils: getters and setters that have the same names as the generated class methods. It works on plain JSON and returns new objects, so the data can pass from a server to a browser as it is. Install `zod` to use it.
 
 ```typescript
 import { z } from "zod";

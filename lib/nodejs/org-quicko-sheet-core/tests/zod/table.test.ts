@@ -3,7 +3,7 @@ import { z } from "zod";
 import { defineTable } from "../../src/zod";
 import { PaymentTable, PaymentRow, paymentTableJson } from "./fixtures";
 
-describe("row accessors", () => {
+describe("row utils", () => {
 	it("read a cell by its column name", () => {
 		const row = ["PAY-1", 150, null];
 

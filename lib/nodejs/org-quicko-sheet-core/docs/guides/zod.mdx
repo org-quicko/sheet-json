@@ -1,13 +1,13 @@
 ---
 title: "Validate and read workbook JSON with zod"
 sidebarTitle: "Zod"
-description: "Use @org-quicko/sheet/zod to validate workbook JSON with zod and to read and update it with getters and setters, without classes."
+description: "Use @org-quicko/sheet/zod to validate workbook JSON with zod and to read and update it with utils, without classes."
 ---
 
 The `@org-quicko/sheet/zod` entry point works on plain workbook JSON. It gives you:
 
 - a zod schema for each table, list, sheet and workbook that you define, and
-- getters and setters with the same names as the methods of the generated classes.
+- utils to read and update the data: getters and setters with the same names as the methods of the generated classes.
 
 Use it where class instances are a problem. For example, a React Server Component can send only plain JSON to a Client Component. With this entry point, the data stays JSON from end to end, and you still read cells by column name.
 
@@ -71,9 +71,9 @@ Blocks, sheets, list keys and object keys that a definition does not name are ac
 
 ## Read and update data
 
-Each getter and setter has the same name as the method of the generated class. The names come from `snake_case` to `PascalCase`: the column `paid_epoch` gives `getPaidEpoch` and `setPaidEpoch`.
+Each util has the same name as the method of the generated class. The names come from `snake_case` to `PascalCase`: the column `paid_epoch` gives `getPaidEpoch` and `setPaidEpoch`.
 
-| Part | Getter | Setter | Generated class method |
+| Part | Getter util | Setter util | Generated class method |
 |---|---|---|---|
 | Workbook | `getSummarySheet(workbook)` | `setSummarySheet(workbook, sheet)` | `getSummarySheet()` |
 | Sheet | `getPaymentTable(sheet)` | `setPaymentTable(sheet, table)` | `getPaymentTable()` |
@@ -89,11 +89,11 @@ PaymentRow.getAmount(first); // 150
 SettingsList.getCurrency(SummarySheet.getSettingsList(sheet!)!); // "INR"
 ```
 
-A table definition also has `getRows`, `getRow`, `addRow`, `replaceRow` and `removeRow`. `getRow`, `replaceRow` and `removeRow` throw a `RangeError` for an index that is out of bounds, as `Table` does. `PaymentRow.create({ reference: "PAY-3", amount: 10 })` makes a row in header order, with `null` for a column that has no value.
+A table definition also has the row utils `getRows`, `getRow`, `addRow`, `replaceRow` and `removeRow`. `getRow`, `replaceRow` and `removeRow` throw a `RangeError` for an index that is out of bounds, as `Table` does. `PaymentRow.create({ reference: "PAY-3", amount: 10 })` makes a row in header order, with `null` for a column that has no value.
 
 ## Setters return new objects
 
-No function changes the object that it gets. A setter returns a new row, table, list, sheet or workbook. This makes the results safe to keep in React state or in a query cache: a new object is a new reference, so React renders again.
+No util changes the object that it gets. A setter returns a new row, table, list, sheet or workbook. This makes the results safe to keep in React state or in a query cache: a new object is a new reference, so React renders again.
 
 To change one cell, set it at each level:
 
