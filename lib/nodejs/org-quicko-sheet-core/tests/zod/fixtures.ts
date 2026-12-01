@@ -1,24 +1,44 @@
 import { z } from "zod";
-import { defineList, defineSheet, defineTable, defineWorkbook } from "../../src/zod";
+import { defineItem, defineRow, listSchema, sheetSchema, tableSchema, workbookSchema } from "../../src/zod";
 
-export const PaymentTable = defineTable("payment_table", {
+// The same shapes the generator emits as classes, written as zod schemas.
+export const PaymentRow = defineRow({
 	reference: z.string(),
 	amount: z.number(),
 	paid_epoch: z.number().nullable(),
 });
-export const PaymentRow = PaymentTable.row;
 
-export const SettingsList = defineList("settings_list", {
+export const SettingsItem = defineItem({
 	currency: z.string(),
 	max_retries: z.number(),
 });
 
-export const SummarySheet = defineSheet("summary_sheet", [PaymentTable, SettingsList]);
-export const ReportWorkbook = defineWorkbook("report_workbook", [SummarySheet]);
+export const paymentTableSchema = tableSchema.extend({
+	name: z.literal("payment_table"),
+	rows: z.array(PaymentRow.schema),
+});
+
+export const settingsListSchema = listSchema.extend({
+	name: z.literal("settings_list"),
+	items: z.array(SettingsItem.schema),
+});
+
+export const summarySheetSchema = sheetSchema.extend({
+	name: z.literal("summary_sheet"),
+	blocks: z.array(z.discriminatedUnion("name", [paymentTableSchema, settingsListSchema])),
+});
+
+export const reportWorkbookSchema = workbookSchema.extend({
+	name: z.literal("report_workbook"),
+	sheets: z.array(summarySheetSchema),
+});
+
+export type PaymentTable = z.infer<typeof paymentTableSchema>;
+export type SummarySheet = z.infer<typeof summarySheetSchema>;
 
 export const paymentTableJson = () => ({
 	"@entity": "table" as const,
-	name: "payment_table",
+	name: "payment_table" as const,
 	metadata: {},
 	header: ["reference", "amount", "paid_epoch"],
 	rows: [
@@ -29,21 +49,21 @@ export const paymentTableJson = () => ({
 
 export const settingsListJson = () => ({
 	"@entity": "list" as const,
-	name: "settings_list",
+	name: "settings_list" as const,
 	metadata: {},
 	items: [{ currency: "INR" }, { max_retries: 3 }] as Record<string, string | number>[],
 });
 
 export const summarySheetJson = (blocks: object[] = [paymentTableJson(), settingsListJson()]) => ({
 	"@entity": "sheet" as const,
-	name: "summary_sheet",
+	name: "summary_sheet" as const,
 	metadata: {},
 	blocks,
 });
 
 export const reportJson = () => ({
 	"@entity": "workbook" as const,
-	name: "report_workbook",
+	name: "report_workbook" as const,
 	metadata: {},
 	sheets: [summarySheetJson()],
 });

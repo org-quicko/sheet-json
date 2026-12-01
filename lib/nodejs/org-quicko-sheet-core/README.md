@@ -16,17 +16,18 @@ npm install @org-quicko/sheet
 
 ## Zod schemas and utils
 
-`@org-quicko/sheet/zod` validates workbook JSON with [zod](https://zod.dev) and reads and updates it with utils: getters and setters that have the same names as the generated class methods. It works on plain JSON and returns new objects, so the data can pass from a server to a browser as it is. Install `zod` to use it.
+`@org-quicko/sheet/zod` has the same structure as the classes, for plain JSON. `tableSchema`, `listSchema`, `sheetSchema` and `workbookSchema` validate workbook JSON with [zod](https://zod.dev). `TableUtils`, `ListUtils`, `SheetUtils` and `WorkbookUtils` have the same methods as the classes, and return new objects, so the data can pass from a server to a browser as it is. Install `zod` to use it.
 
 ```typescript
 import { z } from "zod";
-import { defineTable } from "@org-quicko/sheet/zod";
+import { TableUtils, defineRow, tableSchema } from "@org-quicko/sheet/zod";
 
-const PaymentTable = defineTable("payment_table", { reference: z.string(), amount: z.number() });
+const PaymentRow = defineRow({ reference: z.string(), amount: z.number() });
+const paymentTableSchema = tableSchema.extend({ name: z.literal("payment_table"), rows: z.array(PaymentRow.schema) });
 
-const table = PaymentTable.parse(json);
-const row = PaymentTable.row.setAmount(PaymentTable.getRow(table, 0), 175);
-PaymentTable.row.getAmount(row); // 175
+const table = paymentTableSchema.parse(json);
+const row = PaymentRow.setAmount(TableUtils.getRow(table, 0), 175);
+PaymentRow.getAmount(row); // 175
 ```
 
 See [docs/guides/zod.mdx](docs/guides/zod.mdx).

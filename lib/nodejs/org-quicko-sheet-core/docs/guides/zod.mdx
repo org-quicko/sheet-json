@@ -1,15 +1,20 @@
 ---
 title: "Validate and read workbook JSON with zod"
 sidebarTitle: "Zod"
-description: "Use @org-quicko/sheet/zod to validate workbook JSON with zod and to read and update it with utils, without classes."
+description: "Use @org-quicko/sheet/zod to validate workbook JSON with zod schemas and to read and update it with utils, without classes."
 ---
 
-The `@org-quicko/sheet/zod` entry point works on plain workbook JSON. It gives you:
+The `@org-quicko/sheet/zod` entry point works on plain workbook JSON. It has the same structure as the class library:
 
-- a zod schema for each table, list, sheet and workbook that you define, and
-- utils to read and update the data: getters and setters with the same names as the methods of the generated classes.
+| Classes (`@org-quicko/sheet`) | Zod (`@org-quicko/sheet/zod`) |
+|---|---|
+| `Table`, `List`, `Sheet`, `Workbook` | `tableSchema`, `listSchema`, `sheetSchema`, `workbookSchema` |
+| A generated class that extends `Table` | A schema that extends `tableSchema` |
+| A generated row class: `getPaidEpoch()`, `setPaidEpoch()` | `defineRow(columns)`: `getPaidEpoch(row)`, `setPaidEpoch(row, value)` |
+| A generated list class: `valueOfCurrency()`, `addCurrency()` | `defineItem(items)`: `valueOfCurrency(list)`, `addCurrency(list, value)` |
+| `table.getRow(0)`, `sheet.getBlock("payment_table")` | `TableUtils.getRow(table, 0)`, `SheetUtils.getBlock(sheet, "payment_table")` |
 
-Use it where class instances are a problem. For example, a React Server Component can send only plain JSON to a Client Component. With this entry point, the data stays JSON from end to end, and you still read cells by column name.
+Use it where class instances are a problem. For example, a React Server Component can send only plain JSON to a Client Component. With this entry point, the data stays JSON from end to end.
 
 The entry point does not load `class-transformer`, `class-validator`, `reflect-metadata` or `xlsx`.
 
@@ -21,99 +26,109 @@ The entry point does not load `class-transformer`, `class-validator`, `reflect-m
 npm install @org-quicko/sheet zod
 ```
 
-## Define a workbook
+## Define the schemas
 
-Define each table and list with the zod schema of its values. Write table columns in header order.
+Define each row and list item, then extend the bean schemas, as the generator extends the classes. Write row columns in header order.
 
 ```typescript
 import { z } from "zod";
-import { defineList, defineSheet, defineTable, defineWorkbook } from "@org-quicko/sheet/zod";
+import { defineItem, defineRow, listSchema, sheetSchema, tableSchema, workbookSchema } from "@org-quicko/sheet/zod";
 
-export const PaymentTable = defineTable("payment_table", {
+export const PaymentRow = defineRow({
 	reference: z.string(),
 	amount: z.number(),
 	paid_epoch: z.number().nullable(),
 });
-export const PaymentRow = PaymentTable.row;
 
-export const SettingsList = defineList("settings_list", {
+export const SettingsItem = defineItem({
 	currency: z.string(),
 });
 
-export const SummarySheet = defineSheet("summary_sheet", [PaymentTable, SettingsList]);
-export const ReportWorkbook = defineWorkbook("report_workbook", [SummarySheet]);
+export const paymentTableSchema = tableSchema.extend({
+	name: z.literal("payment_table"),
+	rows: z.array(PaymentRow.schema),
+});
+
+export const settingsListSchema = listSchema.extend({
+	name: z.literal("settings_list"),
+	items: z.array(SettingsItem.schema),
+});
+
+export const summarySheetSchema = sheetSchema.extend({
+	name: z.literal("summary_sheet"),
+	blocks: z.array(z.discriminatedUnion("name", [paymentTableSchema, settingsListSchema])),
+});
+
+export const reportWorkbookSchema = workbookSchema.extend({
+	name: z.literal("report_workbook"),
+	sheets: z.array(summarySheetSchema),
+});
+
+export type PaymentTable = z.infer<typeof paymentTableSchema>;
+export type SummarySheet = z.infer<typeof summarySheetSchema>;
 ```
 
+As in a generated sheet class, a sheet schema finds the schema of each block by its `name`.
+
 <Warning>
-A table column name must not look like an array index, such as `2024`. JavaScript moves such keys to the front of an object, so the column order would be lost. `defineTable` throws an error for such a name.
+A row column name must not look like an array index, such as `2024`. JavaScript moves such keys to the front of an object, so the column order would be lost. `defineRow` throws an error for such a name.
 </Warning>
 
 ## Validate JSON
 
-`parse` throws a `ZodError` if the JSON does not match. Use `schema.safeParse` to get the result without an exception.
+`parse` throws a `ZodError` if the JSON does not match. Use `safeParse` to get the result without an exception.
 
 ```typescript
-const workbook = ReportWorkbook.parse(await response.json());
+const workbook = reportWorkbookSchema.parse(await response.json());
 
-const result = PaymentTable.schema.safeParse(json);
+const result = reportWorkbookSchema.safeParse(json);
 if (!result.success) {
-	console.error(result.error.issues); // path such as ["rows", 1, 1]
+	console.error(result.error.issues); // path such as ["sheets", 0, "blocks", 0, "rows", 1, 1]
 }
 ```
 
-The schemas check these items:
-
-- The `@entity` and `name` of each part. Names match without regard to case, as in `Sheet.getBlock`.
-- The header of a table starts with the defined columns, in the same order. A table can have more columns after them.
-- Each cell, and each list value with a defined key, matches its zod schema.
-
-Blocks, sheets, list keys and object keys that a definition does not name are accepted and kept.
-
 ## Read and update data
 
-Each util has the same name as the method of the generated class. The names come from `snake_case` to `PascalCase`: the column `paid_epoch` gives `getPaidEpoch` and `setPaidEpoch`.
-
-| Part | Getter util | Setter util | Generated class method |
-|---|---|---|---|
-| Workbook | `getSummarySheet(workbook)` | `setSummarySheet(workbook, sheet)` | `getSummarySheet()` |
-| Sheet | `getPaymentTable(sheet)` | `setPaymentTable(sheet, table)` | `getPaymentTable()` |
-| Row | `getPaidEpoch(row)` | `setPaidEpoch(row, value)` | `getPaidEpoch()`, `setPaidEpoch(value)` |
-| List | `getCurrency(list)` | `setCurrency(list, value)` | `valueOfCurrency()`, `addCurrency(value)` |
+The utils have the same method names as the classes. Each util takes the JSON as its first argument.
 
 ```typescript
-const sheet = ReportWorkbook.getSummarySheet(workbook); // null if missing
-const table = SummarySheet.getPaymentTable(sheet!);
-const first = PaymentTable.getRow(table!, 0);
+import { SheetUtils, TableUtils, WorkbookUtils } from "@org-quicko/sheet/zod";
+
+const sheet = WorkbookUtils.getSheet<SummarySheet>(workbook, "summary_sheet"); // null if missing
+const table = SheetUtils.getBlock<PaymentTable>(sheet!, "payment_table");
+const first = TableUtils.getRow(table!, 0);
 
 PaymentRow.getAmount(first); // 150
-SettingsList.getCurrency(SummarySheet.getSettingsList(sheet!)!); // "INR"
+SettingsItem.valueOfCurrency(SheetUtils.getBlock(sheet!, "settings_list")!); // "INR"
 ```
 
-A table definition also has the row utils `getRows`, `getRow`, `addRow`, `replaceRow` and `removeRow`. `getRow`, `replaceRow` and `removeRow` throw a `RangeError` for an index that is out of bounds, as `Table` does. `PaymentRow.create({ reference: "PAY-3", amount: 10 })` makes a row in header order, with `null` for a column that has no value.
+| Utils | Methods, as in the class |
+|---|---|
+| `TableUtils` | `getHeader`, `getRows`, `getRow`, `addRow`, `addRows`, `popRow`, `replaceRow`, `removeRow`, `getColumns`, `length` |
+| `ListUtils` | `getItems`, `getItem`, `addItem`, `addItems`, `replaceItem`, `removeItem`, `length` |
+| `SheetUtils` | `getBlocks`, `getBlock`, `addBlock`, `replaceBlock`, `removeBlock`, `length` |
+| `WorkbookUtils` | `getSheets`, `getSheet`, `addSheet`, `replaceSheet`, `removeSheet`, `length` |
 
-## Setters return new objects
+The utils behave as the class methods do:
 
-No util changes the object that it gets. A setter returns a new row, table, list, sheet or workbook. This makes the results safe to keep in React state or in a query cache: a new object is a new reference, so React renders again.
+- Names and keys match without regard to case.
+- `getRow`, `getBlock` and `getSheet` throw a `RangeError` for an index that is out of bounds. `getBlock` and `getSheet` return `null` for a name that is missing.
+- `replaceBlock`, `replaceSheet` and `replaceItem` do nothing when no child has the name.
+- `removeSheet` throws a `RangeError` when no sheet has the name.
 
-To change one cell, set it at each level:
+## Utils return new objects
+
+No util changes the object that it gets. A util that changes data returns a new row, table, list, sheet or workbook. This makes the results safe to keep in React state or in a query cache: a new object is a new reference, so React renders again.
+
+To change one cell, replace it at each level:
 
 ```typescript
-const row = PaymentRow.setAmount(PaymentTable.getRow(table, 0), 175);
-const updated = ReportWorkbook.setSummarySheet(
+const row = PaymentRow.setAmount(TableUtils.getRow(table, 0), 175);
+const updated = WorkbookUtils.replaceSheet(
 	workbook,
-	SummarySheet.setPaymentTable(sheet, PaymentTable.replaceRow(table, 0, row)),
+	SheetUtils.replaceBlock(sheet, TableUtils.replaceRow(table, 0, row)),
 );
 // `workbook` still has the old amount.
-```
-
-A sheet or workbook setter replaces the child with the same name. If there is no such child, the setter adds it. A list setter does the same for the item with the same key.
-
-## Create empty parts
-
-`create()` gives an empty part that its own schema accepts. As in the generated class constructors, a sheet gets an empty copy of each defined block, and a workbook gets an empty copy of each defined sheet.
-
-```typescript
-const empty = ReportWorkbook.create();
 ```
 
 ## Use with the classes
@@ -123,9 +138,5 @@ The JSON is the same JSON that the classes read and write, so you can use both:
 ```typescript
 import { instanceToPlain } from "class-transformer";
 
-const json = ReportWorkbook.parse(instanceToPlain(generatedWorkbook, { excludeExtraneousValues: true }));
+const json = reportWorkbookSchema.parse(instanceToPlain(generatedWorkbook, { excludeExtraneousValues: true }));
 ```
-
-## Generic schemas
-
-The entry point also exports schemas that accept any workbook, sheet or block, and their types: `workbookJsonSchema`, `sheetJsonSchema`, `blockJsonSchema`, `tableJsonSchema`, `listJsonSchema`, `WorkbookJson`, `SheetJson`, `TableJson`, `ListJson` and `Row`.
