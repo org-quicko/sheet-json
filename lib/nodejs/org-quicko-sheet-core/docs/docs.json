@@ -45,7 +45,8 @@
               "guides/working-with-tables",
               "guides/working-with-lists",
               "guides/xlsx-import-export",
-              "guides/metadata"
+              "guides/metadata",
+              "guides/zod"
             ]
           }
         ]

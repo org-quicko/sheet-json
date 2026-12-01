@@ -1,6 +1,6 @@
 {
 	"name": "@org-quicko/sheet",
-	"version": "2.0.0",
+	"version": "2.1.0",
 	"description": "TypeScript toolkit featuring spreadsheet-like data structure & related utilities for modern internet applications.",
 	"author": "Quicko <developer@quicko.org.in>",
 	"main": "dist/cjs/index.cjs",
@@ -35,6 +35,11 @@
 			"require": "./dist/cjs/beans/*.cjs",
 			"import": "./dist/esm/beans/*.js",
 			"types": "./dist/types/beans/*.d.ts"
+		},
+		"./zod": {
+			"require": "./dist/cjs/zod/index.cjs",
+			"import": "./dist/esm/zod/index.js",
+			"types": "./dist/types/src/zod/index.d.ts"
 		}
 	},
 	"typesVersions": {
@@ -44,6 +49,9 @@
 			],
 			"./beans": [
 				"./dist/types/src/beans/index.d.ts"
+			],
+			"./zod": [
+				"./dist/types/src/zod/index.d.ts"
 			]
 		}
 	},
@@ -61,6 +69,14 @@
 		"tslib": "^2.9.1",
 		"xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
 	},
+	"peerDependencies": {
+		"zod": "^4.1.0"
+	},
+	"peerDependenciesMeta": {
+		"zod": {
+			"optional": true
+		}
+	},
 	"devDependencies": {
 		"@rollup/plugin-commonjs": "^29.0.3",
 		"@rollup/plugin-node-resolve": "^16.0.3",
@@ -77,6 +93,7 @@
 		"ts-node": "^10.9.2",
 		"typescript": "^6.0.3",
 		"typescript-native": "npm:typescript@^7.0.2",
-		"vitest": "^5.1.0"
+		"vitest": "^5.1.0",
+		"zod": "^4.6.7"
 	}
 }
