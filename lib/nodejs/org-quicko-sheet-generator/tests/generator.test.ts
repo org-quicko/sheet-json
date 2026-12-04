@@ -254,6 +254,22 @@ describe("ZodObjectGeneratorUtil", () => {
 		expect(SummaryItem.valueOfTotalOrders(list)).toBe(1);
 	});
 
+	it("generates a util per bean with the typed methods of the generated classes", async () => {
+		const { OrdersWorkbook, OrdersWorkbookUtil, OrdersSheetUtil, OrdersTableUtil, SummaryListUtil } = await generateOrders();
+		const workbook = OrdersWorkbook.parse(ORDERS_JSON);
+
+		const sheet = OrdersWorkbookUtil.getOrdersSheet(workbook);
+		const table = OrdersSheetUtil.getOrdersTable(sheet);
+		const list = OrdersSheetUtil.getSummaryList(sheet);
+
+		expect(OrdersTableUtil.getRow(table, 0)).toEqual(["ORD-1", 250.5, true]);
+		expect(SummaryListUtil.valueOfGeneratedBy(list)).toBe("system");
+		expect(OrdersTableUtil.addRow(table, ["ORD-2", 10, false]).rows).toHaveLength(2);
+		expect(SummaryListUtil.valueOfTotalOrders(SummaryListUtil.addTotalOrders({ ...list, items: [] }, 5))).toBe(5);
+		expect(OrdersWorkbookUtil.addOrdersSheet(workbook, sheet).sheets).toHaveLength(2);
+		expect(workbook).toEqual(ORDERS_JSON);
+	});
+
 	it("limits string enums and allows null for nullable fields from an Excel definition", async () => {
 		const file = writeExcelDefinition([
 			["orders_table"],

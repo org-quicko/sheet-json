@@ -14,6 +14,9 @@ const CORE_ZOD_TYPES = ["JSONArray", "JSONObject", "JSONValue"];
  *
  * It writes the same folders and names as `ObjectGeneratorUtil`. Each bean is a zod schema
  * and a type with the same name: `OrdersTable.parse(json)` returns an `OrdersTable`.
+ * Next to each bean, a util such as `OrdersSheetUtil` has the typed methods of the generated
+ * class, such as `getOrdersTable(sheet)`. Each util method returns a new object and does not
+ * change the object it gets.
  * It writes no mixins, because zod beans do not use `class-transformer`.
  */
 export class ZodObjectGeneratorUtil {
@@ -108,10 +111,15 @@ export class ZodObjectGeneratorUtil {
 		const className = this.className(name, "Workbook");
 		const sheets = sheetSchemas.map((sheetSchema) => {
 			const sheetName = GeneratorUtil.getFirstEnum(sheetSchema, "name");
-			return { className: this.className(sheetName, "Sheet"), importPath: `../sheets/${GeneratorUtil.toKebabCase(sheetName)}` };
+			return { name: sheetName, className: this.className(sheetName, "Sheet"), importPath: `../sheets/${GeneratorUtil.toKebabCase(sheetName)}` };
 		});
+		const methods = sheets.map(
+			(sheet) => `    get${this.methodName(sheet.name)}: (workbook: ${className}) => WorkbookUtils.getSheet<${sheet.className}>(workbook, ${GeneratorUtil.quote(sheet.name)}),
 
-		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Workbook } from '@org-quicko/sheet/zod';
+    add${this.methodName(sheet.name)}: (workbook: ${className}, sheet: ${sheet.className}) => WorkbookUtils.addSheet(workbook, sheet),`,
+		);
+
+		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Workbook, WorkbookUtils } from '@org-quicko/sheet/zod';
 import { z } from 'zod';
 ${sheets.map((sheet) => `import { ${sheet.className} } from '${sheet.importPath}/${sheet.className}';`).join("\n")}
 
@@ -121,7 +129,7 @@ export const ${className} = Workbook.extend({
 });
 
 export type ${className} = z.infer<typeof ${className}>;
-`;
+${this.util(className, methods)}`;
 		FileUtil.write(path.join(workbookDir, `${className}.ts`), content);
 	}
 
@@ -129,8 +137,13 @@ export type ${className} = z.infer<typeof ${className}>;
 		const name = GeneratorUtil.getFirstEnum(sheetSchema, "name");
 		const className = this.className(name, "Sheet");
 		const imports = blocks.map((block) => `import { ${block.className} } from '../../${this.blockDir(block)}/${block.className}';`);
+		const methods = blocks.map(
+			(block) => `    get${this.methodName(block.name)}: (sheet: ${className}) => SheetUtils.getBlock<${block.className}>(sheet, ${GeneratorUtil.quote(block.name)}),
 
-		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Sheet } from '@org-quicko/sheet/zod';
+    add${this.methodName(block.name)}: (sheet: ${className}, ${block.entity}: ${block.className}) => SheetUtils.addBlock(sheet, ${block.entity}),`,
+		);
+
+		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Sheet, SheetUtils } from '@org-quicko/sheet/zod';
 import { z } from 'zod';
 ${[...new Set(imports)].join("\n")}
 
@@ -140,7 +153,7 @@ export const ${className} = Sheet.extend({
 });
 
 export type ${className} = z.infer<typeof ${className}>;
-`;
+${this.util(className, methods)}`;
 		FileUtil.write(path.join(sheetsDir, GeneratorUtil.toKebabCase(name), `${className}.ts`), content);
 	}
 
@@ -158,7 +171,12 @@ export const ${rowClassName} = defineRow({
 ${columns.join("\n")}
 });
 `;
-		const table = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Table } from '@org-quicko/sheet/zod';
+		const methods = [
+			`    getRow: (table: ${block.className}, index: number) => TableUtils.getRow(table, index),`,
+			`    addRow: (table: ${block.className}, row: Row) => TableUtils.addRow(table, row),`,
+			`    replaceRow: (table: ${block.className}, index: number, row: Row) => TableUtils.replaceRow(table, index, row),`,
+		];
+		const table = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Row, Table, TableUtils } from '@org-quicko/sheet/zod';
 import { z } from 'zod';
 import { ${rowClassName} } from './${rowClassName}';
 
@@ -168,7 +186,7 @@ export const ${block.className} = Table.extend({
 });
 
 export type ${block.className} = z.infer<typeof ${block.className}>;
-`;
+${this.util(block.className, methods)}`;
 		const directory = path.join(tablesDir, block.isCommon ? "common" : "", GeneratorUtil.toKebabCase(block.name));
 		FileUtil.write(path.join(directory, `${rowClassName}.ts`), row);
 		FileUtil.write(path.join(directory, `${block.className}.ts`), table);
@@ -178,6 +196,11 @@ export type ${block.className} = z.infer<typeof ${block.className}>;
 		const itemClassName = block.className.replace(/List$/, "Item");
 		const properties: Record<string, JsonSchema> = block.schema.properties?.items?.items?.properties ?? {};
 		const items = Object.entries(properties).map(([key, valueSchema]) => `    ${GeneratorUtil.quote(key)}: ${this.toZod(valueSchema)},`);
+		const methods = Object.keys(properties).map(
+			(key) => `    valueOf${this.methodName(key)}: (list: ${block.className}) => ${itemClassName}.valueOf${this.methodName(key)}(list),
+
+    add${this.methodName(key)}: (list: ${block.className}, value: Parameters<typeof ${itemClassName}.add${this.methodName(key)}>[1]) => ${itemClassName}.add${this.methodName(key)}(list, value),`,
+		);
 
 		const content =
 			items.length === 0
@@ -203,7 +226,7 @@ export const ${block.className} = List.extend({
 });
 
 export type ${block.className} = z.infer<typeof ${block.className}>;
-`;
+${this.util(block.className, methods)}`;
 		const directory = path.join(listsDir, block.isCommon ? "common" : "", GeneratorUtil.toKebabCase(block.name));
 		FileUtil.write(path.join(directory, `${block.className}.ts`), content);
 	}
@@ -215,6 +238,28 @@ export type ${block.className} = z.infer<typeof ${block.className}>;
 
 	private static blockDir(block: Block): string {
 		return `${block.entity === "table" ? "tables" : "lists"}${block.isCommon ? "/common" : ""}/${GeneratorUtil.toKebabCase(block.name)}`;
+	}
+
+	/**
+	 * Writes the util of one bean, such as `OrdersSheetUtil`, or nothing if it has no methods.
+	 */
+	private static util(className: string, methods: string[]): string {
+		if (methods.length === 0) {
+			return "";
+		}
+		return `
+/**
+ * The methods of the generated \`${className}\` class, for its plain JSON.
+ * No method changes the object it gets. A method that changes data returns a new object.
+ */
+export const ${className}Util = {
+${methods.join("\n\n")}
+};
+`;
+	}
+
+	private static methodName(name: string): string {
+		return GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(name));
 	}
 
 	private static className(name: string, suffix: string): string {
