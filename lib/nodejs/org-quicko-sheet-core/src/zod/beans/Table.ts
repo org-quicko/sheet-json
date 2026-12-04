@@ -1,20 +1,20 @@
 import { z } from "zod";
-import { baseObjectSchema } from "./BaseObject";
-import { rowSchema } from "./Row";
+import { BaseObject } from "./BaseObject";
+import { Row } from "./Row";
 
 /**
  * Accepts any table block, like `Table`.
  *
  * Extend it for one table, as a generated table class extends `Table`:
- * `tableSchema.extend({ name: z.literal("payment_table"), rows: z.array(PaymentRow.schema) })`.
+ * `Table.extend({ name: z.literal("payment_table"), rows: z.array(PaymentRow.schema) })`.
  */
-export const tableSchema = baseObjectSchema.extend({
+export const Table = BaseObject.extend({
 	"@entity": z.literal("table"),
 	header: z.array(z.string()),
-	rows: z.array(rowSchema),
+	rows: z.array(Row),
 });
 
 /**
  * A table block as plain JSON.
  */
-export type TableJson = z.infer<typeof tableSchema>;
+export type Table = z.infer<typeof Table>;

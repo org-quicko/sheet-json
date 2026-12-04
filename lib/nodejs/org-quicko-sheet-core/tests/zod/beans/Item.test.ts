@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { SettingsItem, settingsListJson, settingsListSchema } from "../fixtures";
+import { SettingsItem, settingsListJson, SettingsList } from "../fixtures";
 
 describe("defineItem", () => {
-	const settings = () => settingsListSchema.parse(settingsListJson());
+	const settings = () => SettingsList.parse(settingsListJson());
 
 	it("reads a value by its key, without regard to case, like a generated list class", () => {
 		const list = { ...settings(), items: [{ CURRENCY: "USD" }] };

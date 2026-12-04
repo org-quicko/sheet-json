@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { SheetUtils, TableUtils, WorkbookUtils } from "../../../src/zod";
-import { PaymentRow, PaymentTable, SummarySheet, reportJson, reportWorkbookSchema, summarySheetJson, summarySheetSchema } from "../fixtures";
+import { PaymentRow, PaymentTable, SummarySheet, reportJson, ReportWorkbook, summarySheetJson } from "../fixtures";
 
 describe("WorkbookUtils", () => {
-	const workbook = () => reportWorkbookSchema.parse(reportJson());
+	const workbook = () => ReportWorkbook.parse(reportJson());
 
 	it("gets a sheet by its name, without regard to case, or by its index, like Workbook.getSheet", () => {
 		expect(WorkbookUtils.getSheet(workbook(), "Summary_Sheet")?.name).toBe("summary_sheet");
@@ -26,7 +26,7 @@ describe("WorkbookUtils", () => {
 	});
 
 	it("adds and removes sheets, and throws for a name it does not have, like Workbook.removeSheet", () => {
-		const added = WorkbookUtils.addSheet(workbook(), summarySheetSchema.parse(summarySheetJson([])));
+		const added = WorkbookUtils.addSheet(workbook(), SummarySheet.parse(summarySheetJson([])));
 
 		expect(WorkbookUtils.length(added)).toBe(2);
 		expect(WorkbookUtils.length(WorkbookUtils.removeSheet(workbook(), "summary_sheet"))).toBe(0);

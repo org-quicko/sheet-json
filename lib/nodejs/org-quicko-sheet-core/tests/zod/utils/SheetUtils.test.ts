@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { SheetUtils, TableUtils } from "../../../src/zod";
-import { PaymentTable, paymentTableJson, settingsListJson, summarySheetJson, summarySheetSchema } from "../fixtures";
+import { PaymentTable, paymentTableJson, settingsListJson, summarySheetJson, SummarySheet } from "../fixtures";
 
 describe("SheetUtils", () => {
-	const sheet = () => summarySheetSchema.parse(summarySheetJson());
+	const sheet = () => SummarySheet.parse(summarySheetJson());
 
 	it("gets a block by its name, without regard to case, or by its index, like Sheet.getBlock", () => {
 		expect(SheetUtils.getBlock(sheet(), "PAYMENT_TABLE")?.name).toBe("payment_table");
@@ -18,11 +18,11 @@ describe("SheetUtils", () => {
 		const replaced = SheetUtils.replaceBlock(sheet(), emptyTable);
 
 		expect(TableUtils.length(SheetUtils.getBlock<PaymentTable>(replaced, "payment_table")!)).toBe(0);
-		expect(SheetUtils.replaceBlock(summarySheetSchema.parse(summarySheetJson([])), emptyTable)).toEqual(summarySheetSchema.parse(summarySheetJson([])));
+		expect(SheetUtils.replaceBlock(SummarySheet.parse(summarySheetJson([])), emptyTable)).toEqual(SummarySheet.parse(summarySheetJson([])));
 	});
 
 	it("adds and removes blocks without changing the given sheet", () => {
-		const original = summarySheetSchema.parse(summarySheetJson([paymentTableJson()]));
+		const original = SummarySheet.parse(summarySheetJson([paymentTableJson()]));
 
 		const added = SheetUtils.addBlock(original, settingsListJson());
 		const removed = SheetUtils.removeBlock(original, "payment_table");

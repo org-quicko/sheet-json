@@ -5,27 +5,33 @@ import { describe, expect, it } from "vitest";
 import { Block } from "../../../src/beans/Block";
 import { Sheet } from "../../../src/beans/Sheet";
 import { Table } from "../../../src/beans/Table";
-import { Workbook } from "../../../src/beans/Workbook";
-import { SheetUtils, TableUtils, WorkbookUtils, workbookSchema } from "../../../src/zod";
-import { PaymentRow, PaymentTable, SummarySheet, paymentTableJson, reportJson, reportWorkbookSchema, summarySheetJson } from "../fixtures";
+import { Workbook as WorkbookClass } from "../../../src/beans/Workbook";
+import { SheetUtils, TableUtils, WorkbookUtils, Workbook } from "../../../src/zod";
+import { PaymentRow, PaymentTable, SummarySheet, paymentTableJson, reportJson, ReportWorkbook, summarySheetJson } from "../fixtures";
 
 const amountOfFirstPayment = (json: unknown) => {
-	const workbook = reportWorkbookSchema.parse(json);
+	const workbook = ReportWorkbook.parse(json);
 	const sheet = WorkbookUtils.getSheet<SummarySheet>(workbook, "summary_sheet")!;
 	const table = SheetUtils.getBlock<PaymentTable>(sheet, "payment_table")!;
 	return PaymentRow.getAmount(TableUtils.getRow(table, 0));
 };
 
-describe("workbookSchema", () => {
+describe("Workbook", () => {
 	it("accepts any workbook", () => {
-		expect(workbookSchema.safeParse(reportJson()).success).toBe(true);
+		expect(Workbook.safeParse(reportJson()).success).toBe(true);
+	});
+
+	it("keeps the keys that the class gets from the core BaseObject", () => {
+		const workbook = { ...reportJson(), id: "wb_1", created_at: 1700000000000 };
+
+		expect(Workbook.parse(workbook)).toMatchObject({ id: "wb_1", created_at: 1700000000000 });
 	});
 
 	it("checks each cell of an extended workbook and names its path", () => {
 		const table = paymentTableJson();
 		table.rows[0][1] = "free";
 
-		const result = reportWorkbookSchema.safeParse({ ...reportJson(), sheets: [summarySheetJson([table])] });
+		const result = ReportWorkbook.safeParse({ ...reportJson(), sheets: [summarySheetJson([table])] });
 
 		expect(result.success).toBe(false);
 		expect(result.error?.issues[0].path).toEqual(["sheets", 0, "blocks", 0, "rows", 0, 1]);
@@ -34,13 +40,13 @@ describe("workbookSchema", () => {
 	it("rejects a block that an extended sheet does not list, like a generated sheet class", () => {
 		const notes = { "@entity": "list", name: "notes_list", metadata: {}, items: [] };
 
-		expect(reportWorkbookSchema.safeParse({ ...reportJson(), sheets: [summarySheetJson([notes])] }).success).toBe(false);
+		expect(ReportWorkbook.safeParse({ ...reportJson(), sheets: [summarySheetJson([notes])] }).success).toBe(false);
 	});
 
 	it("survives JSON.stringify, so it can pass between server and browser as is", () => {
-		const workbook = reportWorkbookSchema.parse(reportJson());
+		const workbook = ReportWorkbook.parse(reportJson());
 
-		expect(reportWorkbookSchema.parse(JSON.parse(JSON.stringify(workbook)))).toEqual(workbook);
+		expect(ReportWorkbook.parse(JSON.parse(JSON.stringify(workbook)))).toEqual(workbook);
 	});
 });
 
@@ -56,13 +62,13 @@ class SummarySheetClass extends Sheet {
 }
 
 @Reflect.metadata("name", "report_workbook")
-class ReportWorkbookClass extends Workbook {
+class ReportWorkbookClass extends WorkbookClass {
 	@Expose()
 	@Type(() => Sheet, { keepDiscriminatorProperty: true, discriminator: { property: "name", subTypes: [{ value: SummarySheetClass, name: "summary_sheet" }] } })
 	override sheets: Array<Sheet> = new Array<Sheet>();
 }
 
-describe("workbookSchema with the generated classes", () => {
+describe("Workbook with the generated classes", () => {
 	it("reads the JSON that the classes write", () => {
 		const table = new PaymentTableClass();
 		table.setHeader(new JSONArray(["reference", "amount", "paid_epoch"]));
@@ -76,7 +82,7 @@ describe("workbookSchema with the generated classes", () => {
 	});
 
 	it("gives JSON that the classes read", () => {
-		const instance = plainToInstance(ReportWorkbookClass, reportWorkbookSchema.parse(reportJson()));
+		const instance = plainToInstance(ReportWorkbookClass, ReportWorkbook.parse(reportJson()));
 
 		const table = instance.getSheet("summary_sheet")!.getBlock("payment_table") as Table;
 		expect(table.getRow(1)).toEqual(["PAY-2", 90, 1764547200000]);

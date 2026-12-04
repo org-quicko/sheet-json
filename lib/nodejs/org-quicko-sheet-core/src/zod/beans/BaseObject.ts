@@ -1,20 +1,16 @@
+import { BaseObject as CoreBaseObject, JSONObject } from "@org-quicko/core/zod";
 import { z } from "zod";
 
 /**
- * A value that JSON can hold.
+ * Accepts the keys that every workbook, sheet and block has, like `BaseObject`.
  */
-export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
-
-/**
- * Accepts any JSON value.
- */
-export const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() => z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(jsonValueSchema), z.record(z.string(), jsonValueSchema)]));
-
-/**
- * The keys that every workbook, sheet and block has, like `BaseObject`.
- */
-export const baseObjectSchema = z.object({
+export const BaseObject = CoreBaseObject.extend({
 	"@entity": z.string(),
 	name: z.string(),
-	metadata: z.record(z.string(), jsonValueSchema).optional(),
+	metadata: JSONObject.optional(),
 });
+
+/**
+ * The keys that every workbook, sheet and block has, as plain JSON.
+ */
+export type BaseObject = z.infer<typeof BaseObject>;

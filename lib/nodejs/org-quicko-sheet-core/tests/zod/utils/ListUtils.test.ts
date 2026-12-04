@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ListUtils } from "../../../src/zod";
-import { settingsListJson, settingsListSchema } from "../fixtures";
+import { settingsListJson, SettingsList } from "../fixtures";
 
 describe("ListUtils", () => {
-	const list = () => settingsListSchema.parse(settingsListJson());
+	const list = () => SettingsList.parse(settingsListJson());
 
 	it("gets an item by its key, without regard to case, or null, like List.getItem", () => {
 		expect(ListUtils.getItem(list(), "CURRENCY")).toEqual({ currency: "INR" });

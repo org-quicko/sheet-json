@@ -1,18 +1,18 @@
+import { JSONObject, JSONValue } from "@org-quicko/core/zod";
 import { z } from "zod";
 import { ListUtils } from "../utils/ListUtils";
 import { MethodName, NameUtils } from "../utils/NameUtils";
-import { JsonValue, jsonValueSchema } from "./BaseObject";
-import type { ListJson } from "./List";
+import type { List } from "./List";
 
 /**
  * One list item: an object with one key and its value.
  */
-export type Item = { [key: string]: JsonValue };
+export type Item = JSONObject;
 
 /**
  * Accepts any item.
  */
-export const itemSchema: z.ZodType<Item> = z.record(z.string(), jsonValueSchema);
+export const Item: z.ZodType<Item> = JSONObject;
 
 /**
  * The items of one list: their schema, and a `valueOf` and an `add` method for each key,
@@ -21,9 +21,9 @@ export const itemSchema: z.ZodType<Item> = z.record(z.string(), jsonValueSchema)
 export type ItemDefinition<I extends Record<string, z.ZodType>> = {
 	readonly schema: z.ZodType<Item>;
 } & {
-	[K in keyof I & string as `valueOf${MethodName<K>}`]: (list: ListJson) => z.output<I[K]> | undefined;
+	[K in keyof I & string as `valueOf${MethodName<K>}`]: (list: List) => z.output<I[K]> | undefined;
 } & {
-	[K in keyof I & string as `add${MethodName<K>}`]: <L extends ListJson>(list: L, value: z.output<I[K]>) => L;
+	[K in keyof I & string as `add${MethodName<K>}`]: <L extends List>(list: L, value: z.output<I[K]>) => L;
 };
 
 /**
@@ -43,11 +43,11 @@ export function defineItem<I extends Record<string, z.ZodType>>(items: I): ItemD
 	};
 	Object.keys(items).forEach((key) => {
 		const methodName = NameUtils.toMethodName(key);
-		definition[`valueOf${methodName}`] = (list: ListJson) => {
+		definition[`valueOf${methodName}`] = (list: List) => {
 			const item = ListUtils.getItem(list, key);
 			return item === null ? undefined : Object.values(item)[0];
 		};
-		definition[`add${methodName}`] = (list: ListJson, value: JsonValue) => ListUtils.addItem(list, { [key]: value });
+		definition[`add${methodName}`] = (list: List, value: JSONValue) => ListUtils.addItem(list, { [key]: value });
 	});
 	return definition as ItemDefinition<I>;
 }

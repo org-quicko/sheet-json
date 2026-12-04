@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineItem, defineRow, listSchema, sheetSchema, tableSchema, workbookSchema } from "../../src/zod";
+import { defineItem, defineRow, List, Sheet, Table, Workbook } from "../../src/zod";
 
 // The same shapes the generator emits as classes, written as zod schemas.
 export const PaymentRow = defineRow({
@@ -13,28 +13,28 @@ export const SettingsItem = defineItem({
 	max_retries: z.number(),
 });
 
-export const paymentTableSchema = tableSchema.extend({
+export const PaymentTable = Table.extend({
 	name: z.literal("payment_table"),
 	rows: z.array(PaymentRow.schema),
 });
 
-export const settingsListSchema = listSchema.extend({
+export const SettingsList = List.extend({
 	name: z.literal("settings_list"),
 	items: z.array(SettingsItem.schema),
 });
 
-export const summarySheetSchema = sheetSchema.extend({
+export const SummarySheet = Sheet.extend({
 	name: z.literal("summary_sheet"),
-	blocks: z.array(z.discriminatedUnion("name", [paymentTableSchema, settingsListSchema])),
+	blocks: z.array(z.discriminatedUnion("name", [PaymentTable, SettingsList])),
 });
 
-export const reportWorkbookSchema = workbookSchema.extend({
+export const ReportWorkbook = Workbook.extend({
 	name: z.literal("report_workbook"),
-	sheets: z.array(summarySheetSchema),
+	sheets: z.array(SummarySheet),
 });
 
-export type PaymentTable = z.infer<typeof paymentTableSchema>;
-export type SummarySheet = z.infer<typeof summarySheetSchema>;
+export type PaymentTable = z.infer<typeof PaymentTable>;
+export type SummarySheet = z.infer<typeof SummarySheet>;
 
 export const paymentTableJson = () => ({
 	"@entity": "table" as const,

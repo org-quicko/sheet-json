@@ -1,16 +1,16 @@
+import { JSONArray, JSONValue } from "@org-quicko/core/zod";
 import { z } from "zod";
 import { MethodName, NameUtils } from "../utils/NameUtils";
-import { JsonValue, jsonValueSchema } from "./BaseObject";
 
 /**
  * One table row. Each value belongs to the header column at the same index.
  */
-export type Row = JsonValue[];
+export type Row = JSONArray;
 
 /**
  * Accepts any row.
  */
-export const rowSchema: z.ZodType<Row> = z.array(jsonValueSchema);
+export const Row: z.ZodType<Row> = JSONArray;
 
 /**
  * A row of one table: its schema, its header, and a getter and a setter for each column,
@@ -45,14 +45,14 @@ export function defineRow<C extends Record<string, z.ZodType>>(columns: C): RowD
 	}
 
 	const definition: Record<string, unknown> = {
-		schema: z.tuple(Object.values(columns) as [z.ZodType, ...z.ZodType[]]).rest(jsonValueSchema),
+		schema: z.tuple(Object.values(columns) as [z.ZodType, ...z.ZodType[]]).rest(JSONValue),
 		header,
-		create: (values: Record<string, JsonValue | undefined>): Row => header.map((column) => values[column] ?? null),
+		create: (values: Record<string, JSONValue | undefined>): Row => header.map((column) => values[column] ?? null),
 	};
 	header.forEach((column, index) => {
 		const methodName = NameUtils.toMethodName(column);
 		definition[`get${methodName}`] = (row: Row) => row[index];
-		definition[`set${methodName}`] = (row: Row, value: JsonValue): Row => {
+		definition[`set${methodName}`] = (row: Row, value: JSONValue): Row => {
 			const updatedRow = Array.from({ length: Math.max(row.length, index + 1) }, (_, cellIndex) => row[cellIndex] ?? null);
 			updatedRow[index] = value;
 			return updatedRow;

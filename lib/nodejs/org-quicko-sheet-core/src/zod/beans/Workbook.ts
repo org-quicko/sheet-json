@@ -1,20 +1,20 @@
 import { z } from "zod";
-import { baseObjectSchema } from "./BaseObject";
-import { sheetSchema } from "./Sheet";
+import { BaseObject } from "./BaseObject";
+import { Sheet } from "./Sheet";
 
 /**
  * Accepts any workbook, like `Workbook`.
  *
  * Extend it for one workbook, as a generated workbook class extends `Workbook`:
- * `workbookSchema.extend({ name: z.literal("report_workbook"),
- * sheets: z.array(z.discriminatedUnion("name", [summarySheetSchema])) })`.
+ * `Workbook.extend({ name: z.literal("report_workbook"),
+ * sheets: z.array(z.discriminatedUnion("name", [SummarySheet])) })`.
  */
-export const workbookSchema = baseObjectSchema.extend({
+export const Workbook = BaseObject.extend({
 	"@entity": z.literal("workbook"),
-	sheets: z.array(sheetSchema),
+	sheets: z.array(Sheet),
 });
 
 /**
  * A workbook as plain JSON.
  */
-export type WorkbookJson = z.infer<typeof workbookSchema>;
+export type Workbook = z.infer<typeof Workbook>;

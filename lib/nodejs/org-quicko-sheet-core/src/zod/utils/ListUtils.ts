@@ -1,5 +1,5 @@
 import type { Item } from "../beans/Item";
-import type { ListJson } from "../beans/List";
+import type { List } from "../beans/List";
 import { NameUtils } from "./NameUtils";
 
 const hasKey = (item: Item, key: string): boolean => Object.keys(item).some((itemKey) => NameUtils.isSameName(itemKey, key));
@@ -10,29 +10,29 @@ const hasKey = (item: Item, key: string): boolean => Object.keys(item).some((ite
  * A method that changes data returns a new list.
  */
 export const ListUtils = {
-	getItems(list: ListJson): Item[] {
+	getItems(list: List): Item[] {
 		return list.items;
 	},
 
 	/**
 	 * @returns The first item with the key, or `null` if the list has no such item.
 	 */
-	getItem(list: ListJson, key: string): Item | null {
+	getItem(list: List, key: string): Item | null {
 		return list.items.find((item) => hasKey(item, key)) ?? null;
 	},
 
-	addItem<L extends ListJson>(list: L, item: Item): L {
+	addItem<L extends List>(list: L, item: Item): L {
 		return { ...list, items: [...list.items, item] };
 	},
 
-	addItems<L extends ListJson>(list: L, items: Item[]): L {
+	addItems<L extends List>(list: L, items: Item[]): L {
 		return { ...list, items: [...list.items, ...items] };
 	},
 
 	/**
 	 * Replaces the item with the same key. If there is no such item, the list stays the same.
 	 */
-	replaceItem<L extends ListJson>(list: L, item: Item): L {
+	replaceItem<L extends List>(list: L, item: Item): L {
 		const [key] = Object.keys(item);
 		return { ...list, items: list.items.map((currentItem) => (hasKey(currentItem, key) ? item : currentItem)) };
 	},
@@ -40,12 +40,12 @@ export const ListUtils = {
 	/**
 	 * Removes the item at the index, or every item with the key.
 	 */
-	removeItem<L extends ListJson>(list: L, indexOrKey: number | string): L {
+	removeItem<L extends List>(list: L, indexOrKey: number | string): L {
 		const keep = (item: Item, index: number) => (typeof indexOrKey === "number" ? index !== indexOrKey : !hasKey(item, indexOrKey));
 		return { ...list, items: list.items.filter(keep) };
 	},
 
-	length(list: ListJson): number {
+	length(list: List): number {
 		return list.items.length;
 	},
 };

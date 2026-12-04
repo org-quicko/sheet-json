@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { TableUtils } from "../../../src/zod";
-import { PaymentRow, paymentTableJson, paymentTableSchema } from "../fixtures";
+import { PaymentRow, paymentTableJson, PaymentTable } from "../fixtures";
 
 describe("TableUtils", () => {
-	const table = () => paymentTableSchema.parse(paymentTableJson());
+	const table = () => PaymentTable.parse(paymentTableJson());
 	const extra = PaymentRow.create({ reference: "PAY-3", amount: 10 });
 
 	it("reads rows like Table", () => {
