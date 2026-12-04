@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /* eslint-disable no-console */
 
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import * as fs from 'fs';
 import path from 'path';
-import { ObjectGeneratorUtil } from '../utils';
+import { ObjectGeneratorUtil, ZodObjectGeneratorUtil } from '../utils';
 
 // Configure CLI command
 const schemaToObjectProgram = new Command();
@@ -12,10 +12,11 @@ const schemaToObjectProgram = new Command();
 schemaToObjectProgram
     .name('schema-to-objects')
     .alias('s2o')
-    .description('Generate TypeScript classes from JSON schema file or directory')
+    .description('Generate TypeScript classes or zod beans from JSON schema file or directory')
     .version('1.0.0')
     .requiredOption('-i, --input <path>', 'Input schema file or directory')
     .requiredOption('-o, --output <path>', 'Output directory for generated TypeScript files')
+    .addOption(new Option('-t, --target <target>', 'Generate classes for @org-quicko/sheet or zod beans for @org-quicko/sheet/zod').choices(['class', 'zod']).default('class'))
     .action(async (options) => {
         try {
             const inputPath = path.resolve(options.input);
@@ -44,9 +45,10 @@ schemaToObjectProgram
 
                 // Generate TypeScript classes from schema
                 // Pass the relative output path to the generator
-                ObjectGeneratorUtil.generate(schema, path.join(outputDir, relativeOutputPath));
+                const generator = options.target === 'zod' ? ZodObjectGeneratorUtil : ObjectGeneratorUtil;
+                generator.generate(schema, path.join(outputDir, relativeOutputPath));
 
-                console.log(`TypeScript classes generated successfully for: ${inputFile} in ${path.join(outputDir, relativeOutputPath)}`);
+                console.log(`TypeScript ${options.target === 'zod' ? 'zod beans' : 'classes'} generated successfully for: ${inputFile} in ${path.join(outputDir, relativeOutputPath)}`);
 
               } catch (error: Error | any) { 
                 console.error(`Error during TypeScript class generation for ${inputFile}:`, error.message || error); // more robust error message

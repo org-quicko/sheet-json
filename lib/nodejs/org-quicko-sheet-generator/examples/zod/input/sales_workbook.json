@@ -1,0 +1,26 @@
+{
+  "name": "sales_workbook",
+  "@entity": "workbook",
+  "sheets": [
+    {
+      "name": "summary_sheet",
+      "@entity": "sheet",
+      "blocks": [
+        {
+          "name": "orders_table",
+          "@entity": "table",
+          "header": ["order_id", "customer", "amount", "is_paid", "paid_epoch"],
+          "rows": [
+            ["ORD-1", "Asha", 1250.5, true, 1764547200000],
+            ["ORD-2", "Ravi", 640, false, null]
+          ]
+        },
+        {
+          "name": "totals_list",
+          "@entity": "list",
+          "items": [{ "currency": "INR" }, { "total_amount": 1890.5 }, { "order_count": 2 }]
+        }
+      ]
+    }
+  ]
+}

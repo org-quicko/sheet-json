@@ -77,7 +77,7 @@ sheet-json/
 |---|---|---|
 | `in.org.quicko.sheet:core` | [Java library](lib/java/org-quicko-sheet-core/) | Read and update workbooks, sheets, tables, and lists; convert workbook JSON into Java objects and back. |
 | `in.org.quicko.sheet:generator` | [Java generator](lib/java/org-quicko-sheet-generator/) | Generate Java classes and Jackson mixins from JSON Schema through a Maven plugin. |
-| `@org-quicko/sheet` | [Node.js library](lib/nodejs/org-quicko-sheet-core/) | Read and update workbook data through TypeScript classes; convert workbook JSON into class instances and back. |
+| `@org-quicko/sheet` | [Node.js library](lib/nodejs/org-quicko-sheet-core/) | Read and update workbook data through TypeScript classes; convert workbook JSON into class instances and back. The `@org-quicko/sheet/zod` entry point validates workbook JSON with zod and reads and updates it without classes. |
 | `@org-quicko/sheet-generator` | [Node.js generator](lib/nodejs/org-quicko-sheet-generator/) | Generate TypeScript classes from JSON Schema through the `schema-to-objects` command. |
 | Sheet Tools | [Browser application](frontend/nextjs/org-quicko-sheet-tools/) | Build workbook schemas and view or edit workbook data in a browser. |
 

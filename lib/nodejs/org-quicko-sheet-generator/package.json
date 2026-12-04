@@ -1,6 +1,6 @@
 {
 	"name": "@org-quicko/sheet-generator",
-	"version": "2.0.0",
+	"version": "2.1.0",
 	"description": "Utility to generate TypeScript classes and schemas from JSON or Excel files.",
 	"author": "Quicko <developer@quicko.org.in>",
 	"main": "dist/index.cjs",
@@ -18,6 +18,8 @@
 		"prebuild": "rm -rf dist && eslint .",
 		"build": "rollup -c",
 		"test": "vitest run",
+		"example:zod": "tsx examples/zod/demo.ts",
+		"example:zod:generate": "node dist/commands/json-to-schema.cjs -i examples/zod/input -o examples/zod/schema && node dist/commands/schema-to-object.cjs -i examples/zod/schema -o examples/zod/generated -t zod",
 		"typecheck": "node node_modules/typescript-native/bin/tsc --noEmit"
 	},
 	"license": "ISC",
@@ -34,8 +36,8 @@
 		"node": ">=22.12.0"
 	},
 	"dependencies": {
-		"@org-quicko/core": "^2.0.7",
-		"@org-quicko/sheet": "^2.0.0",
+		"@org-quicko/core": "^2.1.0",
+		"@org-quicko/sheet": "^2.1.0",
 		"class-transformer": "^0.5.1",
 		"class-validator": "^0.15.1",
 		"commander": "^15.0.0",
@@ -56,8 +58,10 @@
 		"glob": "^14.0.3",
 		"rollup": "^4.67.4",
 		"ts-node": "^10.9.2",
+		"tsx": "^4.23.15",
 		"typescript": "^6.0.3",
 		"typescript-native": "npm:typescript@^7.0.2",
-		"vitest": "^5.1.0"
+		"vitest": "^5.1.0",
+		"zod": "^4.6.7"
 	}
 }

@@ -25,6 +25,15 @@ export class GeneratorUtil {
 	}
 
 	/**
+	 * Writes a string as a single-quoted TypeScript string literal.
+	 * @param str - The string to write
+	 * @returns The literal, such as `'order_id'`
+	 */
+	public static quote(str: string): string {
+		return `'${str.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+	}
+
+	/**
 	 * Converts a snake_case string to camelCase.
 	 * @param str - The snake_case string to convert
 	 * @returns The camelCase string

@@ -112,7 +112,7 @@ export class ObjectGeneratorUtil {
 	 * Generate an index file in the base directory that re-exports all generated classes
 	 * from the subdirectories (workbook, sheets, tables, lists, rows, mixins).
 	 */
-	private static generateIndexFile(baseDir: string, subfolders: { folderPath: string; importPath: string }[]): void {
+	public static generateIndexFile(baseDir: string, subfolders: { folderPath: string; importPath: string }[]): void {
 		try {
 			const exportsMap = new Map<string, string>();
 			const indexContent = [GeneratorUtil.AUTO_GEN_COMMENT];
