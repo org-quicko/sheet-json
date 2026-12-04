@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
-import { ExcelToSchemaGeneratorUtil, JsonToSchemaGeneratorUtil, ObjectGeneratorUtil } from "../src/utils";
+import { ExcelToSchemaGeneratorUtil, JsonToSchemaGeneratorUtil, ObjectGeneratorUtil, ZodObjectGeneratorUtil } from "../src/utils";
 
 const PACKAGE_DIR = path.resolve(__dirname, "..");
 
@@ -64,6 +64,33 @@ function blockSchema(schema: Record<string, any>, name: string): Record<string, 
 	const block = blocks.find((candidate) => candidate.properties?.name?.enum?.[0] === name);
 	if (!block) throw new Error(`No block schema named ${name}`);
 	return block;
+}
+
+/** Type-checks the TypeScript files in a directory against the packages installed here. */
+function compile(dir: string): void {
+	const nodeModules = path.join(PACKAGE_DIR, "node_modules").replaceAll("\\", "/");
+	fs.writeFileSync(
+		path.join(dir, "tsconfig.json"),
+		JSON.stringify({
+			compilerOptions: {
+				target: "ES2022",
+				module: "esnext",
+				moduleResolution: "bundler",
+				strict: true,
+				noImplicitAny: false,
+				experimentalDecorators: true,
+				emitDecoratorMetadata: true,
+				useDefineForClassFields: false,
+				skipLibCheck: true,
+				noEmit: true,
+				paths: { "*": [`${nodeModules}/*`] },
+				types: [`${nodeModules}/reflect-metadata`],
+			},
+			include: ["**/*.ts"],
+		}),
+	);
+	const tsc = path.join(PACKAGE_DIR, "node_modules", "typescript-native", "bin", "tsc");
+	execFileSync(process.execPath, [tsc, "-p", dir], { encoding: "utf-8" });
 }
 
 function read(...segments: string[]): string {
@@ -171,29 +198,79 @@ describe("ObjectGeneratorUtil", () => {
 
 	it("generates code that compiles against the installed @org-quicko/sheet", () => {
 		generateOrders();
-		const nodeModules = path.join(PACKAGE_DIR, "node_modules").replaceAll("\\", "/");
-		fs.writeFileSync(
-			path.join(workDir, "tsconfig.json"),
-			JSON.stringify({
-				compilerOptions: {
-					target: "ES2022",
-					module: "esnext",
-					moduleResolution: "bundler",
-					strict: true,
-					noImplicitAny: false,
-					experimentalDecorators: true,
-					emitDecoratorMetadata: true,
-					useDefineForClassFields: false,
-					skipLibCheck: true,
-					noEmit: true,
-					paths: { "*": [`${nodeModules}/*`] },
-					types: [`${nodeModules}/reflect-metadata`],
-				},
-				include: ["**/*.ts"],
-			}),
-		);
 
-		const tsc = path.join(PACKAGE_DIR, "node_modules", "typescript-native", "bin", "tsc");
-		expect(() => execFileSync(process.execPath, [tsc, "-p", workDir], { encoding: "utf-8" })).not.toThrow();
+		expect(() => compile(workDir)).not.toThrow();
+	});
+});
+
+describe("ZodObjectGeneratorUtil", () => {
+	// Inside the package, so the generated imports resolve from its node_modules when the test loads them.
+	let zodDir: string;
+
+	beforeEach(() => {
+		zodDir = fs.mkdtempSync(path.join(PACKAGE_DIR, ".zod-generated-"));
+	});
+
+	afterEach(() => {
+		fs.rmSync(zodDir, { recursive: true, force: true });
+	});
+
+	async function generateOrders(): Promise<Record<string, any>> {
+		ZodObjectGeneratorUtil.generate(JsonToSchemaGeneratorUtil.generate(ORDERS_JSON as any) as any, zodDir);
+		return import(path.join(zodDir, "index.ts"));
+	}
+
+	it("writes the beans in the same files as the classes, without mixins", async () => {
+		await generateOrders();
+
+		for (const file of ["workbook/OrdersWorkbook.ts", "sheets/orders-sheet/OrdersSheet.ts", "tables/orders-table/OrdersTable.ts", "tables/orders-table/OrdersRow.ts", "lists/summary-list/SummaryList.ts"]) {
+			expect(fs.existsSync(path.join(zodDir, file)), file).toBe(true);
+		}
+		expect(fs.existsSync(path.join(zodDir, "mixins"))).toBe(false);
+	});
+
+	it("generates beans that accept the workbook JSON they came from", async () => {
+		const { OrdersWorkbook } = await generateOrders();
+
+		expect(OrdersWorkbook.parse(ORDERS_JSON)).toEqual(ORDERS_JSON);
+	});
+
+	it("generates beans that reject a cell of the wrong type and name its path", async () => {
+		const { OrdersWorkbook } = await generateOrders();
+		const json = structuredClone(ORDERS_JSON);
+		(json.sheets[0].blocks[0].rows as unknown[][])[0][1] = "free";
+
+		const result = OrdersWorkbook.safeParse(json);
+
+		expect(result.success).toBe(false);
+		expect(result.error.issues[0].path).toEqual(["sheets", 0, "blocks", 0, "rows", 0, 1]);
+	});
+
+	it("generates row and item accessors with the same names as the class methods", async () => {
+		const { OrdersRow, SummaryItem, OrdersWorkbook } = await generateOrders();
+		const list = OrdersWorkbook.parse(ORDERS_JSON).sheets[0].blocks[1];
+
+		expect(OrdersRow.getAmount(["ORD-1", 250.5, true])).toBe(250.5);
+		expect(SummaryItem.valueOfTotalOrders(list)).toBe(1);
+	});
+
+	it("limits string enums and allows null for nullable fields from an Excel definition", async () => {
+		const file = writeExcelDefinition([
+			["orders_table"],
+			["field", "null_allowed", "type", "enum"],
+			["status", "No", "string", "paid,unpaid"],
+			["amount", "Yes", "number"],
+		]);
+		ZodObjectGeneratorUtil.generate(ExcelToSchemaGeneratorUtil.generate(file) as any, zodDir);
+		const { OrdersRow } = await import(path.join(zodDir, "index.ts"));
+
+		expect(OrdersRow.schema.safeParse(["paid", null]).success).toBe(true);
+		expect(OrdersRow.schema.safeParse(["refunded", 10]).success).toBe(false);
+	});
+
+	it("generates code that compiles against the installed @org-quicko/sheet/zod", async () => {
+		await generateOrders();
+
+		expect(() => compile(zodDir)).not.toThrow();
 	});
 });
