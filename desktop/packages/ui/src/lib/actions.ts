@@ -1,6 +1,6 @@
 import { newField, type BlockDef, type FieldDef, type WorkbookDef } from "@sheet-tools/core"
 import { useStore, type Doc } from "./store"
-import { blockDefOf, cellValue, copyColumnName, deleteColumn, deleteRows, insertColumn, displayValue, fillDown, insertRow, rowCount, setCell, setHeader, validateWithSchemas, toTsv, selRect } from "./grid"
+import { blockDefOf, cellValue, copyColumnName, deleteColumn, deleteRows, insertColumn, displayValue, fillDown, insertRow, rowCount, setCell, setHeader, validateWithSchemas, toTsv, selRect, moveRows, moveColumn, sortRows } from "./grid"
 
 export function activeDoc(): Doc | undefined {
   const { active, docs } = useStore.getState()
@@ -303,6 +303,30 @@ export function removeColumns(file: string, from: number, to: number) {
     for (let c = to; c >= from; c--) deleteColumn(b, c)
   })
   useStore.getState().setSel(file, { c: Math.max(0, Math.min(from, ctx.block.header.length - (to - from + 1) - 1)) })
+}
+
+/** Moves the rows from..to so they sit before row `dest`, and keeps them selected. */
+export function moveRowsTo(file: string, from: number, to: number, dest: number) {
+  const ctx = dataContext(file)
+  if (!ctx || from < 0 || to >= rowCount(ctx.block)) return
+  let at = from
+  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => void (at = moveRows(b, from, to, Math.min(dest, rowCount(b)))))
+  useStore.getState().setSel(file, { mode: "row", r: at, c: 0, fr: at + (to - from), fc: Math.max(0, (ctx.block["@entity"] === "table" ? ctx.block.header.length : 2) - 1) })
+}
+
+export function moveColumnTo(file: string, c: number, dest: number) {
+  const ctx = dataContext(file)
+  if (!ctx || ctx.block["@entity"] !== "table") return
+  let at = c
+  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => void (at = moveColumn(b, c, dest)))
+  useStore.getState().setSel(file, { mode: "col", c: at, r: 0, fc: at, fr: Math.max(0, rowCount(ctx.block) - 1) })
+}
+
+/** Sorts the rows by a column (the data is reordered, so the new order is what gets saved). */
+export function sortByColumn(file: string, c: number, dir: 1 | -1) {
+  const ctx = dataContext(file)
+  if (!ctx) return
+  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => sortRows(b, c, dir))
 }
 
 export function addRow(file: string, below = true) {

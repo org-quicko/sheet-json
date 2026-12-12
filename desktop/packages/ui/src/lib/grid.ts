@@ -256,3 +256,46 @@ export function selRect(sel: { r: number; c: number; fr?: number; fc?: number; m
   if (sel.mode === "col") ((r1 = 0), (r2 = Math.max(0, nRows - 1)))
   return { r1, c1, r2, c2 }
 }
+
+/** Moves rows from..to (inclusive) so they sit before row `dest` (an index in the current order). Returns the new index of the first moved row. */
+export function moveRows(block: BlockData, from: number, to: number, dest: number): number {
+  const arr: unknown[] = block["@entity"] === "table" ? block.rows : block.items
+  if (dest >= from && dest <= to + 1) return from
+  const n = to - from + 1
+  const chunk = arr.splice(from, n)
+  const at = dest > to ? dest - n : dest
+  arr.splice(at, 0, ...chunk)
+  return at
+}
+
+/** Moves a table column so it sits before column `dest`. Returns its new index. */
+export function moveColumn(block: BlockData, c: number, dest: number): number {
+  if (block["@entity"] !== "table" || dest === c || dest === c + 1) return c
+  const [name] = block.header.splice(c, 1)
+  const at = dest > c ? dest - 1 : dest
+  block.header.splice(at, 0, name!)
+  for (const row of block.rows) {
+    const [v] = row.splice(c, 1)
+    row.splice(at, 0, v ?? null)
+  }
+  return at
+}
+
+const kindRank = (v: unknown) => (v === null || v === undefined || v === "" ? 3 : typeof v === "number" ? 0 : typeof v === "boolean" ? 1 : 2)
+
+/** Sorts the rows by one column, ascending or descending. Empty values always come last; the sort is stable and numbers sort as numbers. */
+export function sortRows(block: BlockData, c: number, dir: 1 | -1) {
+  const key = (item: unknown) => (block["@entity"] === "table" ? (item as CellValue[])[c] : c === 0 ? Object.keys(item as object)[0] : Object.values(item as object)[0])
+  const arr: unknown[] = block["@entity"] === "table" ? block.rows : block.items
+  const cmp = (a: unknown, b: unknown) => {
+    const x = key(a)
+    const y = key(b)
+    const kx = kindRank(x)
+    const ky = kindRank(y)
+    if (kx === 3 || ky === 3) return kx === ky ? 0 : kx === 3 ? 1 : -1
+    if (typeof x === "number" && typeof y === "number") return (x - y) * dir
+    if (typeof x === "boolean" && typeof y === "boolean") return (Number(x) - Number(y)) * dir
+    return String(typeof x === "object" ? JSON.stringify(x) : x).localeCompare(String(typeof y === "object" ? JSON.stringify(y) : y), undefined, { numeric: true, sensitivity: "base" }) * dir
+  }
+  arr.sort(cmp)
+}
