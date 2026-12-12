@@ -65,8 +65,40 @@ function listRule(def: BlockDef | undefined, key: string): FieldDef | undefined 
   return def?.kind === "list" ? def.items.find((i) => i.name === key) : undefined
 }
 
-/** Mutates the (cloned) block in place. */
+/** Name for a column added by typing into the empty area: column_1, column_2 … */
+function nextColumnName(header: string[]): string {
+  let n = header.length + 1
+  while (header.includes(`column_${n}`)) n++
+  return `column_${n}`
+}
+
+/** Grows a block so that cell (r, c) exists: new rows get default values, new table columns are named column_N and filled with null. */
+export function ensureCell(block: BlockData, def: BlockDef | undefined, r: number, c: number) {
+  if (block["@entity"] === "table") {
+    while (block.header.length <= c) {
+      block.header.push(nextColumnName(block.header))
+      for (const row of block.rows) row.push(null)
+    }
+  }
+  while (rowCount(block) <= r) insertRow(block, def, rowCount(block))
+}
+
+/** Renames a table column, or names a new one when `c` is past the last column. Returns false when the name is taken. */
+export function setHeader(block: BlockData, c: number, name: string): boolean {
+  if (block["@entity"] !== "table") return false
+  const n = name.trim()
+  if (!n || block.header.some((h, i) => i !== c && h === n)) return false
+  while (block.header.length <= c) {
+    block.header.push(nextColumnName(block.header))
+    for (const row of block.rows) row.push(null)
+  }
+  block.header[c] = n
+  return true
+}
+
+/** Mutates the (cloned) block in place. Cells beyond the data are created first. */
 export function setCell(block: BlockData, def: BlockDef | undefined, r: number, c: number, text: string) {
+  ensureCell(block, def, r, c)
   if (block["@entity"] === "table") {
     const cols = gridCols(block, def)
     const row = block.rows[r]

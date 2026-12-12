@@ -5,7 +5,7 @@ import { FileJson } from "lucide-react"
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronsDown, Check, List, Plus, Table2, Trash2 } from "lucide-react"
 import type { BlockData, BlockDef, CellIssue } from "@sheet-tools/core"
 import { useStore, type Doc } from "../lib/store"
-import { addDataSheet, dataSheetNameError, deleteDataSheet, duplicateDataSheet, renameDataSheet, addRow, editCell, jumpToProblem, pasteCells, removeRows } from "../lib/actions"
+import { addDataSheet, dataSheetNameError, deleteDataSheet, duplicateDataSheet, renameDataSheet, addRow, editCell, editHeader, jumpToProblem, pasteCells, removeRows } from "../lib/actions"
 import { blockDefOf, cellValue, displayValue, gridCols, issueMap, rowCount, toTsv, validateWithSchemas } from "../lib/grid"
 import { cn, formatKeys } from "../lib/utils"
 import { Badge, Button, Kbd } from "./ui"
@@ -13,6 +13,9 @@ import { ContextMenu, useContextMenu } from "./context-menu"
 import { InlineRename } from "./inline-rename"
 
 const ROW_H = 30
+/** Empty rows and columns shown beyond the data, like a spreadsheet. Typing into one adds it to the block. */
+const GHOST_ROWS = 30
+const GHOST_COLS = 4
 
 /** Sheets as tabs along the bottom of the canvas, like Excel or Google Sheets. */
 function SheetTabs({ doc }: { doc: Doc }) {
@@ -114,6 +117,10 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   const cols = useMemo(() => (block ? gridCols(block, bdef) : []), [block, bdef])
   const nRows = block ? rowCount(block) : 0
   const nCols = cols.length
+  const ghostCols = block?.["@entity"] === "list" ? 0 : GHOST_COLS
+  const allCols = nCols + ghostCols
+  const maxR = nRows + GHOST_ROWS - 1
+  const maxC = allCols - 1
   const isList = block?.["@entity"] === "list"
   // Column widths the user dragged, remembered per file, sheet and block. Columns never resized stay flexible.
   const colKey = `sheet-tools:cols:${doc.file}:${sheet?.name}:${block?.name}`
@@ -138,13 +145,13 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   }
   const flexDefault = isList ? ["minmax(160px, 280px)", "minmax(200px, 1fr)"] : []
   const minDefault = isList ? [160, 200] : []
-  const tmpl = `48px ${cols.map((_, i) => (widths[i] ? `${widths[i]}px` : (flexDefault[i] ?? "minmax(150px, 1fr)"))).join(" ")}`
-  const totalWidth = 48 + cols.reduce((sum, _, i) => sum + (widths[i] || (minDefault[i] ?? 150)), 0)
+  const tmpl = `48px ${Array.from({ length: allCols }, (_, i) => (widths[i] ? `${widths[i]}px` : (flexDefault[i] ?? "minmax(150px, 1fr)"))).join(" ")}`
+  const totalWidth = 48 + Array.from({ length: allCols }).reduce<number>((sum, _, i) => sum + (widths[i] || (minDefault[i] ?? 150)), 0)
   const headRef = useRef<HTMLDivElement>(null)
   const errs = useMemo(() => (sheet && block ? issueMap(issues, sheet.name, block.name) : new Map<string, string>()), [issues, sheet, block])
 
-  const r = Math.min(doc.sel.r, Math.max(0, nRows - 1))
-  const c = Math.min(doc.sel.c, Math.max(0, nCols - 1))
+  const r = Math.min(doc.sel.r, maxR)
+  const c = Math.min(doc.sel.c, maxC)
 
   type Edit = { r: number; c: number; value: string } | null
   const [editing, setEditingState] = useState<Edit>(null)
@@ -154,9 +161,10 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     setEditingState(v)
   }
   const { menu, open: openMenu, close: closeMenu } = useContextMenu()
+  const [headEdit, setHeadEdit] = useState<{ c: number; value: string } | null>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const virtualizer = useVirtualizer({ count: nRows, getScrollElement: () => scrollRef.current, estimateSize: () => ROW_H, overscan: 12 })
+  const virtualizer = useVirtualizer({ count: nRows + GHOST_ROWS, getScrollElement: () => scrollRef.current, estimateSize: () => ROW_H, overscan: 12 })
 
   useEffect(() => {
     gridRef.current?.focus({ preventScroll: true })
@@ -165,7 +173,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     setEditing(null)
   }, [doc.file, sheetIdx, blockIdx])
   useEffect(() => {
-    if (nRows > 0) virtualizer.scrollToIndex(r, { align: "auto" })
+    virtualizer.scrollToIndex(r, { align: "auto" })
   }, [r, nRows, virtualizer])
 
   if (!sheet || !block)
@@ -176,16 +184,24 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
       </div>
     )
 
-  const move = (dr: number, dc: number) => setSel(doc.file, { r: Math.max(0, Math.min(nRows - 1, r + dr)), c: Math.max(0, Math.min(nCols - 1, c + dc)) })
+  const commitHead = () => {
+    const h = headEdit
+    setHeadEdit(null)
+    if (h && h.value.trim() && h.value.trim() !== cols[h.c]?.name) editHeader(doc.file, h.c, h.value)
+    gridRef.current?.focus({ preventScroll: true })
+  }
+  /** A cell beyond the data: typing into it grows the block. */
+  const isGhost = (ri: number, ci: number) => ri >= nRows || ci >= nCols
+  const move = (dr: number, dc: number) => setSel(doc.file, { r: Math.max(0, Math.min(maxR, r + dr)), c: Math.max(0, Math.min(maxC, c + dc)) })
   const startEdit = (initial?: string) => {
-    if (nRows === 0) return
-    setEditing({ r, c, value: initial ?? displayValue(cellValue(block, r, c)) })
+    setEditing({ r, c, value: initial ?? (isGhost(r, c) ? "" : displayValue(cellValue(block, r, c))) })
   }
   const commit = (then?: () => void) => {
     const ed = editRef.current
     if (ed) {
       editRef.current = null
-      if (ed.value !== displayValue(cellValue(block, ed.r, ed.c))) editCell(doc.file, ed.r, ed.c, ed.value)
+      const before = isGhost(ed.r, ed.c) ? "" : displayValue(cellValue(block, ed.r, ed.c))
+      if (ed.value !== before) editCell(doc.file, ed.r, ed.c, ed.value)
       setEditingState(null)
     }
     then?.()
@@ -197,6 +213,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     const ctx = document.createElement("canvas").getContext("2d")
     if (!ctx) return 150
     ctx.font = "13px ui-sans-serif, system-ui, sans-serif"
+    if (i >= nCols) return 150
     let max = ctx.measureText(isList ? (i === 0 ? "Key" : "Value") : (cols[i]?.name ?? "")).width + (isList || !cols[i]?.type ? 0 : 56)
     for (let r = 0; r < Math.min(nRows, 300); r++) {
       const v = cellValue(block, r, i)
@@ -212,13 +229,13 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     switch (e.key) {
       case "ArrowDown":
         e.preventDefault()
-        return mod ? setSel(doc.file, { r: nRows - 1 }) : move(1, 0)
+        return mod ? setSel(doc.file, { r: Math.max(0, nRows - 1) }) : move(1, 0)
       case "ArrowUp":
         e.preventDefault()
         return mod ? setSel(doc.file, { r: 0 }) : move(-1, 0)
       case "ArrowRight":
         e.preventDefault()
-        return mod ? setSel(doc.file, { c: nCols - 1 }) : move(0, 1)
+        return mod ? setSel(doc.file, { c: Math.max(0, nCols - 1) }) : move(0, 1)
       case "ArrowLeft":
         e.preventDefault()
         return mod ? setSel(doc.file, { c: 0 }) : move(0, -1)
@@ -227,7 +244,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
         return setSel(doc.file, mod ? { r: 0, c: 0 } : { c: 0 })
       case "End":
         e.preventDefault()
-        return setSel(doc.file, mod ? { r: nRows - 1, c: nCols - 1 } : { c: nCols - 1 })
+        return setSel(doc.file, mod ? { r: Math.max(0, nRows - 1), c: Math.max(0, nCols - 1) } : { c: Math.max(0, nCols - 1) })
       case "PageDown":
         e.preventDefault()
         return move(10, 0)
@@ -236,8 +253,8 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
         return move(-10, 0)
       case "Tab":
         e.preventDefault()
-        if (e.shiftKey) return c > 0 ? move(0, -1) : r > 0 && setSel(doc.file, { r: r - 1, c: nCols - 1 })
-        return c < nCols - 1 ? move(0, 1) : r < nRows - 1 && setSel(doc.file, { r: r + 1, c: 0 })
+        if (e.shiftKey) return c > 0 ? move(0, -1) : r > 0 && setSel(doc.file, { r: r - 1, c: maxC })
+        return c < maxC ? move(0, 1) : r < maxR && setSel(doc.file, { r: r + 1, c: 0 })
       case "Enter":
         if (mod) return
         e.preventDefault()
@@ -249,9 +266,9 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
       case "Backspace":
         if (mod) return
         e.preventDefault()
-        return void (nRows && editCell(doc.file, r, c, ""))
+        return void (!isGhost(r, c) && editCell(doc.file, r, c, ""))
     }
-    if (!mod && e.key.length === 1 && e.key !== "?" && nRows > 0) {
+    if (!mod && e.key.length === 1 && e.key !== "?") {
       e.preventDefault()
       startEdit(e.key)
     }
@@ -298,7 +315,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
         <Button onClick={() => jumpToProblem(1)} disabled={!issues.length}>
           <ChevronsDown /> Next problem <Kbd>F8</Kbd>
         </Button>
-        <Button onClick={() => removeRows(doc.file, r, r)} disabled={!nRows}>
+        <Button onClick={() => removeRows(doc.file, r, r)} disabled={r >= nRows}>
           <Trash2 /> {isList ? "Delete item" : "Delete row"} <Kbd>{formatKeys("$mod+Shift+Backspace")}</Kbd>
         </Button>
         <Button variant="default" onClick={() => addRow(doc.file, true)}>
@@ -312,17 +329,17 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
         tabIndex={0}
         role="grid"
         aria-label={`${block.name} ${isList ? "items" : "data"}`}
-        aria-rowcount={nRows}
-        aria-colcount={nCols}
+        aria-rowcount={nRows + GHOST_ROWS}
+        aria-colcount={allCols}
         className="flex min-h-0 flex-1 flex-col outline-none"
         onKeyDown={onKeyDown}
         onCopy={(e) => {
-          if (editing || !nRows) return
+          if (editing || isGhost(r, c)) return
           e.preventDefault()
           e.clipboardData.setData("text/plain", toTsv(block, selRange.r1, selRange.c1, selRange.r2, selRange.c2))
         }}
         onCut={(e) => {
-          if (editing || !nRows) return
+          if (editing || isGhost(r, c)) return
           e.preventDefault()
           e.clipboardData.setData("text/plain", toTsv(block, r, c, r, c))
           editCell(doc.file, r, c, "")
@@ -336,14 +353,40 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
         <div ref={headRef} className="shrink-0 overflow-hidden border-b border-border bg-muted">
           <div className="grid" style={{ gridTemplateColumns: tmpl, minWidth: totalWidth }} role="row">
             <div className="border-r border-border bg-muted" />
-            {cols.map((col, i) => (
-              <div key={i} role="columnheader" className="relative flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold">
-                <span className="truncate">{isList ? (i === 0 ? "Key" : "Value") : col.name}</span>
-                {!isList && col.type && <Kbd>{col.type}</Kbd>}
+            {Array.from({ length: allCols }, (_, i) => cols[i]).map((col, i) => (
+              <div
+                key={i}
+                role="columnheader"
+                title={isList ? undefined : col ? "Double-click to rename" : "Type a name to add a column"}
+                className={cn("relative flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold", !col && "text-muted-foreground")}
+                onDoubleClick={() => !isList && setHeadEdit({ c: i, value: col?.name ?? "" })}
+                onClick={() => !isList && !col && setHeadEdit({ c: i, value: "" })}
+              >
+                {headEdit?.c === i ? (
+                  <input
+                    autoFocus
+                    aria-label={col ? `Rename column ${col.name}` : "New column name"}
+                    placeholder="Column name"
+                    className="absolute inset-0 w-full bg-background px-3 text-foreground outline-2 outline-ring"
+                    value={headEdit.value}
+                    onChange={(e) => setHeadEdit({ c: i, value: e.target.value })}
+                    onBlur={() => commitHead()}
+                    onKeyDown={(e) => {
+                      e.stopPropagation()
+                      if (e.key === "Enter") (e.preventDefault(), commitHead())
+                      else if (e.key === "Escape") (e.preventDefault(), setHeadEdit(null), gridRef.current?.focus())
+                    }}
+                  />
+                ) : (
+                  <>
+                    <span className="truncate">{isList ? (i === 0 ? "Key" : "Value") : (col?.name ?? "")}</span>
+                    {!isList && col?.type && <Kbd>{col.type}</Kbd>}
+                  </>
+                )}
                 <div
                   role="separator"
                   aria-orientation="vertical"
-                  aria-label={`Resize column ${isList ? (i === 0 ? "Key" : "Value") : col.name}`}
+                  aria-label={`Resize column ${isList ? (i === 0 ? "Key" : "Value") : (col?.name ?? i + 1)}`}
                   title="Drag to resize · double-click to fit"
                   className="absolute -right-[3px] top-0 z-10 h-full w-1.5 cursor-col-resize touch-none hover:bg-primary/50"
                   onMouseDown={(e) => e.stopPropagation()}
@@ -370,12 +413,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
           </div>
         </div>
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto" onScroll={(e) => headRef.current && (headRef.current.scrollLeft = e.currentTarget.scrollLeft)}>
-          {nRows === 0 ? (
-            <div className="p-10 text-center text-muted-foreground">
-              {isList ? "No items yet. Press " : "No rows yet. Press "}
-              <Kbd>{formatKeys("$mod+Enter")}</Kbd> to add one{isList ? "." : ", or paste from a spreadsheet."}
-            </div>
-          ) : (
+          {(
             <div style={{ height: virtualizer.getTotalSize(), position: "relative", minWidth: totalWidth }}>
               {virtualizer.getVirtualItems().map((vi) => {
                 const ri = vi.index
@@ -388,9 +426,10 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                     style={{ height: ROW_H, transform: `translateY(${vi.start}px)`, gridTemplateColumns: tmpl }}
                   >
                     <div className="group/gutter relative flex items-center justify-end border-b border-r border-border bg-muted font-mono text-xs text-muted-foreground hover:bg-accent">
-                      <button tabIndex={-1} className="h-full flex-1 px-2 text-right group-hover/gutter:invisible" onClick={() => setSel(doc.file, { r: ri })} aria-label={`${isList ? "Item" : "Row"} ${ri + 1}`}>
+                      <button tabIndex={-1} className={cn("h-full flex-1 px-2 text-right", ri < nRows ? "group-hover/gutter:invisible" : "opacity-50")} onClick={() => setSel(doc.file, { r: ri })} aria-label={`${isList ? "Item" : "Row"} ${ri + 1}`}>
                         {ri + 1}
                       </button>
+                      {ri < nRows && (
                       <button
                         tabIndex={-1}
                         aria-label={`Delete ${isList ? "item" : "row"} ${ri + 1}`}
@@ -400,9 +439,11 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                       >
                         <Trash2 className="size-3.5" />
                       </button>
+                      )}
                     </div>
-                    {cols.map((_, ci) => {
-                      const v = cellValue(block, ri, ci)
+                    {Array.from({ length: allCols }, (_, ci) => ci).map((ci) => {
+                      const ghost = isGhost(ri, ci)
+                      const v = ghost ? undefined : cellValue(block, ri, ci)
                       const err = errs.get(`${ri}:${ci}`)
                       const selected = ri === r && ci === c
                       const isEditing = editing && editing.r === ri && editing.c === ci
@@ -419,11 +460,12 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                           }}
                           onDoubleClick={() => {
                             setSel(doc.file, { r: ri, c: ci })
-                            setEditing({ r: ri, c: ci, value: displayValue(v) })
+                            setEditing({ r: ri, c: ci, value: ghost ? "" : displayValue(v) })
                           }}
                           className={cn(
                             "relative flex items-center overflow-hidden whitespace-nowrap border-b border-r border-border px-3",
-                            isList && ci === 0 && "bg-surface font-mono text-xs font-medium",
+                            ghost && "bg-surface/50",
+                            isList && ci === 0 && !ghost && "bg-surface font-mono text-xs font-medium",
                             err && "bg-destructive-soft text-destructive underline decoration-wavy decoration-1 underline-offset-4",
                             selected && "bg-accent shadow-[inset_0_0_0_2px_var(--ring)]",
                           )}
@@ -442,7 +484,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                                 else if (e.key === "Escape") (e.preventDefault(), setEditing(null), gridRef.current?.focus())
                               }}
                             />
-                          ) : v === null || v === undefined || v === "" ? (
+                          ) : ghost ? null : v === null || v === undefined || v === "" ? (
                             <span className="italic text-muted-foreground">{v === "" ? "" : "null"}</span>
                           ) : (
                             <span className="truncate">{displayValue(v)}</span>

@@ -84,3 +84,7 @@ Generators (Excel/JSON to schema, schema to TypeScript), packaging with signing,
 - **Schema → data:** "New data file from schema" (Ctrl/Cmd+Shift+N, the button in the schema editor, or right-click a schema in the Explorer) creates an untitled data file with the schema's sheets and blocks, empty, with headers in place. MCP: `data_create_workbook` with `schema_file`.
 - **Data → schema:** "New schema from data file" (command palette, right-click a data file in the Explorer, or the **Generate schema from this data** button shown when a data file has no schema) infers sheets, blocks, column types and nullability from the data and opens it as an untitled schema to review and save. MCP: `schema_create` with `from_data_file`.
 - A data file finds its schema by workbook name, so a generated schema validates the data it came from straight away.
+
+## Entering data first
+
+The data grid works like a spreadsheet: empty rows and columns continue past your data. Type into an empty row to add it (rows above it are added too), type a name in an empty column header, or type into an empty column cell, to add a column (double-click any header to rename it). Nothing past the data is saved. Once a table looks right, use **Generate schema from this data** to get its schema.

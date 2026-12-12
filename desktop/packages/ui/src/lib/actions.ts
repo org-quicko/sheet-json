@@ -1,6 +1,6 @@
 import { newField, type BlockDef, type FieldDef, type WorkbookDef } from "@sheet-tools/core"
 import { useStore, type Doc } from "./store"
-import { blockDefOf, cellValue, deleteRows, displayValue, fillDown, insertRow, rowCount, setCell, validateWithSchemas, toTsv } from "./grid"
+import { blockDefOf, cellValue, deleteRows, displayValue, fillDown, insertRow, rowCount, setCell, setHeader, validateWithSchemas, toTsv } from "./grid"
 
 export function activeDoc(): Doc | undefined {
   const { active, docs } = useStore.getState()
@@ -206,6 +206,16 @@ export function editCell(file: string, r: number, c: number, text: string) {
   useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => setCell(b, ctx.bdef, r, c, text))
 }
 
+/** Renames a column of a data table, or adds a new column when `c` is past the last one. */
+export function editHeader(file: string, c: number, name: string) {
+  const ctx = dataContext(file)
+  if (!ctx || ctx.block["@entity"] !== "table") return
+  const n = name.trim()
+  if (!n) return
+  if (ctx.block.header.some((h, i) => i !== c && h === n)) return useStore.getState().toast(`A column named “${n}” already exists`, "error")
+  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => void setHeader(b, c, n))
+}
+
 export function addRow(file: string, below = true) {
   const ctx = dataContext(file)
   if (!ctx) return
@@ -248,8 +258,7 @@ export async function pasteCells(file: string, text?: string) {
       if (r + dr >= rowCount(b)) insertRow(b, ctx.bdef, rowCount(b))
       cells.forEach((cell, dc) => {
         const col = c + dc
-        const max = b["@entity"] === "table" ? b.header.length : 2
-        if (col < max) setCell(b, ctx.bdef, r + dr, col, cell)
+        if (b["@entity"] === "table" || col < 2) setCell(b, ctx.bdef, r + dr, col, cell)
       })
     })
   })
