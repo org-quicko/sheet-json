@@ -72,7 +72,8 @@ interface ModelerState {
   saveAll(): Promise<void>
 }
 
-const KEY = "sheet-tools:modeler"
+// The modeler is the app. The old file editor is only reachable with this flag (used by the drag-and-drop e2e).
+const KEY = "sheet-tools:legacy-editor"
 const toast = (m: string, tone: "info" | "error" = "info") => useStore.getState().toast(m, tone)
 const platform = () => useStore.getState().platform
 const serialize = (def: WorkbookDef) => workbookToJsonSchemaText(def) + "\n"
@@ -110,7 +111,7 @@ export const useModeler = create<ModelerState>((set, get) => {
   return {
     active: (() => {
       try {
-        return localStorage.getItem(KEY) !== "off"
+        return localStorage.getItem(KEY) !== "on"
       } catch {
         return false
       }
@@ -127,7 +128,7 @@ export const useModeler = create<ModelerState>((set, get) => {
     setActive(on) {
       set({ active: on })
       try {
-        localStorage.setItem(KEY, on ? "on" : "off")
+        localStorage.setItem(KEY, on ? "off" : "on")
       } catch {
         /* not remembered */
       }

@@ -108,7 +108,7 @@ A list opens pre-filled with its schema's keys, ready for values.
 
 ## Data modeler (experiment)
 
-The app is a data modeler. The model (a `*.schema.json`) is the source of truth and any number of workbooks (`*.data.json` files whose workbook name matches) are bound to it. The left tree is model → sheets → blocks, then a **Workbooks** node listing the bound workbooks. Each block has two views: **Schema** (an inline-editable table of its fields) and **Data** (the grid for the chosen workbook). Grid headers cannot change the model silently: a new header offers *Add field to model*. Renames, type changes and deletions are applied to the model and every bound workbook together, after a preview when values would be touched. The earlier file editor is still in the code behind `localStorage["sheet-tools:modeler"] = "off"`.
+The app is a data modeler. The model (a `*.schema.json`) is the source of truth and any number of workbooks (`*.data.json` files whose workbook name matches) are bound to it. The left tree is model → sheets → blocks, then a **Workbooks** node listing the bound workbooks. Each block has two views: **Schema** (an inline-editable table of its fields) and **Data** (the grid for the chosen workbook). Grid headers cannot change the model silently: a new header offers *Add field to model*. Renames, type changes and deletions are applied to the model and every bound workbook together, after a preview when values would be touched. The earlier file editor is still in the code behind `localStorage["sheet-tools:legacy-editor"] = "on"`.
 
 ## Code structure
 

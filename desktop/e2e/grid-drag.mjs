@@ -40,7 +40,7 @@ async function open() {
   await page.waitForLoadState()
   await page.waitForTimeout(1200)
   // The app opens in the modeler; this check drives the file editor, which is still in the code behind a flag.
-  await page.evaluate(() => localStorage.setItem("sheet-tools:modeler", "off"))
+  await page.evaluate(() => localStorage.setItem("sheet-tools:legacy-editor", "on"))
   await page.reload()
   await page.waitForLoadState()
   await page.waitForTimeout(1200)
