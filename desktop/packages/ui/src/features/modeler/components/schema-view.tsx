@@ -1,4 +1,4 @@
-import { List, Table2 } from "lucide-react"
+import { BlockBreadcrumb } from "#components/block-breadcrumb"
 import { useModeler } from "#stores/modeler"
 import { blockDefOf } from "#lib/workbook"
 import { Badge } from "#components/ui"
@@ -14,11 +14,7 @@ export function SchemaView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-        {block.kind === "list" ? <List className="size-4 shrink-0 text-muted-foreground" /> : <Table2 className="size-4 shrink-0 text-muted-foreground" />}
-        <span className="truncate text-muted-foreground">
-          {schema.file} › {sel.sheet} ›
-        </span>
-        <h2 className="truncate text-base font-semibold">{block.name}</h2>
+        <BlockBreadcrumb file={schema.file} sheet={sel.sheet} block={block.name} kind={block.kind} />
         <Badge>{block.kind}</Badge>
         <span className="text-muted-foreground">{fields.length} {fields.length === 1 ? "field" : "fields"}</span>
       </div>

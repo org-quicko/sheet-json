@@ -7,6 +7,7 @@ import { blockDefOf, issueMap } from "#lib/workbook"
 import { jumpToProblem } from "#lib/problems"
 import { cn } from "#lib/utils"
 import { Badge, Button, Kbd } from "#components/ui"
+import { BlockBreadcrumb } from "#components/block-breadcrumb"
 import { ContextMenu, useContextMenu, type MenuItem } from "#components/context-menu"
 import { clearRange, copyCell, editCell, editHeader, pasteCells, promptAddBlock, selectedRect } from "../actions"
 import { changeColumnType, populateListKeys } from "../api/schema-sync"
@@ -202,11 +203,7 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         {doc.standalone ? (
           // Sheets and blocks are navigated from the Explorer.
-          <div className="flex min-w-0 items-center gap-2 px-2 py-1">
-            {isList ? <List className="size-4 shrink-0 text-muted-foreground" /> : <Table2 className="size-4 shrink-0 text-muted-foreground" />}
-            <span className="truncate text-muted-foreground">{sheet.name} ›</span>
-            <h2 className="truncate text-base font-semibold">{block.name}</h2>
-          </div>
+          <BlockBreadcrumb file={doc.file} sheet={sheet.name} block={block.name} kind={isList ? "list" : "table"} />
         ) : (
         <button
           type="button"
@@ -231,6 +228,7 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
             <Plus />
           </Button>
         )}
+        {doc.standalone && <Badge>{isList ? "list" : "table"}</Badge>}
         <span className="text-muted-foreground">{isList ? `${nRows} ${nRows === 1 ? "item" : "items"}` : `${nRows} ${nRows === 1 ? "row" : "rows"}`}</span>
         <div className="flex-1" />
         {!doc.standalone && (
