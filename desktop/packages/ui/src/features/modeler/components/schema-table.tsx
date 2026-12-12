@@ -59,26 +59,16 @@ const HEAD = ["#", "Name", "Type", "Required", "Allowed values", "Pattern", "Min
  * a model change: it is carried through to the bound data files, after a preview when it would touch values.
  */
 export function SchemaTable({ sheet, block }: { sheet: string; block: BlockDef }) {
-  const requestOp = useModeler((s) => s.requestOp)
-  const focusField = useModeler((s) => s.focusField)
+  const edit = useModeler((s) => s.edit)
   const fields: FieldDef[] = block.kind === "table" ? block.columns : block.items
   const isList = block.kind === "list"
   const newRef = useRef<HTMLInputElement>(null)
-  const rows = useRef(new Map<string, HTMLInputElement>())
-  const report = (p: Promise<string | null>) => void p.then((e) => e && useStore.getState().toast(e, "error"))
-  const update = (field: string, patch: Partial<FieldDef>) => report(requestOp({ t: "updateField", sheet, block: block.name, field, patch }))
-
-  useEffect(() => {
-    if (!focusField) return
-    const el = rows.current.get(focusField)
-    el?.scrollIntoView({ block: "nearest" })
-    el?.focus()
-    useModeler.setState({ focusField: null })
-  }, [focusField, block.name])
+  const report = (error: string | null) => error && useStore.getState().toast(error, "error")
+  const update = (field: string, patch: Partial<FieldDef>) => report(edit({ t: "updateField", sheet, block: block.name, field, patch }))
 
   const add = (name: string) => {
     if (!name.trim()) return
-    report(requestOp({ t: "addField", sheet, block: block.name, field: { name: name.trim(), type: "string" } }))
+    report(edit({ t: "addField", sheet, block: block.name, field: { name: name.trim(), type: "string" } }))
     setTimeout(() => newRef.current?.focus(), 0)
   }
   const changeType = (f: FieldDef, type: FieldType) => {
@@ -112,7 +102,7 @@ export function SchemaTable({ sheet, block }: { sheet: string; block: BlockDef }
           <div key={f.name} role="row" data-field={f.name} className="group grid h-8 border-b border-border hover:bg-muted/40" style={{ gridTemplateColumns: COLS }}>
             <div className="flex items-center justify-end border-r border-border bg-muted px-2 font-mono text-xs text-muted-foreground">{i + 1}</div>
             <div role="cell" className="border-r border-border">
-              <TextCell mono label={`Name of ${f.name}`} value={f.name} inputRef={(el) => void (el ? rows.current.set(f.name, el) : rows.current.delete(f.name))} onCommit={(t) => t.trim() && update(f.name, { name: t.trim() })} />
+              <TextCell mono label={`Name of ${f.name}`} value={f.name} onCommit={(t) => t.trim() && update(f.name, { name: t.trim() })} />
             </div>
             <div role="cell" className="flex items-center border-r border-border px-1">
               <Select aria-label={`Type of ${f.name}`} className="h-6 w-full border-transparent bg-transparent text-xs hover:border-input" value={f.type} onChange={(e) => changeType(f, e.target.value as FieldType)}>
@@ -144,7 +134,7 @@ export function SchemaTable({ sheet, block }: { sheet: string; block: BlockDef }
               <TextCell label={`Description of ${f.name}`} value={f.description ?? ""} onCommit={(t) => update(f.name, { description: t || undefined })} />
             </div>
             <div role="cell" className="flex items-center justify-center">
-              <Button variant="ghost" size="icon" className="size-6 opacity-0 hover:text-destructive group-focus-within:opacity-100 group-hover:opacity-100" aria-label={`Delete field ${f.name}`} title="Delete field" onClick={() => report(requestOp({ t: "removeField", sheet, block: block.name, field: f.name }))}>
+              <Button variant="ghost" size="icon" className="size-6 opacity-0 hover:text-destructive group-focus-within:opacity-100 group-hover:opacity-100" aria-label={`Delete field ${f.name}`} title="Delete field" onClick={() => report(edit({ t: "removeField", sheet, block: block.name, field: f.name }))}>
                 <Trash2 />
               </Button>
             </div>

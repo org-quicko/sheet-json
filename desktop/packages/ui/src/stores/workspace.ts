@@ -35,15 +35,12 @@ type HistoryEntry =
   | { t: "data"; before: WorkbookData; def: WorkbookDef }
 
 /** A data file and the schema it owns. The schema follows the data and is kept next to it as <name>.schema.json. */
-/** The fields a block has, in order: table headers, or list keys with the number of items. */
-const structureKey = (b: BlockData): string => (b["@entity"] === "table" ? b.header.join("\u0000") : b.items.map((i) => Object.keys(i)[0]).join("\u0000"))
-
 export interface Doc {
   file: string
   /** A new file that has never been saved: Save asks where to put it. */
   untitled?: boolean
-  /** An instance of a model (data modeler): the model's schema is fixed and the data is checked against it, so edits never change it. */
-  bound?: boolean
+  /** A workbook opened on its own, with no schema file: the schema is inferred from the data and never written next to it. */
+  standalone?: boolean
   data?: WorkbookData
   def?: WorkbookDef
   error?: string
@@ -113,8 +110,8 @@ interface State {
   importSchema(): Promise<void>
   /** Saves a copy of the data file's schema wherever the user chooses. The shared schema is never changed silently. */
   exportSchema(file: string): Promise<void>
-  /** Loads a data file as an instance of a model, without opening a tab. Its schema is the model's; missing structure is added (unsaved). */
-  loadBound(file: string, def: WorkbookDef): Promise<void>
+  /** Loads a data file on its own, without opening a tab and without looking for a schema file. */
+  loadStandalone(file: string): Promise<void>
   /** Open files from anywhere on disk and edit them in place. */
   openFromDisk(): Promise<void>
   /** Save to a new location chosen by the user; the tab follows the new file. */
@@ -282,7 +279,7 @@ export const useStore = create<State>((set, get) => {
       if (!platform) return
       await get().refreshFiles()
       for (const doc of Object.values(docs)) {
-        if (doc.dirty || doc.untitled || doc.bound || !isWorkspaceKey(doc.file)) continue
+        if (doc.dirty || doc.untitled || doc.standalone || !isWorkspaceKey(doc.file)) continue
         if (!get().files.includes(doc.file)) {
           get().closeTab(doc.file)
           continue
@@ -318,15 +315,13 @@ export const useStore = create<State>((set, get) => {
       get().requestFocus()
     },
 
-    async loadBound(file, def) {
+    async loadStandalone(file) {
       const { platform, docs } = get()
-      if (!platform) return
+      if (!platform || docs[file]?.standalone) return
       try {
         const text = await platform.readFile(file)
-        const parsed = parseWorkbookDataText(text)
-        const data = ensureStructure(parsed, def)
-        const keep = docs[file]
-        set((st) => ({ docs: { ...st.docs, [file]: { ...(keep ?? { file, dirty: false, saved: text, schemaSaved: "", sel: emptySel(), past: [], future: [] }), data, def, bound: true, error: undefined, dirty: keep?.dirty || data !== parsed } } }))
+        const data = parseWorkbookDataText(text)
+        set((st) => ({ docs: { ...st.docs, [file]: { file, dirty: false, saved: text, schemaSaved: "", sel: emptySel(), past: [], future: [], data, def: inferWorkbookDef(data), standalone: true } } }))
       } catch (e) {
         get().toast(`Could not read ${file}: ${(e as Error).message}`, "error")
       }
@@ -382,7 +377,7 @@ export const useStore = create<State>((set, get) => {
       try {
         const text = serialize(doc)
         await platform.writeFile(doc.file, text)
-        const schemaSaved = doc.bound ? doc.schemaSaved : await writeSchemaFile(platform, doc)
+        const schemaSaved = doc.standalone ? doc.schemaSaved : await writeSchemaFile(platform, doc)
         patchDoc(doc.file, (d) => ({ ...d, dirty: false, saved: text, schemaSaved }))
         get().toast(`Saved ${docTitle(doc.file)}`)
       } catch (e) {
@@ -655,16 +650,11 @@ export const useStore = create<State>((set, get) => {
         if (!d.data || !d.def || !current) return d
         const next = structuredClone(current)
         fn(next)
-        // An instance of a model cannot change the model's structure from the grid: fields are added and changed in the model.
-        if (d.bound && structureKey(next) !== structureKey(current)) {
-          queueMicrotask(() => get().toast("The model defines the fields. Add or change them in the Schema tab, or type a new header to add a field.", "error"))
-          return d
-        }
         const data: WorkbookData = {
           ...d.data,
           sheets: d.data.sheets.map((s, si) => (si === sheet ? { ...s, blocks: s.blocks.map((b, bi) => (bi === block ? next : b)) } : s)),
         }
-        return { ...d, data, def: d.bound ? d.def : followData(d.def, data, defFn), dirty: true, past: [...d.past, { t: "block" as const, sheet, block, before: current, def: d.def }].slice(-MAX_HISTORY), future: [] }
+        return { ...d, data, def: followData(d.def, data, defFn), dirty: true, past: [...d.past, { t: "block" as const, sheet, block, before: current, def: d.def }].slice(-MAX_HISTORY), future: [] }
       })
     },
 
@@ -673,7 +663,7 @@ export const useStore = create<State>((set, get) => {
         if (!d.data || !d.def) return d
         const next = structuredClone(d.data)
         fn(next)
-        return { ...d, data: next, def: d.bound ? d.def : followData(d.def, next, defFn), dirty: true, past: [...d.past, { t: "data" as const, before: d.data, def: d.def }].slice(-MAX_HISTORY), future: [] }
+        return { ...d, data: next, def: followData(d.def, next, defFn), dirty: true, past: [...d.past, { t: "data" as const, before: d.data, def: d.def }].slice(-MAX_HISTORY), future: [] }
       })
     },
 

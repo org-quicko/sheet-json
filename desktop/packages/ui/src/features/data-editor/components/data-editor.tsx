@@ -4,7 +4,6 @@ import { AlertCircle, CheckCircle2, Plus, ChevronDown, ChevronsDown, ClipboardPa
 import { FIELD_TYPES, inferWorkbookDef, type CellIssue, type FieldType } from "@sheet-tools/core"
 import { useStore, type Doc } from "#stores/workspace"
 import { blockDefOf, issueMap } from "#lib/workbook"
-import type { ModelBindings } from "#lib/model-bindings"
 import { jumpToProblem } from "#lib/problems"
 import { cn } from "#lib/utils"
 import { Badge, Button, Kbd } from "#components/ui"
@@ -24,7 +23,7 @@ import type { FieldTarget } from "../api/field-edit"
 import { SheetTabs } from "./sheet-tabs"
 
 
-export function DataEditor({ doc, issues, bound }: { doc: Doc; issues: CellIssue[]; bound?: ModelBindings }) {
+export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
   const data = doc.data!
   const setSel = useStore((s) => s.setSel)
   const focusTick = useStore((s) => s.focusTick)
@@ -117,29 +116,25 @@ export function DataEditor({ doc, issues, bound }: { doc: Doc; issues: CellIssue
             </div>
           )}
         </div>
-        {!bound && <SheetTabs doc={doc} />}
+        <SheetTabs doc={doc} />
       </div>
     )
 
   const commitHead = () => {
     const h = headEdit
     setHeadEdit(null)
-    const name = h?.value.trim()
-    if (h && name && name !== cols[h.c]?.name) {
-      if (!bound) editHeader(doc.file, h.c, h.value)
-      else if (cols[h.c]) bound.renameField(cols[h.c]!.name, name)
-      else bound.addField(name)
-    }
+    if (h && h.value.trim() && h.value.trim() !== cols[h.c]?.name) editHeader(doc.file, h.c, h.value)
     gridRef.current?.focus({ preventScroll: true })
   }
   /** Opens the field dialog for a column (tables) or the key of an item (lists). */
   const editField = (index: number) => {
     const name = isList ? Object.keys(block.items[index] ?? {})[0] : cols[index]?.name
     if (!name) return
-    if (bound) bound.openField(name)
-    else setFieldTarget({ sheet: sheetIdx, block: blockIdx, name })
+    // A workbook on its own has no schema to hold rules: "edit field" is just renaming it.
+    if (doc.standalone && !isList) return setHeadEdit({ c: index, value: name })
+    setFieldTarget({ sheet: sheetIdx, block: blockIdx, name })
   }
-  const menuCtx: GridMenuContext = { file: doc.file, isList, nRows, nCols, maxR, cols, inferred, sheetIdx, blockIdx, editField, bound }
+  const menuCtx: GridMenuContext = { file: doc.file, isList, nRows, nCols, maxR, cols, inferred, sheetIdx, blockIdx, editField }
   /** Selects a whole row or column (extending from the anchor with Shift, or while dragging). */
   const selectLine = (kind: "row" | "col", i: number, extend: boolean) => {
     if (kind === "row") {
@@ -204,9 +199,6 @@ export function DataEditor({ doc, issues, bound }: { doc: Doc; issues: CellIssue
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-        {bound ? (
-          <span className="flex items-center gap-2 px-2 text-muted-foreground">{isList ? <List className="size-4" /> : <Table2 className="size-4" />}{doc.file}</span>
-        ) : (
         <button
           type="button"
           aria-label={`Block: ${block.name}. Switch block`}
@@ -224,21 +216,22 @@ export function DataEditor({ doc, issues, bound }: { doc: Doc; issues: CellIssue
           <h2 className="truncate text-base font-semibold">{block.name}</h2>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
-        )}
-        {!bound && (
-          <Button variant="ghost" size="icon" className="size-7" aria-label="Add table or list" title="Add a table or list" onClick={(e) => openMenu(e, newBlockItems(doc.file))}>
-            <Plus />
-          </Button>
-        )}
+        <Button variant="ghost" size="icon" className="size-7" aria-label="Add table or list" title="Add a table or list" onClick={(e) => openMenu(e, newBlockItems(doc.file))}>
+          <Plus />
+        </Button>
         <span className="text-muted-foreground">{isList ? `${nRows} ${nRows === 1 ? "item" : "items"}` : `${nRows} ${nRows === 1 ? "row" : "rows"}`}</span>
         <div className="flex-1" />
-        <Badge tone={issues.length ? "destructive" : "success"}>
-          {issues.length ? <AlertCircle className="mr-1 size-3" /> : <CheckCircle2 className="mr-1 size-3" />}
-          {issues.length ? `${issues.length} ${issues.length === 1 ? "problem" : "problems"}` : "Matches its schema"}
-        </Badge>
-        <Button onClick={() => jumpToProblem(1)} disabled={!issues.length}>
-          <ChevronsDown /> Next problem <Kbd>F8</Kbd>
-        </Button>
+        {!doc.standalone && (
+          <>
+            <Badge tone={issues.length ? "destructive" : "success"}>
+              {issues.length ? <AlertCircle className="mr-1 size-3" /> : <CheckCircle2 className="mr-1 size-3" />}
+              {issues.length ? `${issues.length} ${issues.length === 1 ? "problem" : "problems"}` : "Matches its schema"}
+            </Badge>
+            <Button onClick={() => jumpToProblem(1)} disabled={!issues.length}>
+              <ChevronsDown /> Next problem <Kbd>F8</Kbd>
+            </Button>
+          </>
+        )}
       </div>
 
       <ContextMenu menu={menu} onClose={closeMenu} />
@@ -291,7 +284,7 @@ export function DataEditor({ doc, issues, bound }: { doc: Doc; issues: CellIssue
               <div
                 key={i}
                 role="columnheader"
-                title={isList ? undefined : col ? (mode === "col" && i >= rect.c1 && i <= rect.c2 ? "Drag to move the column · double-click to edit the field" : "Click to select the column · double-click to edit the field") : bound ? "Type a name to add a field to the model" : "Type a name to add a column"}
+                title={isList ? undefined : col ? (mode === "col" && i >= rect.c1 && i <= rect.c2 ? "Drag to move the column · double-click to edit the field" : "Click to select the column · double-click to edit the field") : "Type a name to add a column"}
                 className={cn("relative flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold", !col && "text-muted-foreground", col && i >= rect.c1 && i <= rect.c2 && multiOrSel && "bg-accent/60", mode === "col" && i >= rect.c1 && i <= rect.c2 && "cursor-grab bg-ring text-white active:cursor-grabbing")}
                 onDoubleClick={() => !isList && col && editField(i)}
                 onClick={() => !isList && !col && setHeadEdit({ c: i, value: "" })}
@@ -331,7 +324,7 @@ export function DataEditor({ doc, issues, bound }: { doc: Doc; issues: CellIssue
                         onClick={(e) => e.stopPropagation()}
                         onMouseDown={(e) => e.stopPropagation()}
                         onDoubleClick={(e) => e.stopPropagation()}
-                        onChange={(e) => (bound ? bound.changeType(col.name, e.target.value as FieldType) : void changeColumnType(doc.file, sheetIdx, blockIdx, i, e.target.value as FieldType))}
+                        onChange={(e) => void changeColumnType(doc.file, sheetIdx, blockIdx, i, e.target.value as FieldType)}
                       >
                         {FIELD_TYPES.map((t) => (
                           <option key={t}>{t}</option>
@@ -476,7 +469,7 @@ export function DataEditor({ doc, issues, bound }: { doc: Doc; issues: CellIssue
         </div>
       </div>
       <FieldDialog file={doc.file} target={fieldTarget} noun={isList ? "key" : "column"} onClose={() => setFieldTarget(null)} />
-      {!bound && <SheetTabs doc={doc} />}
+      <SheetTabs doc={doc} />
     </div>
   )
 }

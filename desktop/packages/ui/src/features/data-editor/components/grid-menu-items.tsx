@@ -1,5 +1,5 @@
 import { Check, List, Plus, Table2, ArrowDownAZ, ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, ArrowUpZA, Copy, Eraser, Pencil, Trash2 } from "lucide-react"
-import { FIELD_TYPES, type FieldType, type SheetData } from "@sheet-tools/core"
+import { FIELD_TYPES, type SheetData } from "@sheet-tools/core"
 import { useStore } from "#stores/workspace"
 import type { MenuItem } from "#components/context-menu"
 import { changeColumnType } from "../api/schema-sync"
@@ -22,8 +22,6 @@ export interface GridMenuContext {
   blockIdx: number
   /** Opens the field dialog for a column. */
   editField: (col: number) => void
-  /** Set when the data is an instance of a model: columns are the model's fields, changed through it. */
-  bound?: { changeType(name: string, type: FieldType): void }
 }
 
 /** Right-click menu of a row (or item): insert, duplicate, move, clear, delete. */
@@ -62,17 +60,6 @@ export function columnMenuItems(q: Rect, g: GridMenuContext): MenuItem[] {
   if (isList) return sortMenuItems(q, g)
   const first = cols[q.c1]!
   const current = first.type ?? inferred[q.c1]?.type ?? "string"
-  if (g.bound) {
-    return [
-      ...sortMenuItems(q, g),
-      "separator",
-      { label: "Edit field in model…", icon: <Pencil />, keys: "F2", disabled: nSelCols > 1, run: () => g.editField(q.c1) },
-      "separator",
-      ...FIELD_TYPES.map((t): MenuItem => ({ label: `Type: ${t}`, icon: t === current ? <Check /> : <span className="size-3.5" />, disabled: nSelCols > 1, run: () => g.bound!.changeType(first.name, t) })),
-      "separator",
-      { label: "Clear contents", icon: <Eraser />, run: () => clearRange(file) },
-    ]
-  }
   return [
     ...sortMenuItems(q, g),
     "separator",

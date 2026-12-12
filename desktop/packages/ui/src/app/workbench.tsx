@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { tinykeys } from "tinykeys"
-import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, FolderCog, Moon, PanelLeft, PanelRight, Pencil, Pin, Search, Sun, Trash2, X } from "lucide-react"
+import { AlertTriangle, Save, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, FolderCog, Moon, PanelLeft, PanelRight, Pencil, Pin, Search, Sun, Trash2, X } from "lucide-react"
 import { toDataFileName } from "@sheet-tools/core"
 import { docTitle, isWorkspaceKey, useStore } from "#stores/workspace"
 import { usePlatform } from "#lib/platform"
@@ -70,6 +70,11 @@ function Titlebar() {
           <Kbd>{formatKeys("$mod+k")}</Kbd>
         </button>
       </div>
+      {modeler && (
+        <Button variant="ghost" className="no-drag" aria-label="Save" title={`Save everything that changed (${formatKeys("$mod+s")})`} onClick={() => void useModeler.getState().saveAll()}>
+          <Save /> Save
+        </Button>
+      )}
       <span className="hidden max-w-48 truncate text-muted-foreground lg:block" title={location}>
         {location}
       </span>
@@ -393,7 +398,7 @@ export function Workbench() {
     <div className="flex h-full flex-col bg-background text-foreground">
       <Titlebar />
       {modeler ? (
-        <ModelerView renderGrid={(p) => <DataEditor {...p} />} />
+        <ModelerView renderGrid={(doc) => <DataEditor doc={doc} issues={[]} />} />
       ) : (
       <div className="flex min-h-0 flex-1">
         {sidebar && <Sidebar />}

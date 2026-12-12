@@ -104,11 +104,11 @@ A list opens pre-filled with its schema's keys, ready for values.
 
 `pnpm e2e:web` drives the web app in Chromium and `pnpm e2e:desktop` drives the real Electron window (use `xvfb-run -a` on a machine without a display; set `CHROMIUM_PATH` to reuse an installed Chromium). Both run the same row and column drag-and-drop checks.
 
-`pnpm e2e:modeler` drives the data modeler in the real Electron window: generate a model from a workbook, rename a field with the migration preview, add a field from the grid, save the model and its bound data files.
+`pnpm e2e:modeler` drives the Schemas and Data workbench in the real Electron window: make a schema from a workbook, edit the schema and the workbook independently, make an empty workbook from a schema, save.
 
-## Data modeler (experiment)
+## Schemas and Data (experiment)
 
-The Explorer has two sections, **Schemas** and **Data**. Opening a block of a schema shows its fields (the Schema view); opening a block of a workbook shows its grid (the Data view). A workbook follows the schema with the same workbook name: the grid shows the schema's fields, checks values against it, and a new header offers *Add field to model* instead of silently changing the schema. Renames, type changes and deletions made in a schema are applied to every workbook that follows it, after a preview when values would be touched. The earlier file editor is still in the code behind `localStorage["sheet-tools:legacy-editor"] = "on"`.
+The Explorer has two sections, **Schemas** and **Data**, and the two are not linked. A schema opens in the Schema view (one row per field, edited in place); a workbook opens in the Data view (the grid, with its own header and column types). Editing one never changes the other. Two one-time copies cross between them: right-click a schema for *New empty workbook from this schema*, and right-click a workbook (or use the sparkle button) for *New schema from this workbook*. Nothing is written next to a workbook. The earlier file editor is still in the code behind `localStorage["sheet-tools:legacy-editor"] = "on"`.
 
 ## Code structure
 

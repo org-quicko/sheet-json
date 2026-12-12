@@ -9,7 +9,10 @@ import { ContextMenu, useContextMenu, type MenuItem } from "#components/context-
 import { ResizeHandle, usePanelWidth } from "#components/resizable"
 
 const toast = (m: string) => useStore.getState().toast(m, "error")
-const run = (op: ModelOp) => void useModeler.getState().requestOp(op).then((e) => e && toast(e))
+const run = (op: ModelOp) => {
+  const error = useModeler.getState().edit(op)
+  if (error) toast(error)
+}
 const ask = (title: string, label: string, initial: string, confirmLabel: string, onSubmit: (v: string) => void) => useStore.getState().askPrompt({ title, label, initial, confirmLabel, onSubmit })
 
 /** Next unused "base_N" among names. */
@@ -54,13 +57,14 @@ function Row({ depth, children, selected, onClick, onContextMenu, node, expanded
   )
 }
 
-/** The Explorer: schemas and data in two sections. The open schema (and the open data file) unfold into sheets and blocks. */
+const stem = (f: string) => stripExt(stripExt(f))
+
+/** The Explorer: schemas and workbooks in two sections. The open schema unfolds into sheets and blocks. */
 export function Explorer() {
-  const model = useModeler((s) => s.model)
-  const models = useModeler((s) => s.models)
-  const instances = useModeler((s) => s.instances)
+  const schema = useModeler((s) => s.schema)
+  const schemas = useModeler((s) => s.schemas)
   const sel = useModeler((s) => s.sel)
-  const tab = useModeler((s) => s.tab)
+  const view = useModeler((s) => s.view)
   const dataFile = useModeler((s) => s.dataFile)
   const docs = useStore((s) => s.docs)
   const files = useStore((s) => s.files)
@@ -71,18 +75,16 @@ export function Explorer() {
   const m = useModeler.getState()
   const dataFiles = files.filter((f) => fileKind(f) === "data").sort((a, b) => a.localeCompare(b))
 
-  const newSchema = () => ask("New schema", "Name (saved as <name>.schema.json)", "schema_1", "Create", (n) => void m.newModel(n))
-  const newWorkbook = () => {
-    if (!model) return toast("Open a schema first: a new workbook follows the schema that is open.")
-    ask("New workbook", `Workbook name (saved as <name>.data.json, follows ${model.file})`, nextName("data", instances.map((f) => f.replace(/\.data\.json$/, ""))), "Create", (n) => void m.createInstance(n))
-  }
-  const generate = (e: React.MouseEvent) =>
-    open(e, dataFiles.length ? dataFiles.map((f): MenuItem => ({ label: f, icon: <FileSpreadsheet />, run: () => void m.generateFromData(f) })) : [{ label: "No workbooks in the workspace", disabled: true, run: () => {} }])
-  const addSheet = () => ask("Add sheet", "Sheet name", nextName("sheet", model?.def.sheets.map((s) => s.name) ?? []), "Add", (name) => run({ t: "addSheet", name }))
+  const newSchema = () => ask("New schema", "Name (saved as <name>.schema.json)", "schema_1", "Create", (n) => void m.newSchema(n))
+  const pickData = (e: React.MouseEvent) =>
+    open(e, dataFiles.length ? dataFiles.map((f): MenuItem => ({ label: f, icon: <FileSpreadsheet />, run: () => void m.schemaFromData(f) })) : [{ label: "No workbooks in the workspace", disabled: true, run: () => {} }])
+  const addSheet = () => ask("Add sheet", "Sheet name", nextName("sheet", schema?.def.sheets.map((s) => s.name) ?? []), "Add", (name) => run({ t: "addSheet", name }))
   const addBlock = (sheet: string, kind: "table" | "list") => {
-    const blocks = model?.def.sheets.find((s) => s.name === sheet)?.blocks.map((b) => b.name) ?? []
+    const blocks = schema?.def.sheets.find((s) => s.name === sheet)?.blocks.map((b) => b.name) ?? []
     ask(kind === "table" ? "New table" : "New list", "Name", nextName(kind, blocks), "Create", (name) => {
-      void m.requestOp({ t: "addBlock", sheet, kind, name }).then((e) => (e ? toast(e) : m.select(sheet, name)))
+      const error = m.edit({ t: "addBlock", sheet, kind, name })
+      if (error) toast(error)
+      else m.select(sheet, name)
     })
   }
   const sheetMenu = (sheet: string): MenuItem[] => [
@@ -97,12 +99,12 @@ export function Explorer() {
     { label: "Remove", icon: <Trash2 />, danger: true, run: () => run({ t: "removeBlock", sheet, block }) },
   ]
   const fileOps = (f: string): MenuItem[] => [
-    { label: "Rename", icon: <Pencil />, run: () => ask("Rename file", "Name", stripExt(stripExt(f)), "Rename", (n) => void useStore.getState().renameFile(f, n).then(() => m.refresh())) },
-    { label: "Duplicate", icon: <Copy />, run: () => void useStore.getState().duplicateFile(f).then(() => m.refresh()) },
-    { label: "Delete", icon: <Trash2 />, danger: true, run: () => window.confirm(`Delete ${f} from this workspace? This cannot be undone.`) && void useStore.getState().deleteFile(f).then(() => m.refresh()) },
+    { label: "Rename", icon: <Pencil />, run: () => ask("Rename file", "Name", stem(f), "Rename", (n) => void m.rename(f, n)) },
+    { label: "Duplicate", icon: <Copy />, run: () => void m.duplicate(f) },
+    { label: "Delete", icon: <Trash2 />, danger: true, run: () => void m.remove(f) },
   ]
-  const dataMenu = (f: string): MenuItem[] => [{ label: "Generate schema from this workbook", icon: <Sparkles />, run: () => void m.generateFromData(f) }, "separator", ...fileOps(f)]
-  const schemaMenu = (f: string): MenuItem[] => [{ label: "New workbook from this schema", icon: <FilePlus2 />, run: () => void m.openSchema(f).then(newWorkbook) }, "separator", ...fileOps(f)]
+  const dataMenu = (f: string): MenuItem[] => [{ label: "New schema from this workbook", icon: <FileJson />, run: () => void m.schemaFromData(f) }, "separator", ...fileOps(f)]
+  const schemaMenu = (f: string): MenuItem[] => [{ label: "New empty workbook from this schema", icon: <FilePlus2 />, run: () => void m.dataFromSchema(f) }, "separator", ...fileOps(f)]
 
   const section = (label: string, actions: React.ReactNode) => (
     <div className="flex items-center gap-1 px-2 pb-1 pt-3">
@@ -110,37 +112,30 @@ export function Explorer() {
       {actions}
     </div>
   )
-  const blocksOf = (file: string, view: "schema" | "data") =>
-    !closed.has(`${view}:${file}`) && model
-      ? model.def.sheets.map((s) => (
-          <div key={s.name}>
-            <Row depth={1} node={`sheet:${view}:${s.name}`} expanded={!closed.has(`s:${view}:${s.name}`)} onToggle={() => toggle(`s:${view}:${s.name}`)} onClick={() => toggle(`s:${view}:${s.name}`)} onContextMenu={view === "schema" ? (e) => open(e, sheetMenu(s.name)) : undefined}>
-              <span className="truncate">{s.name}</span>
-            </Row>
-            {!closed.has(`s:${view}:${s.name}`) &&
-              s.blocks.map((b) => (
-                <Row
-                  key={b.name}
-                  depth={2}
-                  node={`block:${view}:${s.name}/${b.name}`}
-                  selected={tab === view && sel?.sheet === s.name && sel.block === b.name}
-                  onClick={() => (view === "schema" ? void m.openSchema(file, s.name, b.name) : void m.openData(file, s.name, b.name))}
-                  onContextMenu={view === "schema" ? (e) => open(e, blockMenu(s.name, b.name)) : undefined}
-                >
-                  {b.kind === "list" ? <List className="size-3.5 shrink-0 text-muted-foreground" /> : <Table2 className="size-3.5 shrink-0 text-muted-foreground" />}
-                  <span className="truncate">{b.name}</span>
-                  {view === "schema" && <span className="ml-auto text-[11px] text-muted-foreground">{b.kind === "table" ? b.columns.length : b.items.length}</span>}
-                </Row>
-              ))}
-            {!closed.has(`s:${view}:${s.name}`) && s.blocks.length === 0 && <p className="py-1 text-muted-foreground" style={{ paddingLeft: 8 + 2 * 14 + 20 }}>No tables or lists</p>}
-          </div>
-        ))
-      : null
   const iconBtn = (label: string, icon: React.ReactNode, onClick: (e: React.MouseEvent) => void, disabled?: boolean) => (
     <Button variant="ghost" size="icon" className="size-6" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
       {icon}
     </Button>
   )
+  const blocksOf = (file: string) =>
+    schema && !closed.has(`schema:${file}`)
+      ? schema.def.sheets.map((s) => (
+          <div key={s.name}>
+            <Row depth={1} node={`sheet:${s.name}`} expanded={!closed.has(`s:${s.name}`)} onToggle={() => toggle(`s:${s.name}`)} onClick={() => toggle(`s:${s.name}`)} onContextMenu={(e) => open(e, sheetMenu(s.name))}>
+              <span className="truncate">{s.name}</span>
+            </Row>
+            {!closed.has(`s:${s.name}`) &&
+              s.blocks.map((b) => (
+                <Row key={b.name} depth={2} node={`block:${s.name}/${b.name}`} selected={view === "schema" && sel?.sheet === s.name && sel.block === b.name} onClick={() => void m.openSchema(file, s.name, b.name)} onContextMenu={(e) => open(e, blockMenu(s.name, b.name))}>
+                  {b.kind === "list" ? <List className="size-3.5 shrink-0 text-muted-foreground" /> : <Table2 className="size-3.5 shrink-0 text-muted-foreground" />}
+                  <span className="truncate">{b.name}</span>
+                  <span className="ml-auto text-[11px] text-muted-foreground">{b.kind === "table" ? b.columns.length : b.items.length}</span>
+                </Row>
+              ))}
+            {!closed.has(`s:${s.name}`) && s.blocks.length === 0 && <p className="py-1 text-muted-foreground" style={{ paddingLeft: 8 + 2 * 14 + 20 }}>No tables or lists</p>}
+          </div>
+        ))
+      : null
 
   return (
     <aside className="group/tree relative flex shrink-0 flex-col border-r border-border bg-surface" style={{ width: panel.width }} aria-label="Explorer">
@@ -149,37 +144,31 @@ export function Explorer() {
         <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
       </div>
       <div role="tree" aria-label="Explorer" className="flex-1 overflow-auto px-2 pb-2">
-        {section("Schemas", <>{iconBtn("New schema", <FilePlus2 />, newSchema)}{iconBtn("Add sheet to the open schema", <Plus />, addSheet, !model)}</>)}
-        {models.map((f) => {
-          const isOpen = model?.file === f
+        {section("Schemas", <>{iconBtn("New schema", <FilePlus2 />, newSchema)}{iconBtn("New schema from a workbook", <Sparkles />, pickData)}{iconBtn("Add sheet to the open schema", <Plus />, addSheet, !schema)}</>)}
+        {schemas.map((f) => {
+          const isOpen = schema?.file === f
           return (
             <div key={f}>
-              <Row depth={0} node={`schema:${f}`} selected={isOpen && tab === "schema" && !sel} expanded={isOpen ? !closed.has(`schema:${f}`) : undefined} onToggle={() => toggle(`schema:${f}`)} onClick={() => (isOpen ? toggle(`schema:${f}`) : void m.openSchema(f))} onContextMenu={(e) => open(e, schemaMenu(f))}>
+              <Row depth={0} node={`schema:${f}`} selected={isOpen && view === "schema" && !sel} expanded={isOpen ? !closed.has(`schema:${f}`) : undefined} onToggle={() => toggle(`schema:${f}`)} onClick={() => (isOpen ? toggle(`schema:${f}`) : void m.openSchema(f))} onContextMenu={(e) => open(e, schemaMenu(f))}>
                 <FileJson className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="truncate" title={f}>{f}</span>
-                {isOpen && model.dirty && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}
+                {isOpen && schema.dirty && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}
               </Row>
-              {isOpen && blocksOf(f, "schema")}
+              {isOpen && blocksOf(f)}
             </div>
           )
         })}
-        {models.length === 0 && <p className="px-2 py-1 text-muted-foreground">No schemas yet.</p>}
+        {schemas.length === 0 && <p className="px-2 py-1 text-muted-foreground">No schemas yet.</p>}
 
-        {section("Data", <>{iconBtn("New workbook", <FilePlus2 />, newWorkbook)}{iconBtn("Generate a schema from a workbook", <Sparkles />, generate)}</>)}
-        {dataFiles.map((f) => {
-          const isOpen = dataFile === f
-          return (
-            <div key={f}>
-              <Row depth={0} node={`file:${f}`} selected={isOpen && tab === "data" && !sel} expanded={isOpen && tab === "data" ? !closed.has(`data:${f}`) : undefined} onToggle={() => toggle(`data:${f}`)} onClick={() => (isOpen && tab === "data" ? toggle(`data:${f}`) : void m.openData(f))} onContextMenu={(e) => open(e, dataMenu(f))}>
-                <FileSpreadsheet className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="truncate" title={f}>{f}</span>
-                {docs[f]?.dirty && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}
-              </Row>
-              {isOpen && tab === "data" && blocksOf(f, "data")}
-            </div>
-          )
-        })}
-        {dataFiles.length === 0 && <p className="px-2 py-1 text-muted-foreground">No workbooks yet.</p>}
+        {section("Data", null)}
+        {dataFiles.map((f) => (
+          <Row key={f} depth={0} node={`file:${f}`} selected={view === "data" && dataFile === f} onClick={() => void m.openData(f)} onContextMenu={(e) => open(e, dataMenu(f))}>
+            <FileSpreadsheet className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="truncate" title={f}>{f}</span>
+            {docs[f]?.dirty && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}
+          </Row>
+        ))}
+        {dataFiles.length === 0 && <p className="px-2 py-1 text-muted-foreground">No workbooks yet. Right-click a schema to create an empty one.</p>}
       </div>
       <ContextMenu menu={menu} onClose={close} />
     </aside>

@@ -1,24 +1,19 @@
-import { useMemo } from "react"
 import { useModeler } from "#stores/modeler"
 import { useStore } from "#stores/workspace"
-import { validateDoc } from "#lib/workbook"
 import { formatKeys } from "#lib/utils"
 
-/** Status bar of the modeler: the model, how many data files are bound, and whether anything is unsaved. */
+/** Status bar of the workbench: the open file and whether anything is unsaved. */
 export function ModelerStatus() {
-  const model = useModeler((s) => s.model)
-  const instances = useModeler((s) => s.instances)
+  const view = useModeler((s) => s.view)
+  const schema = useModeler((s) => s.schema)
+  const dataFile = useModeler((s) => s.dataFile)
   const docs = useStore((s) => s.docs)
-  const dirtyFiles = instances.filter((f) => docs[f]?.dirty)
-  const problems = useMemo(() => instances.reduce((n, f) => n + (docs[f]?.data ? validateDoc(docs[f]!).length : 0), 0), [instances, docs])
-  const unsaved = (model?.dirty ? 1 : 0) + dirtyFiles.length
+  const unsaved = (schema?.dirty ? 1 : 0) + Object.values(docs).filter((d) => d.standalone && d.dirty).length
   return (
     <>
-      <span>{model ? model.file : "No model open"}</span>
-      <span>{instances.length} {instances.length === 1 ? "workbook" : "workbooks"} bound</span>
-      {problems > 0 && <span className="text-destructive">{problems} problems across workbooks</span>}
+      <span>{(view === "schema" ? schema?.file : dataFile) ?? "Nothing open"}</span>
       <span className="flex-1" />
-      {unsaved > 0 && <span>{unsaved} unsaved · {formatKeys("$mod+s")} to save all</span>}
+      {unsaved > 0 && <span>{unsaved} unsaved · {formatKeys("$mod+s")} to save</span>}
     </>
   )
 }
