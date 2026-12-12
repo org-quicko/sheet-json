@@ -47,7 +47,7 @@ interface State {
   duplicate(file: string): Promise<void>
   remove(file: string): Promise<void>
   /** Saves the open schema and every unsaved workbook. */
-  saveAll(): Promise<void>
+  saveAll(quiet?: boolean): Promise<void>
 }
 
 // The old file editor is only reachable with this flag (used by the drag-and-drop e2e).
@@ -223,7 +223,7 @@ export const useModeler = create<State>((set, get) => ({
     await get().refresh()
   },
 
-  async saveAll() {
+  async saveAll(quiet = false) {
     const { schema } = get()
     const p = platform()
     if (!p) return
@@ -236,9 +236,22 @@ export const useModeler = create<State>((set, get) => ({
       const { docs } = useStore.getState()
       for (const f of Object.keys(docs)) if (docs[f]!.standalone && docs[f]!.dirty) await useStore.getState().save(f)
       await get().refresh()
-      toast("Saved")
+      if (!quiet) toast("Saved")
     } catch (e) {
       toast(`Save failed: ${(e as Error).message}`, "error")
     }
   },
 }))
+
+/** Edits are written to disk shortly after they stop, so there is no Save button. Ctrl+S still saves at once. */
+let autosaveTimer: ReturnType<typeof setTimeout> | undefined
+function scheduleAutosave() {
+  const { active, schema } = useModeler.getState()
+  if (!active) return
+  const pending = !!schema?.dirty || Object.values(useStore.getState().docs).some((d) => d.standalone && d.dirty)
+  if (!pending) return
+  clearTimeout(autosaveTimer)
+  autosaveTimer = setTimeout(() => void useModeler.getState().saveAll(true), 700)
+}
+useModeler.subscribe(scheduleAutosave)
+useStore.subscribe(scheduleAutosave)

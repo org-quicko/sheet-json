@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { tinykeys } from "tinykeys"
-import { AlertTriangle, Save, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, FolderCog, Moon, PanelLeft, PanelRight, Pencil, Pin, Search, Sun, Trash2, X } from "lucide-react"
+import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, FolderCog, Moon, PanelLeft, PanelRight, Pencil, Pin, Search, Sun, Trash2, X } from "lucide-react"
 import { toDataFileName } from "@sheet-tools/core"
 import { docTitle, isWorkspaceKey, useStore } from "#stores/workspace"
 import { usePlatform } from "#lib/platform"
@@ -42,7 +42,6 @@ function useGlobalShortcuts() {
 
 function Titlebar() {
   const platform = usePlatform()
-  const location = useStore((s) => s.location)
   const theme = useStore((s) => s.theme)
   const setTheme = useStore((s) => s.setTheme)
   const toggleSidebar = useStore((s) => s.toggleSidebar)
@@ -70,14 +69,6 @@ function Titlebar() {
           <Kbd>{formatKeys("$mod+k")}</Kbd>
         </button>
       </div>
-      {modeler && (
-        <Button variant="ghost" className="no-drag" aria-label="Save" title={`Save everything that changed (${formatKeys("$mod+s")})`} onClick={() => void useModeler.getState().saveAll()}>
-          <Save /> Save
-        </Button>
-      )}
-      <span className="hidden max-w-48 truncate text-muted-foreground lg:block" title={location}>
-        {location}
-      </span>
       <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle theme" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
         {theme === "dark" ? <Sun /> : <Moon />}
       </Button>

@@ -95,8 +95,9 @@ try {
   check("it has the schema's fields", (await headers()).slice(0, 2), ["name", "years"])
   check("and no rows", (await page.locator("text=/\\d+ rows?/").first().innerText()).trim(), "0 rows")
 
-  // 6. Save writes each file on its own; nothing is written next to a workbook.
-  await page.keyboard.press("Control+s")
+  // 6. Edits save themselves; no Save button and no key press needed.
+  check("no Save button", await page.getByRole("button", { name: "Save", exact: true }).count(), 0)
+  await page.waitForTimeout(2000)
   await page.waitForTimeout(800)
   const read = (f) => fs.readFileSync(path.join(dir, f), "utf8")
   const schemaText = read("people.schema.json")
