@@ -19,14 +19,22 @@ function cmd(id: string, label?: string, icon?: React.ReactNode): MenuItem {
   return { label: label ?? c.label, icon, keys: c.keys, disabled: c.enabled ? !c.enabled() : false, run: () => void c.run() }
 }
 
-const menus: { name: string; items: () => MenuItem[] }[] = [
+const buildMenus = (desktop: boolean): { name: string; items: () => MenuItem[] }[] => [
   {
     name: "File",
     items: () => [
+      cmd("file.new", "New schema…"),
+      cmd("file.new-workbook", "New empty workbook from schema"),
+      "separator",
       { label: "Open file…", icon: <FolderOpen />, keys: "$mod+o", run: () => void useModeler.getState().importFile() },
       "separator",
       cmd("file.save", undefined, <Save />),
+      cmd("file.save-as", "Save as…"),
       cmd("file.save-all"),
+      "separator",
+      cmd("file.revert"),
+      cmd("file.close-editor"),
+      ...(desktop ? (["separator", cmd("file.exit")] as MenuItem[]) : []),
     ],
   },
   {
@@ -35,21 +43,27 @@ const menus: { name: string; items: () => MenuItem[] }[] = [
       cmd("edit.undo", undefined, <Undo2 />),
       cmd("edit.redo", undefined, <Redo2 />),
       "separator",
+      cmd("data.cut", "Cut"),
       cmd("data.copy", "Copy", <Copy />),
       cmd("data.paste", "Paste"),
-      cmd("data.fill-down", "Fill down"),
       "separator",
       cmd("data.add-row", "Insert row below"),
       cmd("data.add-row-above", "Insert row above"),
       cmd("data.delete-row"),
+      cmd("data.fill-down", "Fill down"),
     ],
   },
   {
     name: "View",
     items: () => [
-      cmd("view.sidebar", "Toggle side bar"),
       cmd("palette", "Command palette…"),
       cmd("goto", "Go to file or block…"),
+      "separator",
+      cmd("view.sidebar", "Toggle side bar"),
+      cmd("view.zoom-in"),
+      cmd("view.zoom-out"),
+      cmd("view.zoom-reset"),
+      cmd("view.fullscreen"),
       "separator",
       cmd("view.theme-dark", "Dark theme"),
       cmd("view.theme-light", "Light theme"),
@@ -69,7 +83,8 @@ const menus: { name: string; items: () => MenuItem[] }[] = [
 ]
 
 /** The menu bar in the title bar: the same on desktop and web. Hovering another menu while one is open switches to it. */
-export function MenuBar() {
+export function MenuBar({ desktop }: { desktop: boolean }) {
+  const menus = buildMenus(desktop)
   const [open, setOpen] = useState<{ name: string; x: number; y: number } | null>(null)
   // re-read command state (enabled, shortcuts) whenever the app state changes
   useStore((s) => s.active)
@@ -80,12 +95,12 @@ export function MenuBar() {
   }
   const current = open ? menus.find((m) => m.name === open.name) : undefined
   return (
-    <nav aria-label="Menu" className="no-drag flex items-center">
+    <nav aria-label="Menu" className="no-drag flex items-center gap-1">
       {menus.map((m) => (
         <Button
           key={m.name}
           variant="ghost"
-          className="px-2"
+          className="px-3"
           aria-haspopup="menu"
           aria-expanded={open?.name === m.name}
           onClick={(e) => (open?.name === m.name ? setOpen(null) : show(m.name, e.currentTarget))}

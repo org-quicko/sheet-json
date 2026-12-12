@@ -52,6 +52,12 @@ interface State {
   importFile(expect?: "schema" | "workbook"): Promise<void>
   /** Stop listing a file that was opened from disk. The file itself is untouched. */
   closeOpened(file: string): void
+  /** Save the open schema or workbook under a new name and location, and carry on with that file. */
+  saveAs(): Promise<void>
+  /** Throw away unsaved changes to the open file and read it from disk again. */
+  revert(): Promise<void>
+  /** Close the open schema or workbook (the file stays in the Explorer). */
+  closeEditor(): void
   /** A new schema that describes a workbook. A copy: the two are not linked afterwards. */
   /** A new, empty workbook with the structure of a schema. A copy: the two are not linked afterwards. */
   dataFromSchema(schemaFile: string): Promise<void>
@@ -71,6 +77,8 @@ const toast = (m: string, tone: "info" | "error" = "info") => useStore.getState(
 const platform = () => useStore.getState().platform
 const serialize = (def: WorkbookDef) => workbookToJsonSchemaText(def) + "\n"
 const clean = (name: string) => name.trim().replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "")
+/** Set once the person has closed the open schema, so the Explorer does not open another by itself. */
+let noAutoOpen = false
 const stem = (file: string) => stripExt(stripExt(docTitle(file)))
 /** Browsers that can open and save files in place (Chromium): files live on disk, so browser storage is not used. */
 const webFileSystem = () => platform()?.kind === "web" && !!platform()?.openFromDisk
@@ -140,10 +148,11 @@ export const useModeler = create<State>((set, get) => ({
     set({ schemas, workbooks, dataFile: get().dataFile && workbooks.includes(get().dataFile!) ? get().dataFile : null })
     const { schema } = get()
     if (schema && !schemas.includes(schema.file)) set({ schema: null, sel: null })
-    if (!get().schema && schemas[0]) await get().openSchema(schemas[0])
+    if (!get().schema && schemas[0] && !noAutoOpen) await get().openSchema(schemas[0])
   },
 
   async openSchema(file, sheet, block) {
+    noAutoOpen = false
     if (get().schema?.file !== file) {
       if (get().schema?.dirty) await get().saveAll()
       try {
@@ -224,6 +233,66 @@ export const useModeler = create<State>((set, get) => ({
     await get().refresh()
     if (last.kind === "schema") await get().openSchema(last.key)
     else await get().openData(last.key, 0, 0)
+  },
+
+  async saveAs() {
+    const p = platform()
+    const { view, schema, dataFile } = get()
+    if (!p?.saveAs) return toast("Save As needs a file picker, which this browser does not have.", "error")
+    const remember = (key: string, kind: "schema" | "workbook") => {
+      if (!/[\\/]/.test(key)) return // a workspace file is listed already
+      set((s) => (kind === "schema" ? { openedSchemas: [...new Set([...s.openedSchemas, key])] } : { openedWorkbooks: [...new Set([...s.openedWorkbooks, key])] }))
+    }
+    try {
+      if (view === "schema" && schema) {
+        const saved = await p.saveAs(docTitle(schema.file), serialize(schema.def))
+        if (!saved) return
+        remember(saved.key, "schema")
+        set({ schema: null, sel: null })
+        await get().refresh()
+        await get().openSchema(saved.key)
+      } else if (view === "data" && dataFile) {
+        const doc = useStore.getState().docs[dataFile]
+        if (!doc?.data) return
+        const saved = await p.saveAs(docTitle(dataFile), JSON.stringify(doc.data, null, 2) + "\n")
+        if (!saved) return
+        remember(saved.key, "workbook")
+        useStore.setState((s) => ({ docs: Object.fromEntries(Object.entries(s.docs).filter(([k]) => k !== dataFile)) }))
+        await get().refresh()
+        await get().openData(saved.key, 0, 0)
+      }
+    } catch (e) {
+      toast(`Save failed: ${(e as Error).message}`, "error")
+    }
+  },
+
+  async revert() {
+    const { view, schema, dataFile } = get()
+    if (view === "schema" && schema) {
+      if (schema.dirty && !window.confirm(`Discard your changes to ${docTitle(schema.file)} and reload it from disk?`)) return
+      const { file } = schema
+      set({ schema: null, sel: null })
+      await get().openSchema(file)
+    } else if (view === "data" && dataFile) {
+      const doc = useStore.getState().docs[dataFile]
+      if (doc?.dirty && !window.confirm(`Discard your changes to ${docTitle(dataFile)} and reload it from disk?`)) return
+      useStore.setState((s) => ({ docs: Object.fromEntries(Object.entries(s.docs).filter(([k]) => k !== dataFile)) }))
+      await get().openData(dataFile, 0, 0)
+    }
+  },
+
+  closeEditor() {
+    const { view, schema, dataFile } = get()
+    if (view === "schema" && schema) {
+      if (schema.dirty && !window.confirm(`Close ${docTitle(schema.file)} and discard its unsaved changes?`)) return
+      noAutoOpen = true
+      set({ schema: null, sel: null })
+    } else if (view === "data" && dataFile) {
+      const doc = useStore.getState().docs[dataFile]
+      if (doc?.dirty && !window.confirm(`Close ${docTitle(dataFile)} and discard its unsaved changes?`)) return
+      useStore.setState((s) => ({ docs: Object.fromEntries(Object.entries(s.docs).filter(([k]) => k !== dataFile)), active: null }))
+      set({ dataFile: null })
+    }
   },
 
   closeOpened(file) {

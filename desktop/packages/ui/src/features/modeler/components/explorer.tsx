@@ -6,7 +6,7 @@ import { cn, stripExt } from "#lib/utils"
 import { Button } from "#components/ui"
 import { ContextMenu, useContextMenu, type MenuItem } from "#components/context-menu"
 import { ResizeHandle, usePanelWidth } from "#components/resizable"
-import { addBlock, ask, runOp as run } from "../lib/schema-actions"
+import { addBlock, ask, promptNewSchema, runOp as run } from "../lib/schema-actions"
 
 function Row({ depth, children, selected, onClick, onContextMenu, node, expanded, onToggle }: { depth: number; children: React.ReactNode; selected?: boolean; onClick?: () => void; onContextMenu?: (e: React.MouseEvent) => void; node: string; expanded?: boolean; onToggle?: () => void }) {
   return (
@@ -69,7 +69,6 @@ export function Explorer() {
   const foldKeys = [...schemas.map((f) => `schema:${f}`), ...(schema?.def.sheets.map((x) => `s:${x.name}`) ?? []), ...dataFiles.map((f) => `data:${f}`), ...(dataFile ? (docs[dataFile]?.data?.sheets ?? []).map((x) => `ds:${dataFile}:${x.name}`) : [])]
   const allFolded = foldKeys.length > 0 && foldKeys.every((k) => closed.has(k))
   const toggleAll = () => setClosed(allFolded ? new Set() : new Set(foldKeys))
-  const newSchema = () => ask("New schema", "Name (saved as <name>.schema.json)", "schema_1", "Create", (n) => void m.newSchema(n))
   const sheetMenu = (sheet: string): MenuItem[] => [
     { label: "New table…", icon: <Table2 />, run: () => addBlock(sheet, "table") },
     { label: "New list…", icon: <List />, run: () => addBlock(sheet, "list") },
@@ -123,7 +122,7 @@ export function Explorer() {
       <ResizeHandle panel={panel} edge="right" label="Resize explorer" />
       <div className="flex items-center gap-1 px-3 py-1.5">
         <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
-        {nav === "schema" && iconBtn("New schema", <FilePlus2 />, newSchema)}
+        {nav === "schema" && iconBtn("New schema", <FilePlus2 />, promptNewSchema)}
         {nav === "schema" ? iconBtn("Open schema…", <FolderOpen />, () => void m.importFile("schema")) : iconBtn("Open workbook…", <FolderOpen />, () => void m.importFile("workbook"))}
         {allFolded ? iconBtn("Expand all", <ChevronsUpDown />, toggleAll) : iconBtn("Collapse all", <ChevronsDownUp />, toggleAll)}
       </div>

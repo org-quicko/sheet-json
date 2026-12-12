@@ -36,3 +36,8 @@ export function addBlock(sheet: string, kind: "table" | "list") {
     else m.select(sheet, name)
   })
 }
+
+/** Ask for a name and create a new schema. */
+export function promptNewSchema() {
+  ask("New schema", "Name (saved as <name>.schema.json)", "schema_1", "Create", (n) => void useModeler.getState().newSchema(n))
+}

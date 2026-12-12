@@ -3,6 +3,8 @@ import { useModeler } from "#stores/modeler"
 import { stripExt } from "#lib/utils"
 import { activeDoc } from "#stores/workspace"
 import { jumpToProblem } from "#lib/problems"
+import { promptNewSchema } from "#features/modeler"
+import { setZoom, zoomBy } from "#lib/zoom"
 import { addDataSheet, addRow, copyCell, deleteDataBlock, fillCellDown, pasteCells, promptAddBlock, promptRenameBlock, removeRows, selectedRect } from "#features/data-editor"
 
 export interface Command {
@@ -36,7 +38,7 @@ export function getCommands(): Command[] {
     { id: "goto", group: "General", label: "Go to file or block…", keys: "$mod+p", inInput: true, run: () => st().setPalette("goto") },
     { id: "help", group: "General", label: "Keyboard shortcuts", keys: "?", alt: ["Shift+?"], run: () => st().setHelp(true) },
 
-    { id: "file.new", group: "File", label: "New data file", keys: "$mod+n", inInput: true, run: () => st().newData() },
+    { id: "file.new", group: "File", label: "New data file", keys: "$mod+n", inInput: true, run: () => (useModeler.getState().active ? promptNewSchema() : st().newData()) },
     {
       id: "file.import-schema",
       group: "File",
@@ -54,7 +56,7 @@ export function getCommands(): Command[] {
     },
     { id: "file.open", group: "File", label: "Open file…", keys: "$mod+o", inInput: true, run: () => (useModeler.getState().active ? void useModeler.getState().importFile() : st().openFromDisk()) },
     { id: "file.save", group: "File", label: "Save", keys: "$mod+s", inInput: true, enabled: () => useModeler.getState().active || !!activeDoc(), run: () => commitThen(() => (useModeler.getState().active ? useModeler.getState().saveAll() : st().save())) },
-    { id: "file.save-as", group: "File", label: "Save as…", keys: "$mod+Shift+s", inInput: true, enabled: () => !!activeDoc(), run: () => commitThen(async () => void (await st().saveAs())) },
+    { id: "file.save-as", group: "File", label: "Save as…", keys: "$mod+Shift+s", inInput: true, enabled: () => (useModeler.getState().active ? !!useModeler.getState().schema || !!useModeler.getState().dataFile : !!activeDoc()), run: () => commitThen(async () => void (useModeler.getState().active ? await useModeler.getState().saveAs() : await st().saveAs())) },
     { id: "file.save-all", group: "File", label: "Save all", keys: "$mod+Alt+s", inInput: true, run: () => commitThen(() => (useModeler.getState().active ? useModeler.getState().saveAll() : st().saveAll())) },
     { id: "file.export", group: "File", label: "Export a copy…", keys: "$mod+Shift+e", inInput: true, enabled: () => !!activeDoc(), run: () => st().exportActive() },
     {
@@ -170,6 +172,21 @@ export function getCommands(): Command[] {
     { id: "data.fill-down", group: "Data", label: "Fill down", enabled: isData, run: () => fillCellDown(st().active!) },
     { id: "data.copy", group: "Data", label: "Copy selection", enabled: isData, run: () => copyCell(st().active!) },
     { id: "data.paste", group: "Data", label: "Paste at cell", enabled: isData, run: () => pasteCells(st().active!) },
+    { id: "data.cut", group: "Data", label: "Cut selection", enabled: isData, run: () => copyCell(st().active!, true) },
+    {
+      id: "file.new-workbook",
+      group: "File",
+      label: "New empty workbook from open schema",
+      enabled: () => useModeler.getState().active && !!useModeler.getState().schema,
+      run: () => void useModeler.getState().dataFromSchema(useModeler.getState().schema!.file),
+    },
+    { id: "file.revert", group: "File", label: "Revert file", enabled: () => useModeler.getState().active && (!!useModeler.getState().schema || !!useModeler.getState().dataFile), run: () => void useModeler.getState().revert() },
+    { id: "file.close-editor", group: "File", label: "Close editor", keys: "$mod+Alt+w", enabled: () => useModeler.getState().active && (!!useModeler.getState().schema || !!useModeler.getState().dataFile), run: () => useModeler.getState().closeEditor() },
+    { id: "file.exit", group: "File", label: "Exit", hidden: true, run: () => window.close() },
+    { id: "view.zoom-in", group: "View", label: "Zoom in", keys: "$mod+=", alt: ["$mod+Shift+="], inInput: true, run: () => zoomBy(0.1) },
+    { id: "view.zoom-out", group: "View", label: "Zoom out", keys: "$mod+-", inInput: true, run: () => zoomBy(-0.1) },
+    { id: "view.zoom-reset", group: "View", label: "Reset zoom", keys: "$mod+0", inInput: true, run: () => setZoom(1) },
+    { id: "view.fullscreen", group: "View", label: "Toggle full screen", keys: "F11", inInput: true, run: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()) },
     {
       id: "edit.duplicate",
       group: "Edit",

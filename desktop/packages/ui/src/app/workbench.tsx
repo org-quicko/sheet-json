@@ -10,6 +10,7 @@ import { cn, DATA_EXT, extOf, fileKind, formatKeys, isMac, isTypingTarget, strip
 import { Button, Kbd } from "#components/ui"
 import { CommandPalette } from "./command-palette"
 import { MenuBar } from "./menu-bar"
+import { initZoom } from "#lib/zoom"
 import { ShortcutsDialog } from "./shortcuts-dialog"
 import { PromptDialog } from "#components/prompt-dialog"
 import { StructurePanel } from "#features/structure"
@@ -62,8 +63,8 @@ function Titlebar() {
       <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle sidebar" onClick={() => (modeler ? useModeler.getState().showNav(useModeler.getState().nav) : toggleSidebar())}>
         <PanelLeft />
       </Button>
-      <span className="w-28 font-semibold tracking-tight">Sheet Tools</span>
-      <MenuBar />
+      <span className="mr-1 font-semibold tracking-tight">Sheet Tools</span>
+      <MenuBar desktop={platform.kind === "desktop"} />
       <div className="flex flex-1 justify-center">
         <button
           className="no-drag flex h-7 w-full max-w-md items-center justify-between rounded-md border border-input bg-background px-2.5 text-muted-foreground hover:bg-muted"
@@ -388,6 +389,7 @@ function Toasts() {
 
 export function Workbench() {
   useGlobalShortcuts()
+  useEffect(initZoom, [])
   const active = useStore((s) => s.active)
   const doc = useStore((s) => (s.active ? s.docs[s.active] : undefined))
   const sidebar = useStore((s) => s.sidebar)

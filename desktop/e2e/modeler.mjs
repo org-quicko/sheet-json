@@ -155,8 +155,8 @@ try {
   check("nothing saved before Save", fs.readFileSync(path.join(dir, "people.schema.json"), "utf8").includes('"years"'), false)
   check("there is no native menu bar", await app.evaluate(({ Menu }) => Menu.getApplicationMenu() === null), true)
   await page.getByRole("button", { name: "File", exact: true }).click()
-  check("the app's File menu offers Save and Save all", [await page.getByRole("menuitem", { name: /^Save(?! all)/ }).isVisible(), await page.getByRole("menuitem", { name: /^Save all/ }).isVisible()], [true, true])
-  await page.getByRole("menuitem", { name: /^Save(?! all)/ }).click()
+  check("the app's File menu offers Save and Save all", [await page.getByRole("menuitem", { name: /^Save(?! (all|as))/ }).isVisible(), await page.getByRole("menuitem", { name: /^Save all/ }).isVisible()], [true, true])
+  await page.getByRole("menuitem", { name: /^Save(?! (all|as))/ }).click()
   await page.waitForTimeout(800)
   const read = (f) => fs.readFileSync(path.join(dir, f), "utf8")
   const schemaText = read("people.schema.json")
@@ -173,6 +173,12 @@ try {
   await page.getByRole("button", { name: "Help", exact: true }).click()
   const helpItems = (await page.locator('[role="menuitem"]').allInnerTexts()).map((t) => t.split("\n")[0])
   check("Help has shortcuts and docs", [helpItems.includes("Keyboard shortcuts"), helpItems.includes("Documentation")], [true, true])
+  await page.keyboard.press("Escape")
+
+  await page.getByRole("button", { name: "File", exact: true }).click()
+  const fileMenu = (await page.locator('[role="menuitem"]').allInnerTexts()).map((t) => t.split("\n")[0])
+  check("File has New schema, Open, Save as, Revert, Close editor", ["New schema…", "Open file…", "Save", "Save as…", "Save all", "Revert file", "Close editor", "Exit"].every((l) => fileMenu.includes(l)), true)
+  if (shots) await page.screenshot({ path: path.join(shots, "3-file-menu.png"), clip: { x: 0, y: 0, width: 600, height: 420 } })
   await page.keyboard.press("Escape")
 
   // 7. A file opened from elsewhere on disk is saved where it is, and nothing is copied into the workspace.
