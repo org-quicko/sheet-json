@@ -182,13 +182,6 @@ export const useStore = create<State>((set, get) => {
       applyTheme(get().theme)
       set({ platform, location: await platform.location() })
       await get().refreshFiles()
-      if (get().files.length === 0) {
-        // First run: seed a small example so the tools have something to show.
-        await seedExample(platform)
-        await get().refreshFiles()
-        const first = get().files.find((f) => fileKind(f) === "data")
-        if (first) await get().openFile(first)
-      }
       platform.onWorkspaceChanged?.(() => void get().reloadClean())
     },
 
@@ -423,54 +416,3 @@ function travel(d: Doc, from: "past" | "future", to: "past" | "future"): Doc {
   return d
 }
 
-async function seedExample(platform: Platform) {
-  const schema = {
-    name: "report_workbook",
-    sheets: [
-      {
-        name: "summary_sheet",
-        blocks: [
-          {
-            kind: "table" as const,
-            name: "payment_table",
-            columns: [
-              { name: "reference", type: "string" as const, pattern: "^PAY-\\d+$", description: "Payment reference" },
-              { name: "amount", type: "number" as const, minimum: 0, nullAllowed: true, format: "BigDecimal" as const },
-              { name: "currency", type: "string" as const, enum: ["INR", "USD"] },
-              { name: "status", type: "string" as const, enum: ["paid", "due", "overdue"] },
-            ],
-          },
-          { kind: "list" as const, name: "settings_list", items: [{ name: "currency", type: "string" as const, enum: ["INR", "USD"] }] },
-        ],
-      },
-    ],
-  }
-  const data = {
-    "@entity": "workbook",
-    name: "report_workbook",
-    sheets: [
-      {
-        "@entity": "sheet",
-        name: "summary_sheet",
-        blocks: [
-          {
-            "@entity": "table",
-            name: "payment_table",
-            header: ["reference", "amount", "currency", "status"],
-            rows: [
-              ["PAY-0001", 12500, "INR", "paid"],
-              ["PAY-0002", 840, "INR", "paid"],
-              ["INV-0003", 1999.5, "USD", "due"],
-              ["PAY-0004", null, "INR", "paid"],
-              ["PAY-0005", -250, "USD", "overdue"],
-              ["PAY-0006", 410, "INR", "late"],
-            ],
-          },
-          { "@entity": "list", name: "settings_list", items: [{ currency: "INR" }] },
-        ],
-      },
-    ],
-  }
-  await platform.writeFile("report_workbook.schema.json", workbookToJsonSchemaText(schema) + "\n")
-  await platform.writeFile("march.json", JSON.stringify(data, null, 2) + "\n")
-}
