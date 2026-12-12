@@ -6,9 +6,9 @@ const def: BlockDef = {
   kind: "table",
   name: "t",
   columns: [
-    { name: "ref", type: "string" },
-    { name: "amount", type: "number", nullAllowed: true },
-    { name: "ok", type: "boolean" },
+    { name: "ref", type: "string", required: true },
+    { name: "amount", type: "number" },
+    { name: "ok", type: "boolean", required: true },
   ],
 }
 const table = (): TableData => ({ "@entity": "table", name: "t", header: ["ref", "amount", "ok"], rows: [["a", 1, true], ["b", null, false]] })
@@ -17,8 +17,9 @@ describe("grid helpers", () => {
   it("coerces typed text by column type", () => {
     expect(coerceInput("12.5", { name: "x", type: "number" })).toBe(12.5)
     expect(coerceInput("abc", { name: "x", type: "number" })).toBe("abc")
-    expect(coerceInput("", { name: "x", type: "number", nullAllowed: true })).toBeNull()
-    expect(coerceInput("", { name: "x", type: "string" })).toBe("")
+    expect(coerceInput("", { name: "x", type: "number" })).toBeNull()
+    expect(coerceInput("", { name: "x", type: "string" })).toBeNull() // optional by default
+    expect(coerceInput("", { name: "x", type: "string", required: true })).toBe("")
     expect(coerceInput("true", { name: "x", type: "boolean" })).toBe(true)
     expect(coerceInput('{"a":1}', { name: "x", type: "object" })).toEqual({ a: 1 })
     expect(coerceInput("7")).toBe(7)
@@ -41,7 +42,7 @@ describe("grid helpers", () => {
 
   it("treats list items as key/value rows", () => {
     const list: ListData = { "@entity": "list", name: "l", items: [{ currency: "INR" }] }
-    const ldef: BlockDef = { kind: "list", name: "l", items: [{ name: "currency", type: "string" }, { name: "limit", type: "integer" }] }
+    const ldef: BlockDef = { kind: "list", name: "l", items: [{ name: "currency", type: "string" }, { name: "limit", type: "integer", required: true }] }
     expect(gridCols(list, ldef).map((c) => c.name)).toEqual(["key", "value"])
     expect(cellValue(list, 0, 0)).toBe("currency")
     insertRow(list, ldef, 1)

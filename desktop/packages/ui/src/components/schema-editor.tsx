@@ -114,7 +114,7 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
             <div className="grid grid-cols-[1.4fr_.8fr_.5fr_2fr_auto] gap-3 border-b border-border bg-surface px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               <span>{block.kind === "table" ? "Column" : "Key"}</span>
               <span>Type</span>
-              <span>Null</span>
+              <span>Required</span>
               <span>Constraints</span>
               <span className="w-28" />
             </div>
@@ -135,7 +135,7 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
                       <option key={t}>{t}</option>
                     ))}
                   </Select>
-                  <Switch checked={!!f.nullAllowed} label={`Field ${i + 1} nullable`} onChange={(v) => update((x) => void (x.nullAllowed = v || undefined), i)} />
+                  <Switch checked={!!f.required} label={`Field ${i + 1} required`} onChange={(v) => update((x) => void (x.required = v || undefined), i)} />
                   <span className="truncate text-muted-foreground">{constraintSummary(f)}</span>
                   <span
                     className={cn(
@@ -203,9 +203,9 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
                 <option>BigDecimal</option>
               </Select>
             </Field>
-            <Field label="Nullable">
+            <Field label="Required">
               <div className="flex h-7 items-center">
-                <Switch checked={!!field.nullAllowed} label="Nullable" onChange={(v) => update((x) => void (x.nullAllowed = v || undefined))} />
+                <Switch checked={!!field.required} label="Required" onChange={(v) => update((x) => void (x.required = v || undefined))} />
               </div>
             </Field>
             <div className="col-span-2">

@@ -22,7 +22,7 @@ const wb: WorkbookDef = {
           name: "payment_table",
           columns: [
             { name: "reference", type: "string", pattern: "^PAY-", description: "Ref" },
-            { name: "amount", type: "number", minimum: 0, nullAllowed: true, format: "BigDecimal" },
+            { name: "amount", type: "number", minimum: 0, format: "BigDecimal" },
             { name: "status", type: "string", enum: ["paid", "due"] },
           ],
         },
@@ -41,6 +41,10 @@ describe("schema round trip", () => {
     expect(table.properties.header.items.map((h: any) => h.enum[0])).toEqual(["reference", "amount", "status"])
     expect(table.properties.rows.items.items[1].type).toEqual(["number", "null"])
     expect(table.properties.rows.items.items[1].format).toBe("bigdecimal")
+    expect(table.properties.rows.items.items[0].type).toEqual(["string", "null"]) // optional by default
+    const req = workbookToJsonSchema({ name: "w", sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [{ name: "id", type: "string", required: true }] }] }] })
+    expect((req as any).properties.sheets.items.oneOf[0].properties.blocks.items.oneOf[0].properties.rows.items.items[0].type).toBe("string")
+    expect(jsonSchemaToWorkbook(req).sheets[0]!.blocks[0]).toMatchObject({ columns: [{ name: "id", required: true }] })
   })
 
   it("parses its own output back to the same definition", () => {
@@ -90,8 +94,8 @@ describe("validation", () => {
   })
 
   it("checks primitive rules", () => {
-    expect(checkValue("", { type: "string" })).toBe("Value is required")
-    expect(checkValue("", { type: "string", nullAllowed: true })).toBeNull()
+    expect(checkValue("", { type: "string", required: true })).toBe("Value is required")
+    expect(checkValue("", { type: "string" })).toBeNull() // optional by default
     expect(checkValue("1.5", { type: "integer" })).toMatch(/Expected integer/)
     expect(checkValue("true", { type: "boolean" })).toBeNull()
     expect(checkValue("[1]", { type: "array" })).toBeNull()
@@ -127,7 +131,7 @@ describe("inference", () => {
     expect(t.columns).toEqual([
       { name: "a", type: "string" },
       { name: "b", type: "number" },
-      { name: "c", type: "boolean", nullAllowed: true },
+      { name: "c", type: "boolean" },
     ])
     expect((def.sheets[0]!.blocks[1] as any).items).toEqual([{ name: "k", type: "integer" }])
   })

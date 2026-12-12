@@ -42,7 +42,7 @@ export function coerceInput(text: string, rule?: FieldDef): CellValue {
     if (trimmed === "null") return null
     return text
   }
-  if (trimmed === "") return rule.nullAllowed ? null : ""
+  if (trimmed === "") return rule.required ? "" : null
   switch (rule.type) {
     case "number":
     case "integer":
@@ -173,13 +173,13 @@ export function setCell(block: BlockData, def: BlockDef | undefined, r: number, 
 export function insertRow(block: BlockData, def: BlockDef | undefined, at: number) {
   if (block["@entity"] === "table") {
     const cols = gridCols(block, def)
-    block.rows.splice(at, 0, cols.map((c) => (c.rule?.nullAllowed ? null : defaultFor(c.rule))))
+    block.rows.splice(at, 0, cols.map((c) => (c.rule?.required ? defaultFor(c.rule) : null)))
   } else {
     const used = new Set(block.items.map((i) => Object.keys(i)[0]))
     const free = def?.kind === "list" ? def.items.find((i) => !used.has(i.name)) : undefined
     let key = free?.name ?? "key"
     for (let n = 2; !free && used.has(key); n++) key = `key_${n}`
-    block.items.splice(at, 0, { [key]: free?.nullAllowed ? null : defaultFor(free) })
+    block.items.splice(at, 0, { [key]: free?.required ? defaultFor(free) : null })
   }
 }
 

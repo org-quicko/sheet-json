@@ -14,12 +14,12 @@ export interface CellIssue {
   severity: "error" | "warning"
 }
 
-type Rule = Pick<FieldDef, "type" | "nullAllowed" | "minLength" | "maxLength" | "minimum" | "maximum" | "enum" | "pattern">
+type Rule = Pick<FieldDef, "type" | "required" | "minLength" | "maxLength" | "minimum" | "maximum" | "enum" | "pattern">
 
 /** Returns an error message for a single value, or null when it is valid. */
 export function checkValue(value: unknown, rule: Rule): string | null {
   if (value === null || value === undefined || value === "") {
-    return rule.nullAllowed ? null : "Value is required"
+    return rule.required ? "Value is required" : null
   }
   const s = typeof value === "object" ? JSON.stringify(value) : String(value)
   let ok = false

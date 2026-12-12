@@ -20,7 +20,7 @@ const check = (name, got, want) => {
 
 async function open() {
   if (target === "web") {
-    server = spawn("pnpm", ["--filter", "@sheet-tools/web", "dev", "--port", "5198", "--strictPort"], { cwd: root, stdio: "ignore" })
+    server = spawn("pnpm", ["--filter", "@sheet-tools/web", "dev", "--port", "5198", "--strictPort"], { cwd: root, stdio: "ignore", detached: true })
     for (let i = 0; i < 60; i++) {
       try {
         if ((await fetch("http://localhost:5198/")).ok) break
@@ -32,7 +32,7 @@ async function open() {
     await page.addInitScript(() => ((window.showSaveFilePicker = undefined), (window.showOpenFilePicker = undefined)))
     await page.goto("http://localhost:5198/")
   } else {
-    execSync("pnpm --filter @sheet-tools/desktop build", { cwd: root, stdio: "ignore" })
+    execSync("pnpm --filter @sheet-tools/desktop build", { cwd: root, stdio: "ignore", detached: true })
     const electronPath = (await import("node:module")).createRequire(path.join(root, "apps/desktop/package.json"))("electron")
     browser = await _electron.launch({ executablePath: electronPath, args: [path.join(root, "apps/desktop"), "--no-sandbox", "--disable-gpu"] })
     page = await browser.firstWindow()
@@ -127,6 +127,6 @@ try {
   console.error("FAIL", e.message)
 } finally {
   await browser?.close()
-  server?.kill()
+  if (server?.pid) try { process.kill(-server.pid) } catch {} // the whole group: pnpm and the Vite it started
 }
 process.exit(failures ? 1 : 0)

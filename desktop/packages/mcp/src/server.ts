@@ -56,7 +56,7 @@ function coerce(value: unknown, rule?: FieldDef): CellValue {
     if (t === "true" || t === "false") return t === "true"
     return value
   }
-  if (t === "") return rule.nullAllowed ? null : value
+  if (t === "") return rule.required ? value : null
   if ((rule.type === "number" || rule.type === "integer") && Number.isFinite(Number(t))) return Number(t)
   if (rule.type === "boolean" && (t === "true" || t === "false")) return t === "true"
   return value
@@ -732,7 +732,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   const fieldOut = (f: FieldDef) => ({
     name: f.name,
     type: f.type,
-    ...(f.nullAllowed ? { nullable: true } : {}),
+    ...(f.required ? { required: true } : {}),
     ...(f.format ? { format: f.format } : {}),
     ...(f.description ? { description: f.description } : {}),
     ...(f.pattern ? { pattern: f.pattern } : {}),
@@ -759,7 +759,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   const fieldShape = z.object({
     name: strictName,
     type: z.enum(["string", "number", "integer", "boolean", "object", "array"]).default("string"),
-    nullable: z.boolean().optional().describe("Empty values allowed. Without this a value is required."),
+    required: z.boolean().optional().describe("The value must be filled in (not null). Fields are optional by default."),
     description: z.string().optional(),
     format: z.enum(["Long", "BigDecimal"]).optional().describe("For numbers that need exact precision"),
     pattern: z.string().optional().describe("Regular expression a string must match"),
@@ -780,7 +780,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
     }
     set("name", f.name)
     set("type", f.type)
-    if (f.nullable !== undefined) out.nullAllowed = f.nullable || undefined
+    if (f.required !== undefined) out.required = f.required || undefined
     set("description", f.description)
     set("format", f.format)
     set("pattern", f.pattern)
@@ -798,7 +798,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
       }
     }
     if (out.minimum !== undefined && out.maximum !== undefined && out.minimum > out.maximum) throw new ToolError(`"${out.name}": minimum is greater than maximum.`)
-    if (out.nullAllowed === undefined) delete out.nullAllowed
+    if (out.required === undefined) delete out.required
     return out
   }
   const schemaFileArg = z.string().describe("Schema file in the workspace, e.g. report.schema.json")

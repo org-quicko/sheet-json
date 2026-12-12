@@ -273,14 +273,14 @@ describe("tools", () => {
     await call(client, "schema_update_field", { file: "wb.schema.json", sheet: "s", block: "t", field: "ref", changes: { pattern: "" } })
     expect(json(await call(client, "data_validate", { file: "wb.data.json" })).problemCount).toBe(0)
     // add / rename / remove fields
-    await call(client, "schema_add_fields", { file: "wb.schema.json", sheet: "s", block: "t", fields: [{ name: "note", nullable: true }] })
+    await call(client, "schema_add_fields", { file: "wb.schema.json", sheet: "s", block: "t", fields: [{ name: "note", required: true }] })
     await call(client, "schema_update_field", { file: "wb.schema.json", sheet: "s", block: "t", field: "note", changes: { name: "memo", type: "integer", enum: ["1", "2"] } })
     expect((await call(client, "schema_add_fields", { file: "wb.schema.json", sheet: "s", block: "t", fields: [{ name: "memo" }] })).text).toMatch(/already exists/)
     expect((await call(client, "schema_update_field", { file: "wb.schema.json", sheet: "s", block: "t", field: "memo", changes: { pattern: "(" } })).text).toMatch(/Invalid pattern/)
     expect((await call(client, "schema_update_field", { file: "wb.schema.json", sheet: "s", block: "t", field: "memo", changes: { minimum: 5, maximum: 1 } })).isError).toBe(true)
     let blk = json(await call(client, "schema_get", { file: "wb.schema.json" })).sheets[0].blocks[0]
     expect(blk.fields.map((f: any) => f.name)).toEqual(["ref", "amt", "memo"])
-    expect(blk.fields[2]).toMatchObject({ type: "integer", nullable: true, enum: ["1", "2"] })
+    expect(blk.fields[2]).toMatchObject({ type: "integer", required: true, enum: ["1", "2"] })
     // new sheet, table and list in the schema
     await call(client, "schema_add_sheet", { file: "wb.schema.json", name: "s2" })
     await call(client, "schema_add_table", { file: "wb.schema.json", sheet: "s2", name: "people", fields: [{ name: "name" }, { name: "age", type: "integer" }] })

@@ -102,3 +102,7 @@ A list opens pre-filled with its schema's keys, ready for values. When you add a
 ## End-to-end checks
 
 `pnpm e2e:web` drives the web app in Chromium and `pnpm e2e:desktop` drives the real Electron window (use `xvfb-run -a` on a machine without a display; set `CHROMIUM_PATH` to reuse an installed Chromium). Both run the same row and column drag-and-drop checks.
+
+## Required fields
+
+Every field is optional by default (the JSON Schema type is `["string", "null"]`, the same form sheet-json uses). Turn **Required** on for a field to make it `"string"` only, so empty values are flagged. New fields, schemas inferred from data, and columns or keys added in the data are all optional; the MCP schema tools take `required: true` instead of the old `nullable`.

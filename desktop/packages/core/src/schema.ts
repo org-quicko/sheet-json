@@ -6,7 +6,8 @@ import { SheetJsonError } from "./data"
 
 function fieldSchema(field: FieldDef): Record<string, unknown> {
   const s: Record<string, unknown> = {}
-  s.type = field.nullAllowed ? [field.type, "null"] : field.type
+  // Optional is the default, written the way sheet-json does it: the type plus "null".
+  s.type = field.required ? field.type : [field.type, "null"]
   if (field.format) s.format = field.format.toLowerCase()
   if (field.description) s.description = field.description
   if (field.examples?.length) s.examples = field.examples
@@ -104,11 +105,11 @@ function enumName(node: any, what: string): string {
 function fieldFromSchema(name: string, s: any): FieldDef {
   const rawType = s?.type
   const types: string[] = Array.isArray(rawType) ? rawType : [rawType ?? "string"]
-  const nullAllowed = types.includes("null")
+  const required = !types.includes("null")
   const base = (types.find((t) => t !== "null") ?? "string") as string
   const type: FieldType = (FIELD_TYPES as string[]).includes(base) ? (base as FieldType) : "string"
   const field: FieldDef = { name, type }
-  if (nullAllowed) field.nullAllowed = true
+  if (required) field.required = true
   if (typeof s?.format === "string") {
     const f = s.format.toLowerCase()
     if (f === "long") field.format = "Long"
@@ -205,10 +206,9 @@ export function createEmptyData(wb: WorkbookDef) {
 
 /* ---------- data -> WorkbookDef (inference) ---------- */
 
-function inferFieldType(values: unknown[]): Pick<FieldDef, "type" | "nullAllowed"> {
+function inferFieldType(values: unknown[]): Pick<FieldDef, "type" | "required"> {
   const nonNull = values.filter((v) => v !== null && v !== undefined && v !== "")
-  const out: Pick<FieldDef, "type" | "nullAllowed"> = { type: "string" }
-  if (nonNull.length < values.length) out.nullAllowed = true
+  const out: Pick<FieldDef, "type" | "required"> = { type: "string" }
   if (nonNull.length === 0) return out
   if (nonNull.every((v) => typeof v === "number")) out.type = nonNull.every((v) => Number.isInteger(v)) ? "integer" : "number"
   else if (nonNull.every((v) => typeof v === "boolean")) out.type = "boolean"

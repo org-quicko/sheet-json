@@ -15,7 +15,8 @@ export interface FieldDef {
   minimum?: number
   maximum?: number
   enum?: string[]
-  nullAllowed?: boolean
+  /** Not nullable: the value must be filled in. Off by default, so every field is optional (null allowed) unless marked required. */
+  required?: boolean
 }
 
 export interface TableDef {
