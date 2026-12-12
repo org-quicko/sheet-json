@@ -1,0 +1,36 @@
+import { fileKind, toSchemaFileName, validateWorkbook, type BlockDef, type CellIssue, type WorkbookData, type WorkbookDef } from "@sheet-tools/core"
+
+/** Cell problems of one block, keyed "row:col" (a row of -1 is a problem with the block itself and is left out). */
+export function issueMap(issues: CellIssue[], sheet: string, block: string): Map<string, string> {
+  const m = new Map<string, string>()
+  for (const i of issues) if (i.sheet === sheet && i.block === block && i.row >= 0) m.set(`${i.row}:${i.col}`, i.message)
+  return m
+}
+
+/** Problems with the data of a file, judged by the schema the file owns. */
+export function validateDoc(doc: { data?: WorkbookData; def?: WorkbookDef }): CellIssue[] {
+  return doc.data && doc.def ? validateWorkbook(doc.data, doc.def) : []
+}
+
+/** Whether a schema file stands alone: no data file owns it, so it opens as a new, empty data file. */
+export function isUnpairedSchema(file: string, files: string[]): boolean {
+  return fileKind(file) === "schema" && !files.some((f) => fileKind(f) === "data" && toSchemaFileName(f) === file)
+}
+
+/** The explorer's single list of workbooks: data files (their schema rides along) and schemas with no data file yet. */
+export function workbookFiles(files: string[]): string[] {
+  return files.filter((f) => fileKind(f) === "data" || isUnpairedSchema(f, files)).sort((a, b) => a.localeCompare(b))
+}
+
+export function blockDefOf(def: WorkbookDef | undefined, sheet: string, block: string): BlockDef | undefined {
+  return def?.sheets.find((s) => s.name === sheet)?.blocks.find((b) => b.name === block)
+}
+
+
+/** Renames a column or list key in the schema, keeping its rules. Does nothing if the name is unknown or already taken. */
+export function renameFieldDef(def: WorkbookDef, sheet: string, block: string, from: string, to: string) {
+  const bd = blockDefOf(def, sheet, block)
+  const fields = bd && (bd.kind === "table" ? bd.columns : bd.items)
+  const f = fields?.find((x) => x.name === from)
+  if (f && !fields!.some((x) => x.name === to)) f.name = to
+}
