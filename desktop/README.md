@@ -104,6 +104,12 @@ A list opens pre-filled with its schema's keys, ready for values.
 
 `pnpm e2e:web` drives the web app in Chromium and `pnpm e2e:desktop` drives the real Electron window (use `xvfb-run -a` on a machine without a display; set `CHROMIUM_PATH` to reuse an installed Chromium). Both run the same row and column drag-and-drop checks.
 
+`pnpm e2e:modeler` drives the data modeler in the real Electron window: generate a model from data, rename a field with the migration preview, add a field from the grid, save the model and its bound data files.
+
+## Data modeler (experiment)
+
+The **Modeler** toggle in the title bar switches from the file editor to a data-modeler view. The model (a `*.schema.json`) is the source of truth and any number of `*.data.json` files whose workbook has the same name are bound to it. The left tree is model → sheets → blocks, then a **Data** node listing the bound files. Each block has a **Structure** tab (an inline-editable table of fields) and a **Data** tab (the grid for the chosen data file). Grid headers cannot change the model silently: a new header offers *Add field to model*. Renames, type changes and deletions are applied to the model and every bound file together, after a preview when values would be touched.
+
 ## Required fields
 
 Every field is optional by default (the JSON Schema type is `["string", "null"]`, the same form sheet-json uses). Turn **Required** on for a field to make it `"string"` only, so empty values are flagged. New fields, schemas inferred from data, and columns or keys added in the data are all optional; the MCP schema tools take `required: true` instead of the old `nullable`.

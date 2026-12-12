@@ -1,4 +1,4 @@
-import type { BlockData, BlockDef, CellValue, FieldDef, FieldType } from "@sheet-tools/core"
+import type { BlockData, BlockDef, CellValue, FieldDef } from "@sheet-tools/core"
 
 export interface GridCol {
   name: string

@@ -49,6 +49,8 @@ interface ModelerState {
   tab: BlockTab
   dataFile: string | null
   preview: Preview | null
+  /** A field the Structure tab should bring into view and focus (set when the grid sends you there). */
+  focusField: string | null
 
   setActive(on: boolean): void
   refresh(): Promise<void>
@@ -58,6 +60,8 @@ interface ModelerState {
   generateFromData(dataFile: string): Promise<void>
   select(sheet: string, block: string): void
   setTab(tab: BlockTab): void
+  /** Shows a field in the Structure tab. */
+  openField(name: string): void
   setDataFile(file: string | null): Promise<void>
   createInstance(name: string): Promise<void>
   /** Validates an op, then applies it, or asks for confirmation first when it would change or delete data. Returns an error message or null. */
@@ -106,7 +110,7 @@ export const useModeler = create<ModelerState>((set, get) => {
   return {
     active: (() => {
       try {
-        return localStorage.getItem(KEY) === "on"
+        return localStorage.getItem(KEY) !== "off"
       } catch {
         return false
       }
@@ -118,6 +122,7 @@ export const useModeler = create<ModelerState>((set, get) => {
     tab: "structure",
     dataFile: null,
     preview: null,
+    focusField: null,
 
     setActive(on) {
       set({ active: on })
@@ -195,6 +200,11 @@ export const useModeler = create<ModelerState>((set, get) => {
     },
     setTab(tab) {
       set({ tab })
+      const { dataFile, instances } = get()
+      if (tab === "data" && !dataFile && instances[0]) void get().setDataFile(instances[0])
+    },
+    openField(name) {
+      set({ tab: "structure", focusField: name })
     },
 
     async setDataFile(file) {

@@ -35,6 +35,9 @@ type HistoryEntry =
   | { t: "data"; before: WorkbookData; def: WorkbookDef }
 
 /** A data file and the schema it owns. The schema follows the data and is kept next to it as <name>.schema.json. */
+/** The fields a block has, in order: table headers, or list keys with the number of items. */
+const structureKey = (b: BlockData): string => (b["@entity"] === "table" ? b.header.join("\u0000") : b.items.map((i) => Object.keys(i)[0]).join("\u0000"))
+
 export interface Doc {
   file: string
   /** A new file that has never been saved: Save asks where to put it. */
@@ -652,6 +655,11 @@ export const useStore = create<State>((set, get) => {
         if (!d.data || !d.def || !current) return d
         const next = structuredClone(current)
         fn(next)
+        // An instance of a model cannot change the model's structure from the grid: fields are added and changed in the model.
+        if (d.bound && structureKey(next) !== structureKey(current)) {
+          queueMicrotask(() => get().toast("The model defines the fields. Add or change them in the Structure tab, or type a new header to add a field.", "error"))
+          return d
+        }
         const data: WorkbookData = {
           ...d.data,
           sheets: d.data.sheets.map((s, si) => (si === sheet ? { ...s, blocks: s.blocks.map((b, bi) => (bi === block ? next : b)) } : s)),

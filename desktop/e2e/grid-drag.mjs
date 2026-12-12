@@ -39,6 +39,7 @@ async function open() {
   }
   await page.waitForLoadState()
   await page.waitForTimeout(1200)
+  await page.getByRole("button", { name: "Editor", exact: true }).click() // the app opens in the Modeler
 }
 
 try {

@@ -15,6 +15,8 @@ import { StructurePanel } from "#features/structure"
 import { DataEditor } from "#features/data-editor"
 import { ProblemsPanel } from "#features/problems"
 import { McpCard } from "#features/mcp"
+import { ModelerView, ModelerStatus } from "#features/modeler"
+import { useModeler } from "#stores/modeler"
 import { ResizeHandle, usePanelWidth } from "#components/resizable"
 import { ContextMenu, useContextMenu, type MenuItem } from "#components/context-menu"
 import { InlineRename } from "#components/inline-rename"
@@ -33,7 +35,8 @@ function useGlobalShortcuts() {
         }
       }
     }
-    return tinykeys(window, map)
+    // tinykeys skips events from inputs by default; each command says for itself (`inInput`) whether it runs there.
+    return tinykeys(window, map, { ignore: (e) => e.repeat || e.isComposing })
   }, [])
 }
 
@@ -48,6 +51,8 @@ function Titlebar() {
   const hasDataOpen = useStore((s) => (s.active ? !!s.docs[s.active]?.data : false))
   const setPalette = useStore((s) => s.setPalette)
   const inset = platform.kind === "desktop" && isMac
+  const modeler = useModeler((s) => s.active)
+  const setModeler = useModeler((s) => s.setActive)
   return (
     <header className={cn("drag-region flex h-10 shrink-0 items-center gap-3 border-b border-border bg-surface px-3", inset && "pl-20")}>
       <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle sidebar" onClick={toggleSidebar}>
@@ -66,13 +71,20 @@ function Titlebar() {
           <Kbd>{formatKeys("$mod+k")}</Kbd>
         </button>
       </div>
+      <div role="group" aria-label="Mode" className="no-drag flex rounded-md border border-input p-0.5 text-xs">
+        {([[false, "Editor"], [true, "Modeler"]] as const).map(([on, label]) => (
+          <button key={label} aria-pressed={modeler === on} onClick={() => setModeler(on)} className={cn("rounded px-2.5 py-0.5 text-muted-foreground", modeler === on && "bg-muted font-medium text-foreground")}>
+            {label}
+          </button>
+        ))}
+      </div>
       <span className="hidden max-w-48 truncate text-muted-foreground lg:block" title={location}>
         {location}
       </span>
       <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle theme" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
         {theme === "dark" ? <Sun /> : <Moon />}
       </Button>
-      {hasDataOpen && (
+      {hasDataOpen && !modeler && (
         <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle structure panel" aria-pressed={structure} title={`Toggle structure and schema (${formatKeys("$mod+Alt+b")})`} onClick={toggleStructure}>
           <PanelRight />
         </Button>
@@ -333,7 +345,7 @@ function Welcome() {
   )
 }
 
-function StatusBar() {
+function StatusBar({ modeler }: { modeler: boolean }) {
   const platform = usePlatform()
   const active = useStore((s) => s.active)
   const doc = useStore((s) => (s.active ? s.docs[s.active] : undefined))
@@ -342,6 +354,10 @@ function StatusBar() {
   const issues = useMemo(() => validateDoc(doc ?? {}), [doc?.data, doc?.def])
   return (
     <footer className="flex h-6.5 shrink-0 items-center gap-4 border-t border-border bg-surface px-3 text-xs text-muted-foreground">
+      {modeler ? (
+        <ModelerStatus />
+      ) : (
+        <>
       <span>{active ? (active.startsWith("untitled://") ? docTitle(active) : active) : "No file open"}</span>
       {doc?.error && <span className="text-destructive">Cannot parse file</span>}
       {doc?.data && (
@@ -352,6 +368,8 @@ function StatusBar() {
       )}
       <span className="flex-1" />
       {doc?.dirty && <span>Unsaved changes · {formatKeys("$mod+s")} to save</span>}
+        </>
+      )}
       <span>{platform.kind === "desktop" ? "Desktop" : "Web"}</span>
       <button className="flex items-center gap-1.5 hover:text-foreground" onClick={() => setHelp(true)}>
         Shortcuts <Kbd>?</Kbd>
@@ -378,9 +396,13 @@ export function Workbench() {
   const active = useStore((s) => s.active)
   const doc = useStore((s) => (s.active ? s.docs[s.active] : undefined))
   const sidebar = useStore((s) => s.sidebar)
+  const modeler = useModeler((s) => s.active)
   return (
     <div className="flex h-full flex-col bg-background text-foreground">
       <Titlebar />
+      {modeler ? (
+        <ModelerView renderGrid={(p) => <DataEditor {...p} />} />
+      ) : (
       <div className="flex min-h-0 flex-1">
         {sidebar && <Sidebar />}
         <main className="flex min-w-0 flex-1 flex-col">
@@ -397,7 +419,8 @@ export function Workbench() {
           )}
         </main>
       </div>
-      <StatusBar />
+      )}
+      <StatusBar modeler={modeler} />
       <CommandPalette />
       <ShortcutsDialog />
       <PromptDialog />
