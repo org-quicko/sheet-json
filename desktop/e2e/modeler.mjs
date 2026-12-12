@@ -95,9 +95,14 @@ try {
   check("it has the schema's fields", (await headers()).slice(0, 2), ["name", "years"])
   check("and no rows", (await page.locator("text=/\\d+ rows?/").first().innerText()).trim(), "0 rows")
 
-  // 6. Edits save themselves; no Save button and no key press needed.
+  // 6. Nothing is written until Save: no Save button in the title bar, Save lives in the File menu and on Ctrl+S.
   check("no Save button", await page.getByRole("button", { name: "Save", exact: true }).count(), 0)
-  await page.waitForTimeout(2000)
+  await page.waitForTimeout(1500)
+  check("nothing saved before Save", fs.readFileSync(path.join(dir, "people.schema.json"), "utf8").includes('"years"'), false)
+  await page.getByRole("button", { name: "File", exact: true }).click()
+  check("File menu offers Save", await page.getByRole("menuitem", { name: /^Save\b/ }).first().isVisible(), true)
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Control+s")
   await page.waitForTimeout(800)
   const read = (f) => fs.readFileSync(path.join(dir, f), "utf8")
   const schemaText = read("people.schema.json")

@@ -242,16 +242,3 @@ export const useModeler = create<State>((set, get) => ({
     }
   },
 }))
-
-/** Edits are written to disk shortly after they stop, so there is no Save button. Ctrl+S still saves at once. */
-let autosaveTimer: ReturnType<typeof setTimeout> | undefined
-function scheduleAutosave() {
-  const { active, schema } = useModeler.getState()
-  if (!active) return
-  const pending = !!schema?.dirty || Object.values(useStore.getState().docs).some((d) => d.standalone && d.dirty)
-  if (!pending) return
-  clearTimeout(autosaveTimer)
-  autosaveTimer = setTimeout(() => void useModeler.getState().saveAll(true), 700)
-}
-useModeler.subscribe(scheduleAutosave)
-useStore.subscribe(scheduleAutosave)
