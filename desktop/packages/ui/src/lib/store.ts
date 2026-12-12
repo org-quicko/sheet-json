@@ -311,7 +311,7 @@ export const useStore = create<State>((set, get) => {
       if (!platform || !doc || doc.error || !key) return false
       const text = serialize(doc)
       const wb = doc.kind === "schema" ? doc.def?.name : doc.data?.name
-      const suggested = doc.untitled ? `${(wb ?? "workbook").replace(/[^A-Za-z0-9._-]+/g, "_")}${doc.kind === "schema" ? SCHEMA_EXT : DATA_EXT}` : docTitle(key)
+      const suggested = doc.untitled && /^Untitled-\d+\./.test(docTitle(key)) ? `${(wb ?? "workbook").replace(/[^A-Za-z0-9._-]+/g, "_")}${doc.kind === "schema" ? SCHEMA_EXT : DATA_EXT}` : docTitle(key)
       let target: string | null = null
       try {
         if (platform.saveAs) target = (await platform.saveAs(suggested, text))?.key ?? null
@@ -386,7 +386,8 @@ export const useStore = create<State>((set, get) => {
       const def = get().schemas[schemaFile] ?? get().docs[schemaFile]?.def
       if (!def) return
       const n = ++untitledCount
-      const file = `untitled://${n}/Untitled-${n}${DATA_EXT}`
+      // The new file reuses the schema's name prefix: report.schema.json becomes report.data.json.
+      const file = `untitled://${n}/${stripExt(docTitle(schemaFile))}${DATA_EXT}`
       const doc: Doc = { file, kind: "data", untitled: true, data: createEmptyData(def) as WorkbookData, dirty: true, saved: "", sel: emptySel(), past: [], future: [] }
       set((s) => ({ docs: { ...s.docs, [file]: doc }, tabs: [...s.tabs, file], active: file }))
       get().requestFocus()
@@ -403,7 +404,8 @@ export const useStore = create<State>((set, get) => {
         }
       }
       const n = ++untitledCount
-      const file = `untitled://${n}/Untitled-${n}${SCHEMA_EXT}`
+      // The new file reuses the data file's name prefix: march.data.json becomes march.schema.json.
+      const file = `untitled://${n}/${stripExt(docTitle(dataFile))}${SCHEMA_EXT}`
       const doc: Doc = { file, kind: "schema", untitled: true, def: inferWorkbookDef(data), dirty: true, saved: "", sel: emptySel(), past: [], future: [] }
       set((s) => ({ docs: { ...s.docs, [file]: doc }, tabs: [...s.tabs, file], active: file }))
       get().toast(`Schema generated from ${docTitle(dataFile)}. Save it to keep it.`)

@@ -210,6 +210,11 @@ describe("tools", () => {
     await call(client, "data_create_workbook", { file: "plain.data.json", name: "plain", sheets: ["a", "b"] })
     expect((await read("plain.data.json")).sheets.map((s: any) => s.name)).toEqual(["a", "b"])
     await call(client, "data_create_workbook", { file: "legacy.json", sheets: ["a"] })
+    // name prefixes carry over in both directions
+    expect((await call(client, "data_create_workbook", { schema_file: "wb.schema.json" })).isError).toBe(false)
+    expect((await read("wb.data.json")).sheets[0].blocks[0].rows).toEqual([])
+    await call(client, "schema_create", { from_data_file: "legacy.data.json" })
+    expect((await read("legacy.schema.json")).properties).toBeDefined()
     expect((await read("legacy.data.json")).name).toBe("legacy")
     expect(activity).toContain("data_create_workbook:true")
   })

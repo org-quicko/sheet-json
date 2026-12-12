@@ -215,14 +215,16 @@ export function createSheetToolsServer(host: McpHost): McpServer {
       title: "Create workbook",
       description: "Create a data file. Give schema_file to create it from a schema (headers and empty blocks), otherwise it starts with the sheet names you list (or none). Asks for confirmation before overwriting.",
       inputSchema: {
-        file: fileArg.describe("New data file name. Saved as *.data.json (a missing or plain .json ending is replaced)."),
+        file: fileArg.optional().describe("New data file name, saved as *.data.json. Defaults to the schema's name prefix (report.schema.json → report.data.json)."),
         name: strictName.optional().describe("Workbook name. Defaults to the file name without its extension."),
         sheets: z.array(strictName).optional().describe("Empty sheets to create (ignored with schema_file)"),
         schema_file: z.string().optional().describe("Schema file to create the data from"),
       },
       write: true,
     },
-    async ({ file: given, name, sheets, schema_file }) => {
+    async ({ file: givenName, name, sheets, schema_file }) => {
+      const given = givenName ?? (schema_file ? `${stripExt(schema_file)}.data.json` : undefined)
+      if (!given) throw new ToolError("Give file, or schema_file to reuse its name.")
       if (isSchemaFile(given)) throw new ToolError("file must be a data file (not *.schema.json)")
       const file = toDataFileName(given)
       let data: WorkbookData
@@ -825,7 +827,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
       title: "Create schema",
       description: "Create a schema file: inferred from a data file (column types and nullability), or an empty one with the sheets you name. Asks for confirmation before overwriting.",
       inputSchema: {
-        file: schemaFileArg.optional().describe("Defaults to <workbook>.schema.json"),
+        file: schemaFileArg.optional().describe("Defaults to the data file's name prefix when from_data_file is given (march.data.json → march.schema.json), otherwise <workbook>.schema.json"),
         from_data_file: z.string().optional().describe("Infer the schema from this data file"),
         name: strictName.optional().describe("Workbook name when starting empty. Defaults to the file name."),
         sheets: z.array(strictName).optional().describe("Empty sheets when starting empty"),
@@ -836,7 +838,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
       const def: WorkbookDef = from_data_file
         ? inferWorkbookDef(await loadData(from_data_file))
         : { name: name ?? (file ?? "new_workbook.schema.json").replace(/\.schema\.json$/, ""), sheets: (sheets ?? []).map((n) => ({ name: n, blocks: [] })) }
-      const target = file ?? `${def.name}.schema.json`
+      const target = file ?? (from_data_file ? `${stripExt(from_data_file)}.schema.json` : `${def.name}.schema.json`)
       requireSchemaName(target)
       await writeFile(target, workbookToJsonSchemaText(def) + "\n")
       return { summary: `wrote ${target}`, result: { file: target, ...schemaOutline(def) } }
