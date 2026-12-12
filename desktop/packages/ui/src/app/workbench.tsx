@@ -107,7 +107,7 @@ function Sidebar() {
   const fileMenu = (f: string): MenuItem[] => [
     { label: "Open", icon: <FolderOpen />, run: () => void openFile(f) },
     fileKind(f) === "schema"
-      ? ({ label: "New data file from this schema", icon: <FilePlus2 />, run: () => void newDataFromSchema(f) } as MenuItem)
+      ? ({ label: "New workbook from this schema", icon: <FilePlus2 />, run: () => void newDataFromSchema(f) } as MenuItem)
       : ({ label: "Export schema…", icon: <FileJson />, run: () => void openFile(f).then(() => exportSchema(f)) } as MenuItem),
     "separator",
     { label: "Rename", icon: <Pencil />, keys: "F2", run: () => setRenaming(f) },
@@ -160,7 +160,7 @@ function Sidebar() {
           <span className="shrink-0 text-[11px] text-muted-foreground">{ext(f)}</span>
         </>
       ) : (
-        <span className={cn("truncate", isUnpairedSchema(f, files) && "italic text-muted-foreground")} title={isUnpairedSchema(f, files) ? "Schema only: opens as a new data file" : undefined}>
+        <span className={cn("truncate", isUnpairedSchema(f, files) && "italic text-muted-foreground")} title={isUnpairedSchema(f, files) ? "Schema only: opens as a new workbook" : undefined}>
           {isUnpairedSchema(f, files) ? toDataFileName(f) : f}
         </span>
       )}
@@ -174,10 +174,10 @@ function Sidebar() {
       <div className="flex items-center gap-1 px-3 py-2">
         <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
         <span className="flex opacity-50 transition-opacity group-focus-within/explorer:opacity-100 group-hover/explorer:opacity-100">
-          <Button variant="ghost" size="icon" className="size-6" aria-label="New data file" title={`New data file (${formatKeys("$mod+n")})`} onClick={() => run("file.new")}>
+          <Button variant="ghost" size="icon" className="size-6" aria-label="New workbook" title={`New workbook (${formatKeys("$mod+n")})`} onClick={() => run("file.new")}>
             <FilePlus2 />
           </Button>
-          <Button variant="ghost" size="icon" className="size-6" aria-label="Open file" title={`Open file (${formatKeys("$mod+o")})`} onClick={() => run("file.open")}>
+          <Button variant="ghost" size="icon" className="size-6" aria-label="Open workbook" title={`Open workbook (${formatKeys("$mod+o")})`} onClick={() => run("file.open")}>
             <FolderOpen />
           </Button>
           {platform.chooseFolder && (
@@ -191,13 +191,13 @@ function Sidebar() {
         className="flex-1 overflow-auto px-2 pb-2"
         onContextMenu={(e) =>
           open(e, [
-            { label: "New data file", icon: <FilePlus2 />, keys: "$mod+n", run: () => run("file.new") },
-            { label: "Open file…", icon: <FolderOpen />, keys: "$mod+o", run: () => run("file.open") },
+            { label: "New workbook", icon: <FilePlus2 />, keys: "$mod+n", run: () => run("file.new") },
+            { label: "Open workbook…", icon: <FolderOpen />, keys: "$mod+o", run: () => run("file.open") },
           ])
         }
       >
         {workbooks.map(row)}
-        {workbooks.length === 0 && <p className="px-2 py-1 text-muted-foreground">No files yet.</p>}
+        {workbooks.length === 0 && <p className="px-2 py-1 text-muted-foreground">No workbooks yet.</p>}
       </div>
       <McpCard />
       <ContextMenu menu={menu} onClose={close} />
@@ -314,10 +314,10 @@ function DataDoc({ file }: { file: string }) {
 function Welcome() {
   const run = (id: string) => getCommands().find((c) => c.id === id)?.run()
   const rows: [string, string, string][] = [
-    ["New data file", "file.new", "$mod+n"],
-    ["Open a file from disk", "file.open", "$mod+o"],
+    ["New workbook", "file.new", "$mod+n"],
+    ["Open a workbook from disk", "file.open", "$mod+o"],
     ["Command palette", "palette", "$mod+k"],
-    ["Go to file or block", "goto", "$mod+p"],
+    ["Go to workbook or block", "goto", "$mod+p"],
     ["Keyboard shortcuts", "help", "?"],
   ]
   return (

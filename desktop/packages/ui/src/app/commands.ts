@@ -32,14 +32,14 @@ const isData = () => !!activeDoc()?.data
 export function getCommands(): Command[] {
   return [
     { id: "palette", group: "General", label: "Command palette", keys: "$mod+Shift+p", alt: ["$mod+k"], inInput: true, run: () => st().setPalette("commands") },
-    { id: "goto", group: "General", label: "Go to file or block…", keys: "$mod+p", inInput: true, run: () => st().setPalette("goto") },
+    { id: "goto", group: "General", label: "Go to workbook or block…", keys: "$mod+p", inInput: true, run: () => st().setPalette("goto") },
     { id: "help", group: "General", label: "Keyboard shortcuts", keys: "?", alt: ["Shift+?"], run: () => st().setHelp(true) },
 
-    { id: "file.new", group: "File", label: "New data file", keys: "$mod+n", inInput: true, run: () => st().newData() },
+    { id: "file.new", group: "File", label: "New workbook", keys: "$mod+n", inInput: true, run: () => st().newData() },
     {
       id: "file.import-schema",
       group: "File",
-      label: "New data file from schema…",
+      label: "New workbook from schema…",
       inInput: true,
       run: () => st().importSchema(),
     },
@@ -51,7 +51,7 @@ export function getCommands(): Command[] {
       enabled: isData,
       run: () => st().exportSchema(st().active!),
     },
-    { id: "file.open", group: "File", label: "Open file…", keys: "$mod+o", inInput: true, run: () => st().openFromDisk() },
+    { id: "file.open", group: "File", label: "Open workbook…", keys: "$mod+o", inInput: true, run: () => st().openFromDisk() },
     { id: "file.save", group: "File", label: "Save", keys: "$mod+s", inInput: true, enabled: () => !!activeDoc(), run: () => commitThen(() => st().save()) },
     { id: "file.save-as", group: "File", label: "Save as…", keys: "$mod+Shift+s", inInput: true, enabled: () => !!activeDoc(), run: () => commitThen(async () => void (await st().saveAs())) },
     { id: "file.save-all", group: "File", label: "Save all", keys: "$mod+Alt+s", inInput: true, run: () => commitThen(() => st().saveAll()) },

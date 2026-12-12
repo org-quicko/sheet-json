@@ -108,7 +108,7 @@ function registerIpc() {
   })
   ipcMain.handle(CH.openFiles, async () => {
     const res = await dialog.showOpenDialog(win!, {
-      title: "Open file",
+      title: "Open workbook",
       defaultPath: workspace.dir,
       properties: ["openFile", "multiSelections"],
       filters: [{ name: "Sheet Tools JSON", extensions: ["json"] }],

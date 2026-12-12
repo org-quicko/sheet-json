@@ -36,13 +36,13 @@ export function CommandPalette() {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent hideClose className="top-[12%] max-w-xl overflow-hidden p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
-        <DialogTitle className="sr-only">{mode === "goto" ? "Go to file or block" : "Command palette"}</DialogTitle>
+        <DialogTitle className="sr-only">{mode === "goto" ? "Go to workbook or block" : "Command palette"}</DialogTitle>
         <DialogDescription className="sr-only">Type to filter, arrows to move, Enter to run.</DialogDescription>
         <Command loop className="flex max-h-[60vh] flex-col">
           <div className="flex items-center border-b border-border px-3">
             <Command.Input
               autoFocus
-              placeholder={mode === "goto" ? "Go to file or block…" : "Type a command…"}
+              placeholder={mode === "goto" ? "Go to workbook or block…" : "Type a command…"}
               className="h-11 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
             <Kbd>Esc</Kbd>

@@ -31,7 +31,7 @@ Set `SHEET_TOOLS_WORKSPACE=/some/folder` to point the desktop app at a different
 
 ## Files
 
-Data files are named `<name>.data.json` (a plain `.json` still opens as data). Use **Open file…** (Ctrl/Cmd+O) to open one from disk and **Save** / **Save as…** (Ctrl/Cmd+Shift+S) to write it back; new files stay untitled until saved. Side panels resize by dragging their edge (double-click to reset).
+Data files are named `<name>.data.json` (a plain `.json` still opens as data). Use **Open workbook…** (Ctrl/Cmd+O) to open one from disk and **Save** / **Save as…** (Ctrl/Cmd+Shift+S) to write it back; new workbooks stay untitled until saved. Side panels resize by dragging their edge (double-click to reset).
 
 **Each data file owns its schema.** It is saved next to the data as `<name>.schema.json` (report.data.json and report.schema.json), in the same JSON Schema shape the existing Sheet Tools site produces, so it is a normal file other tools can read. The Explorer shows one entry for the pair. Why a sidecar file: the data format stays exactly sheet-json (nothing embedded in it), the schema is a standalone artifact you can version, diff and hand to other tools, and the MCP tools find it by name with no lookup. Rename, duplicate and delete move the pair together. Where a host cannot write beside a file (a file opened in a browser without folder access) the data is saved and the schema stays an explicit **Export schema…**.
 
@@ -82,7 +82,7 @@ There is no separate schema view. Edit the data and the schema follows: a new sh
 - **Define a field:** double-click a column header (or a list key), or press F2 on a selected column, to open the field dialog: name, type, required, number format, description, pattern, min/max length, minimum/maximum, allowed values and examples. Save applies it all as one undo step. Table columns are optional unless you switch **Required** on; list values can always be null.
 - **Add blocks:** the **+** next to the block name, the block switcher, the sheet tab menu and the empty-sheet buttons add a table or list (you name it). A table starts with one column, a list with no keys. The block switcher also renames and deletes the current block. Add sheets with the **+** in the sheet bar.
 - **See the schema:** the structure panel (Ctrl/Cmd+Alt+B) shows a read-only outline and the schema JSON.
-- **Import a schema:** *New data file from schema…* (File menu, command palette) opens a schema you pick as a new, empty data file with that structure. A schema file in the Explorer that no data file owns appears as a workbook and opens the same way. Importing never changes an existing file.
+- **Import a schema:** *New workbook from schema…* (File menu, command palette) opens a schema you pick as a new, empty workbook with that structure. A schema file in the Explorer that no data file owns appears as a workbook and opens the same way. Importing never changes an existing file.
 - **Export a schema:** *Export schema…* (command palette, the Explorer right-click menu, or the **Export** button in the structure panel) saves the schema as sheet-json JSON Schema (draft-07) wherever you choose. It is the same shape the sheet-json generators produce, and reading accepts their `definitions`/`$ref` form too.
 - MCP: `data_create_workbook` with `schema_file` starts a data file from a schema, and `schema_create` with `from_data_file` writes its schema.
 
