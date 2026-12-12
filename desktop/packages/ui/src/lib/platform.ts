@@ -24,6 +24,15 @@ export interface Platform {
     setEnabled(enabled: boolean): Promise<McpStatus>
     setWriteEnabled(enabled: boolean): Promise<McpStatus>
   }
+  /** Copy text to the system clipboard. */
+  copyText?(text: string): Promise<void>
+}
+
+export interface McpActivity {
+  time: number
+  tool: string
+  ok: boolean
+  summary: string
 }
 
 export interface McpStatus {
@@ -31,8 +40,11 @@ export interface McpStatus {
   writeEnabled: boolean
   url: string
   token: string
-  clients: number
-  configSnippet: string
+  requests: number
+  activity: McpActivity[]
+  claudeCodeCommand: string
+  claudeDesktopConfig: string
+  error?: string
 }
 
 export const PlatformContext = createContext<Platform | null>(null)

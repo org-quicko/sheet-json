@@ -202,3 +202,39 @@ export function createEmptyData(wb: WorkbookDef) {
     })),
   }
 }
+
+/* ---------- data -> WorkbookDef (inference) ---------- */
+
+function inferFieldType(values: unknown[]): Pick<FieldDef, "type" | "nullAllowed"> {
+  const nonNull = values.filter((v) => v !== null && v !== undefined && v !== "")
+  const out: Pick<FieldDef, "type" | "nullAllowed"> = { type: "string" }
+  if (nonNull.length < values.length) out.nullAllowed = true
+  if (nonNull.length === 0) return out
+  if (nonNull.every((v) => typeof v === "number")) out.type = nonNull.every((v) => Number.isInteger(v)) ? "integer" : "number"
+  else if (nonNull.every((v) => typeof v === "boolean")) out.type = "boolean"
+  else if (nonNull.every((v) => Array.isArray(v))) out.type = "array"
+  else if (nonNull.every((v) => typeof v === "object" && !Array.isArray(v))) out.type = "object"
+  return out
+}
+
+/** Infers a schema definition from sample data: column types and nullability from the values present. */
+export function inferWorkbookDef(data: import("./data").WorkbookData): WorkbookDef {
+  return {
+    name: data.name,
+    sheets: data.sheets.map((s) => ({
+      name: s.name,
+      blocks: s.blocks.map((b): BlockDef => {
+        if (b["@entity"] === "table") {
+          return {
+            kind: "table",
+            name: b.name,
+            columns: b.header.map((h, i) => ({ name: h, ...inferFieldType(b.rows.map((r) => r[i])) })),
+          }
+        }
+        const byKey = new Map<string, unknown[]>()
+        for (const item of b.items) for (const [k, v] of Object.entries(item)) byKey.set(k, [...(byKey.get(k) ?? []), v])
+        return { kind: "list", name: b.name, items: [...byKey].map(([k, vals]) => ({ name: k, ...inferFieldType(vals) })) }
+      }),
+    })),
+  }
+}

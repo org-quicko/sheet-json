@@ -13,6 +13,7 @@ import { PromptDialog } from "./prompt-dialog"
 import { SchemaEditor } from "./schema-editor"
 import { DataEditor } from "./data-editor"
 import { ProblemsPanel } from "./problems-panel"
+import { McpCard } from "./mcp-card"
 
 function useGlobalShortcuts() {
   useEffect(() => {
@@ -115,6 +116,7 @@ function Sidebar() {
         ))}
         {data.length === 0 && <p className="px-2 py-1 text-muted-foreground">No data files yet.</p>}
       </div>
+      <McpCard />
     </aside>
   )
 }

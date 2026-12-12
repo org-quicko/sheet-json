@@ -5,6 +5,7 @@ One codebase, two shells:
 
 ```
 packages/core     pure TypeScript: schema model, JSON Schema import/export, validation (no DOM, no Electron)
+packages/mcp      MCP server (tools), localhost HTTP transport and a stdio CLI, plus the workspace file layer
 packages/ui       React + Tailwind + shadcn-style components: workbench, schema builder, data grid, command palette
 apps/web          Vite SPA. Files live in browser storage (IndexedDB)
 apps/desktop      Electron shell. Files live in a workspace folder (default ~/Documents/Sheet Tools)
@@ -42,7 +43,23 @@ Press `?` in the app for the full list. Highlights: `Cmd/Ctrl+K` command palette
 The renderer is sandboxed (`contextIsolation`, no Node integration, strict CSP). It reaches the disk only through a small
 typed IPC surface that accepts bare `*.json` file names inside the workspace folder; paths are validated in the main process.
 
+## MCP server
+
+The desktop app can run a local MCP server over the workspace folder. It is **off by default**: switch it on from the
+sidebar card or the command palette ("Start or stop the MCP server"). It listens on `127.0.0.1:7421` only, requires a
+bearer token, and rejects browser origins. Tools that change files are blocked until you turn on **Allow writes**, and
+overwriting an existing file asks for confirmation in the app.
+
+Tools: `list_workbooks`, `get_schema`, `read_block`, `validate_data` (read-only) and `create_schema_from_data`,
+`create_data_from_schema`, `update_cells`, `add_rows` (need writes). The sidebar card copies the connect command for Claude Code
+and a config snippet for Claude Desktop, and shows recent tool calls. Files edited through MCP appear live in the app.
+
+Without the desktop app you can run the same tools over stdio against any folder:
+
+```bash
+pnpm --filter @sheet-tools/mcp stdio -- --workspace /path/to/folder [--allow-writes]
+```
+
 ## Roadmap
 
-MCP server (stdio and localhost HTTP), generators (Excel/JSON to schema, schema to TypeScript), packaging with signing,
-and auto-update. See the proposal for details.
+Generators (Excel/JSON to schema, schema to TypeScript), packaging with signing, and auto-update.

@@ -1,3 +1,5 @@
+import type { McpStatus } from "@sheet-tools/ui"
+
 /** Channel names shared by main, preload and renderer. */
 export const CH = {
   location: "ws:location",
@@ -9,6 +11,9 @@ export const CH = {
   changed: "ws:changed",
   openDialog: "dialog:open",
   exportDialog: "dialog:export",
+  mcpStatus: "mcp:status",
+  mcpEnable: "mcp:enable",
+  mcpWrite: "mcp:write",
 } as const
 
 export interface SheetToolsApi {
@@ -21,4 +26,7 @@ export interface SheetToolsApi {
   openDialog(): Promise<{ name: string; text: string } | null>
   exportDialog(name: string, text: string): Promise<string | null>
   onChanged(cb: () => void): () => void
+  mcpStatus(): Promise<McpStatus>
+  mcpSetEnabled(v: boolean): Promise<McpStatus>
+  mcpSetWrite(v: boolean): Promise<McpStatus>
 }

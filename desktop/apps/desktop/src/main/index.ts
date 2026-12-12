@@ -2,13 +2,15 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstruc
 import { promises as fs } from "node:fs"
 import { basename, join } from "node:path"
 import { CH } from "../shared"
-import { Workspace } from "./workspace"
+import { Workspace } from "@sheet-tools/mcp"
+import { McpManager } from "./mcp-manager"
 
 const isMac = process.platform === "darwin"
 const isDev = !app.isPackaged
 
 let win: BrowserWindow | null = null
 let workspace: Workspace
+let mcp: McpManager
 
 async function loadConfig(): Promise<{ workspace?: string }> {
   try {
@@ -36,6 +38,9 @@ function registerIpc() {
     return workspace.write(name, text)
   })
   ipcMain.handle(CH.remove, (_e, name: string) => workspace.remove(name))
+  ipcMain.handle(CH.mcpStatus, () => mcp.status())
+  ipcMain.handle(CH.mcpEnable, (_e, v: boolean) => mcp.setEnabled(!!v))
+  ipcMain.handle(CH.mcpWrite, (_e, v: boolean) => mcp.setWrite(!!v))
   ipcMain.handle(CH.choose, async () => {
     const res = await dialog.showOpenDialog(win!, { title: "Choose workspace folder", properties: ["openDirectory", "createDirectory"] })
     if (res.canceled || !res.filePaths[0]) return false
@@ -125,6 +130,8 @@ if (!lock) {
     const cfg = await loadConfig()
     workspace = new Workspace(process.env["SHEET_TOOLS_WORKSPACE"] || cfg.workspace || join(app.getPath("documents"), "Sheet Tools"))
     await workspace.ensure()
+    mcp = new McpManager(() => workspace, () => win, () => win?.webContents.send(CH.changed))
+    await mcp.init()
     registerIpc()
     buildMenu()
     createWindow()
@@ -133,6 +140,7 @@ if (!lock) {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })
   })
+  app.on("before-quit", () => void mcp?.dispose())
   app.on("window-all-closed", () => {
     workspace?.unwatch()
     if (!isMac) app.quit()

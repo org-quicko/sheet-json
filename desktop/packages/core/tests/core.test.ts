@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   checkValue,
   createEmptyData,
+  inferWorkbookDef,
   jsonSchemaToWorkbook,
   newWorkbook,
   parseWorkbookDataText,
@@ -103,5 +104,31 @@ describe("data parsing", () => {
     expect(() => parseWorkbookDataText("{")).toThrow(/Not valid JSON/)
     expect(() => parseWorkbookDataText('{"@entity":"sheet"}')).toThrow(/workbook/)
     expect(() => parseWorkbookDataText('{"@entity":"workbook","name":"a","sheets":[{"@entity":"sheet","name":"s","blocks":[{"@entity":"table","name":"t"}]}]}')).toThrow(/header and rows/)
+  })
+})
+
+describe("inference", () => {
+  it("infers types and nullability from data", () => {
+    const def = inferWorkbookDef({
+      "@entity": "workbook",
+      name: "w",
+      sheets: [
+        {
+          "@entity": "sheet",
+          name: "s",
+          blocks: [
+            { "@entity": "table", name: "t", header: ["a", "b", "c"], rows: [["x", 1, true], ["y", 2.5, null]] },
+            { "@entity": "list", name: "l", items: [{ k: 1 }, { k: 2 }] },
+          ],
+        },
+      ],
+    })
+    const t: any = def.sheets[0]!.blocks[0]
+    expect(t.columns).toEqual([
+      { name: "a", type: "string" },
+      { name: "b", type: "number" },
+      { name: "c", type: "boolean", nullAllowed: true },
+    ])
+    expect((def.sheets[0]!.blocks[1] as any).items).toEqual([{ name: "k", type: "integer" }])
   })
 })

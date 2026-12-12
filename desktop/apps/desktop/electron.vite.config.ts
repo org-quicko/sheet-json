@@ -4,7 +4,8 @@ import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 
 export default defineConfig({
-  main: { build: { rollupOptions: { input: { index: resolve("src/main/index.ts") } } } },
+  // Bundle workspace packages (TypeScript sources) and the MCP SDK into the main process.
+  main: { build: { externalizeDeps: false, rollupOptions: { input: { index: resolve("src/main/index.ts") } } } },
   preload: { build: { rollupOptions: { input: { index: resolve("src/preload/index.ts") } } } },
   renderer: {
     root: resolve("src/renderer"),

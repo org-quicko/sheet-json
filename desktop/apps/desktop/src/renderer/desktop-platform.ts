@@ -11,7 +11,7 @@ export function createDesktopPlatform(): Platform {
   const api = window.sheetTools
   return {
     kind: "desktop",
-    capabilities: { mcp: false, generators: false, folder: true },
+    capabilities: { mcp: true, generators: false, folder: true },
     location: () => api.location(),
     listFiles: () => api.list(),
     readFile: (n) => api.read(n),
@@ -21,5 +21,7 @@ export function createDesktopPlatform(): Platform {
     exportFile: (n, t) => api.exportDialog(n, t),
     chooseFolder: () => api.choose(),
     onWorkspaceChanged: (cb) => api.onChanged(cb),
+    mcp: { status: () => api.mcpStatus(), setEnabled: (v) => api.mcpSetEnabled(v), setWriteEnabled: (v) => api.mcpSetWrite(v) },
+    copyText: (t) => navigator.clipboard.writeText(t),
   }
 }

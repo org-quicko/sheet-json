@@ -10,6 +10,9 @@ const api: SheetToolsApi = {
   choose: () => ipcRenderer.invoke(CH.choose),
   openDialog: () => ipcRenderer.invoke(CH.openDialog),
   exportDialog: (name, text) => ipcRenderer.invoke(CH.exportDialog, name, text),
+  mcpStatus: () => ipcRenderer.invoke(CH.mcpStatus),
+  mcpSetEnabled: (v) => ipcRenderer.invoke(CH.mcpEnable, v),
+  mcpSetWrite: (v) => ipcRenderer.invoke(CH.mcpWrite, v),
   onChanged(cb) {
     const handler = () => cb()
     ipcRenderer.on(CH.changed, handler)

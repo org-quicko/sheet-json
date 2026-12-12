@@ -108,6 +108,60 @@ export function getCommands(): Command[] {
     { id: "edit.undo", group: "Edit", label: "Undo", keys: "$mod+z", enabled: () => !!activeDoc(), run: () => st().undo() },
     { id: "edit.redo", group: "Edit", label: "Redo", keys: "$mod+Shift+z", alt: ["$mod+y"], enabled: () => !!activeDoc(), run: () => st().redo() },
 
+    {
+      id: "mcp.toggle",
+      group: "MCP",
+      label: "Start or stop the MCP server",
+      enabled: () => !!st().platform?.mcp,
+      run: async () => {
+        const m = st().platform?.mcp
+        if (!m) return
+        const now = await m.status()
+        const next = await m.setEnabled(!now.running)
+        st().toast(next.running ? `MCP server running at ${next.url}` : "MCP server stopped")
+      },
+    },
+    {
+      id: "mcp.writes",
+      group: "MCP",
+      label: "Allow or block MCP writes",
+      enabled: () => !!st().platform?.mcp,
+      run: async () => {
+        const m = st().platform?.mcp
+        if (!m) return
+        const now = await m.status()
+        const next = await m.setWriteEnabled(!now.writeEnabled)
+        st().toast(next.writeEnabled ? "MCP clients may now change files" : "MCP clients are read-only")
+      },
+    },
+    {
+      id: "mcp.copy-code",
+      group: "MCP",
+      label: "Copy Claude Code connect command",
+      enabled: () => !!st().platform?.mcp,
+      run: async () => {
+        const p = st().platform
+        const status = await p?.mcp?.status()
+        if (!p || !status) return
+        if (!status.running) return st().toast("Start the MCP server first", "error")
+        await p.copyText?.(status.claudeCodeCommand)
+        st().toast("Claude Code command copied")
+      },
+    },
+    {
+      id: "mcp.copy-desktop",
+      group: "MCP",
+      label: "Copy Claude Desktop config",
+      enabled: () => !!st().platform?.mcp,
+      run: async () => {
+        const p = st().platform
+        const status = await p?.mcp?.status()
+        if (!p || !status) return
+        if (!status.running) return st().toast("Start the MCP server first", "error")
+        await p.copyText?.(status.claudeDesktopConfig)
+        st().toast("Claude Desktop config copied")
+      },
+    },
     { id: "view.sidebar", group: "View", label: "Toggle sidebar", keys: "$mod+b", inInput: true, run: () => st().toggleSidebar() },
     { id: "view.problems", group: "View", label: "Toggle problems panel", keys: "$mod+j", inInput: true, run: () => st().toggleProblems() },
     { id: "view.next-tab", group: "View", label: "Next tab", keys: "$mod+Alt+ArrowRight", inInput: true, run: () => st().cycleTab(1) },

@@ -15,7 +15,8 @@
     "test": "echo no tests",
     "dist": "electron-vite build && electron-builder"
   },
-  "dependencies": { "@sheet-tools/core": "workspace:*", "@sheet-tools/ui": "workspace:*", "react": "^19.3.1", "react-dom": "^19.3.1" },
+  "dependencies": { "@sheet-tools/core": "workspace:*",
+    "@sheet-tools/mcp": "workspace:*", "@sheet-tools/ui": "workspace:*", "react": "^19.3.1", "react-dom": "^19.3.1" },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^22.10.0",
