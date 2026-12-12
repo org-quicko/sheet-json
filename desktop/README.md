@@ -106,3 +106,24 @@ A list opens pre-filled with its schema's keys, ready for values. When you add a
 ## Required fields
 
 Every field is optional by default (the JSON Schema type is `["string", "null"]`, the same form sheet-json uses). Turn **Required** on for a field to make it `"string"` only, so empty values are flagged. New fields, schemas inferred from data, and columns or keys added in the data are all optional; the MCP schema tools take `required: true` instead of the old `nullable`.
+
+## Code structure
+
+The UI package follows [Bulletproof React](https://github.com/alan2207/bulletproof-react): code is grouped by feature, and imports only flow one way, **shared → features → app**.
+
+```
+packages/ui/src
+  app/              the shell: workbench, command palette, shortcuts, command list (may import features)
+  features/
+    schema-editor/  components/, actions.ts, index.ts
+    data-editor/    components/, hooks/, actions/, api/, utils/ (tests next to the code), index.ts
+    problems/       components/, index.ts
+    mcp/            components/, index.ts
+  components/       shared UI: primitives, context menu, inline rename, resizable panels, prompt dialog
+  stores/           workspace store (open documents, history, selection)
+  lib/              platform interface, utils, workbook helpers
+```
+
+- Absolute imports: `#components/*`, `#lib/*`, `#stores/*`, `#features/<name>` (the feature's `index.ts`, its public API). Inside a feature, use relative imports.
+- `pnpm lint` enforces the boundaries: shared code cannot import features or the app, features cannot import each other or the app, and the app reaches a feature only through its index.
+- `apps/web` and `apps/desktop` stay thin shells around `@sheet-tools/ui`; `@sheet-tools/core` and `@sheet-tools/mcp` have no UI dependencies.

@@ -1,122 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { AlertCircle, ArrowDownAZ, ArrowDownToLine, ArrowDownUp, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, ArrowUpZA, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronsDown, Check, ClipboardPaste, Copy, Eraser, FileJson, List, Pencil, Plus, Scissors, Table2, Trash2 } from "lucide-react"
-import { FIELD_TYPES, inferWorkbookDef, type BlockData, type BlockDef, type CellIssue, type FieldType } from "@sheet-tools/core"
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronsDown, Check, ClipboardPaste, Copy, Eraser, FileJson, List, Scissors, Table2 } from "lucide-react"
+import { FIELD_TYPES, inferWorkbookDef, type CellIssue, type FieldType } from "@sheet-tools/core"
 import { useStore, type Doc } from "#stores/workspace"
-import { addDataSheet, clearRange, moveColumnTo, moveRowsTo, sortByColumn, copyCell, removeColumns, selectedRect, dataSheetNameError, deleteDataSheet, duplicateColumn, duplicateDataSheet, duplicateRow, insertColumnAt, insertRowAt, renameDataSheet, editCell, editHeader, pasteCells, removeRows } from "../actions"
-import { jumpToProblem } from "#lib/problems"
-import { populateListKeys, changeColumnType } from "../api/schema-sync"
-import { cellValue, displayValue, gridCols, rowCount } from "../utils/values"
-import { selRect, toTsv } from "../utils/selection"
 import { blockDefOf, issueMap, validateWithSchemas } from "#lib/workbook"
-import { cn, formatKeys } from "#lib/utils"
+import { jumpToProblem } from "#lib/problems"
+import { cn } from "#lib/utils"
 import { Badge, Button, Kbd } from "#components/ui"
 import { ContextMenu, useContextMenu, type MenuItem } from "#components/context-menu"
-import { InlineRename } from "#components/inline-rename"
+import { clearRange, copyCell, editCell, editHeader, pasteCells, selectedRect } from "../actions"
+import { changeColumnType, populateListKeys } from "../api/schema-sync"
+import { useColumnWidths } from "../hooks/use-column-widths"
+import { useLineMove } from "../hooks/use-line-move"
+import { fitWidth } from "../utils/fit-width"
+import { handleGridKey } from "../utils/keyboard"
+import { GHOST_COLS, GHOST_ROWS, ROW_H } from "../utils/layout"
+import { selRect, toTsv } from "../utils/selection"
+import { cellValue, displayValue, gridCols, itemType, rowCount } from "../utils/values"
+import { columnMenuItems, rowMenuItems, type GridMenuContext } from "./grid-menu-items"
+import { SheetTabs } from "./sheet-tabs"
 
-const ROW_H = 30
-/** Empty rows and columns shown beyond the data, like a spreadsheet. Typing into one adds it to the block. */
-const GHOST_ROWS = 30
-const GHOST_COLS = 4
-
-/** Sheets as tabs along the bottom of the canvas, like Excel or Google Sheets. */
-function SheetTabs({ doc }: { doc: Doc }) {
-  const data = doc.data!
-  const setSel = useStore((s) => s.setSel)
-  const { menu, open, close } = useContextMenu()
-  const [renaming, setRenaming] = useState<number | null>(null)
-  const active = Math.min(doc.sel.sheet, data.sheets.length - 1)
-  const go = (next: number) => {
-    const to = Math.max(0, Math.min(data.sheets.length - 1, next))
-    setSel(doc.file, { sheet: to, block: 0, r: 0, c: 0 })
-  }
-  useEffect(() => {
-    document.getElementById(`sheet-tab-${active}`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" })
-  }, [active, data.sheets.length])
-  const navBtn = "flex w-7 shrink-0 items-center justify-center border-r border-border text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
-  const items = (i: number) => [
-    { label: "Rename", icon: <Pencil className="size-3.5" />, keys: "F2", run: () => setRenaming(i) },
-    { label: "Duplicate", icon: <Copy className="size-3.5" />, run: () => duplicateDataSheet(doc.file, i) },
-    "separator" as const,
-    { label: "Delete", icon: <Trash2 className="size-3.5" />, danger: true, disabled: data.sheets.length < 2, run: () => deleteDataSheet(doc.file, i) },
-  ]
-  return (
-    <div className="flex shrink-0 items-stretch border-t border-border bg-muted text-xs" data-testid="sheet-tabs">
-      <ContextMenu menu={menu} onClose={close} />
-      <button type="button" aria-label="Previous sheet" title="Previous sheet" className={navBtn} disabled={active <= 0} onClick={() => go(active - 1)}>
-        <ChevronLeft className="size-4" />
-      </button>
-      <button type="button" aria-label="Next sheet" title="Next sheet" className={navBtn} disabled={active >= data.sheets.length - 1} onClick={() => go(active + 1)}>
-        <ChevronRight className="size-4" />
-      </button>
-      <button
-        type="button"
-        aria-label="Add sheet"
-        title="Add sheet"
-        className="flex w-9 shrink-0 items-center justify-center border-r border-border text-muted-foreground hover:bg-accent hover:text-foreground"
-        onClick={() => addDataSheet(doc.file)}
-      >
-        <Plus className="size-4" />
-      </button>
-      <div
-        role="tablist"
-        aria-label="Sheets"
-        className="flex min-w-0 flex-1 items-stretch overflow-x-auto"
-        onKeyDown={(e) => {
-          if (renaming !== null) return
-          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-            e.preventDefault()
-            const next = Math.max(0, Math.min(data.sheets.length - 1, active + (e.key === "ArrowRight" ? 1 : -1)))
-            setSel(doc.file, { sheet: next, block: 0, r: 0, c: 0 })
-            requestAnimationFrame(() => document.getElementById(`sheet-tab-${next}`)?.focus())
-          } else if (e.key === "F2") {
-            e.preventDefault()
-            setRenaming(active)
-          }
-        }}
-      >
-        {data.sheets.map((s, i) =>
-          renaming === i ? (
-            <div key={i} className="flex min-w-[96px] items-center border-r border-border bg-background px-2">
-              <InlineRename
-                value={s.name}
-                aria-label="Sheet name"
-                validate={(n) => dataSheetNameError(data, n, i)}
-                onCommit={(n) => (renameDataSheet(doc.file, i, n), setRenaming(null))}
-                onCancel={() => setRenaming(null)}
-              />
-            </div>
-          ) : (
-            <button
-              key={i}
-              id={`sheet-tab-${i}`}
-              role="tab"
-              aria-selected={i === active}
-              tabIndex={i === active ? 0 : -1}
-              title={`${s.name} (double-click to rename)`}
-              className={cn(
-                "max-w-[220px] shrink-0 truncate border-r border-border px-4 py-2 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                i === active ? "border-t-2 border-t-primary bg-background font-semibold text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
-              )}
-              onClick={() => setSel(doc.file, { sheet: i, block: 0, r: 0, c: 0 })}
-              onDoubleClick={() => setRenaming(i)}
-              onContextMenu={(e) => (setSel(doc.file, { sheet: i, block: 0, r: 0, c: 0 }), open(e, items(i)))}
-            >
-              {s.name}
-            </button>
-          ),
-        )}
-      </div>
-      <span className="flex shrink-0 items-center px-3 text-muted-foreground">{data.sheets.length} {data.sheets.length === 1 ? "sheet" : "sheets"}</span>
-    </div>
-  )
-}
-
-function itemType(block: BlockData, r: number, bdef: BlockDef | undefined): string | undefined {
-  if (block["@entity"] !== "list" || bdef?.kind !== "list") return undefined
-  const key = Object.keys(block.items[r] ?? {})[0]
-  return bdef.items.find((i) => i.name === key)?.type
-}
 
 export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: CellIssue[]; schemaFile?: string }) {
   const data = doc.data!
@@ -149,31 +52,8 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   useEffect(() => {
     if (isList && listSig) populateListKeys(doc.file, doc.sel.sheet, doc.sel.block)
   }, [isList, listSig, doc.file, doc.sel.sheet, doc.sel.block, block])
-  // Column widths the user dragged, remembered per file, sheet and block. Columns never resized stay flexible.
   const colKey = `sheet-tools:cols:${doc.file}:${sheet?.name}:${block?.name}`
-  const [widths, setWidths] = useState<number[]>([])
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(colKey) ?? "[]")
-      setWidths(Array.isArray(saved) ? saved.filter((n) => typeof n === "number") : [])
-    } catch {
-      setWidths([])
-    }
-  }, [colKey])
-  const setColWidth = (i: number, w: number | undefined) => {
-    const next = [...widths]
-    next[i] = w as number
-    setWidths(next)
-    try {
-      localStorage.setItem(colKey, JSON.stringify(next.map((n) => n ?? null)))
-    } catch {
-      /* not remembered */
-    }
-  }
-  const flexDefault = isList ? ["minmax(160px, 280px)", "minmax(200px, 1fr)"] : []
-  const minDefault = isList ? [160, 200] : []
-  const tmpl = `48px ${Array.from({ length: allCols }, (_, i) => (widths[i] ? `${widths[i]}px` : (flexDefault[i] ?? "minmax(150px, 1fr)"))).join(" ")}`
-  const totalWidth = 48 + Array.from({ length: allCols }).reduce<number>((sum, _, i) => sum + (widths[i] || (minDefault[i] ?? 150)), 0)
+  const { template: tmpl, totalWidth, setColWidth } = useColumnWidths(colKey, allCols, isList)
   const headRef = useRef<HTMLDivElement>(null)
   const errs = useMemo(() => (sheet && block ? issueMap(issues, sheet.name, block.name) : new Map<string, string>()), [issues, sheet, block])
 
@@ -192,12 +72,9 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   const mode = doc.sel.mode ?? "cell"
   const rect = selRect({ r, c, fr: doc.sel.fr === undefined ? undefined : Math.min(doc.sel.fr, maxR), fc: doc.sel.fc === undefined ? undefined : Math.min(doc.sel.fc, maxC), mode }, nRows, nCols)
   const multi = rect.r1 !== rect.r2 || rect.c1 !== rect.c2 || mode !== "cell"
-  const nSelRows = rect.r2 - rect.r1 + 1
   const inRect = (ri: number, ci: number) => ri >= rect.r1 && ri <= rect.r2 && ci >= rect.c1 && ci <= rect.c2
   const multiOrSel = multi
   const colSel = mode === "col" && rect.c1 === rect.c2 ? rect.c1 : null
-  // Moving rows or columns with the grip handles. Pointer events (not HTML5 drag and drop) so it behaves the same in every browser and in Electron.
-  const [moveUi, setMoveUi] = useState<{ kind: "row" | "col"; dest: number } | null>(null)
   const dragRef = useRef<"cell" | "row" | "col" | null>(null)
   useEffect(() => {
     const up = () => (dragRef.current = null)
@@ -208,6 +85,8 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   const gridRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const virtualizer = useVirtualizer({ count: nRows + GHOST_ROWS, getScrollElement: () => scrollRef.current, estimateSize: () => ROW_H, overscan: 12 })
+
+  const { moveUi, pressToMove } = useLineMove({ file: doc.file, mode, rect, nRows, nCols, maxR, gridRef, scrollRef, headRef, commitEdit: () => editRef.current && commit() })
 
   useEffect(() => {
     gridRef.current?.focus({ preventScroll: true })
@@ -234,51 +113,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     if (h && h.value.trim() && h.value.trim() !== cols[h.c]?.name) editHeader(doc.file, h.c, h.value)
     gridRef.current?.focus({ preventScroll: true })
   }
-  const word = isList ? "item" : "row"
-  const rowItems = (q = rect): MenuItem[] => {
-  const nSelRows = q.r2 - q.r1 + 1
-  // Rows below the data are empty placeholders: inserting or duplicating there changes nothing, so no empty rows are created.
-  const placeholder = q.r1 >= nRows
-  return [
-    { label: `Insert ${word} above`, icon: <ArrowUpToLine />, run: () => (placeholder ? setSel(doc.file, { r: q.r1 }) : insertRowAt(doc.file, q.r1)) },
-    { label: `Insert ${word} below`, icon: <ArrowDownToLine />, keys: "$mod+Enter", run: () => (placeholder ? setSel(doc.file, { r: q.r1 }) : insertRowAt(doc.file, q.r2 + 1)) },
-    { label: `Duplicate ${word}`, icon: <Copy />, disabled: nSelRows > 1 || placeholder, run: () => duplicateRow(doc.file, q.r1) },
-    { label: `Move ${word}${nSelRows > 1 ? "s" : ""} up`, icon: <ArrowUpToLine />, disabled: q.r1 === 0, run: () => moveRowsTo(doc.file, q.r1, q.r2, q.r1 - 1) },
-    { label: `Move ${word}${nSelRows > 1 ? "s" : ""} down`, icon: <ArrowDownToLine />, disabled: q.r2 >= maxR || placeholder, run: () => moveRowsTo(doc.file, q.r1, q.r2, q.r2 + 2) },
-    "separator",
-    { label: "Clear contents", icon: <Eraser />, run: () => clearRange(doc.file) },
-    { label: nSelRows > 1 ? `Delete ${nSelRows} ${word}s` : `Delete ${word}`, icon: <Trash2 />, keys: "$mod+Shift+Backspace", danger: true, run: () => removeRows(doc.file, q.r1, q.r2) },
-  ]
-  }
-  const sortItems = (q = rect): MenuItem[] => [
-    { label: "Sort A → Z", icon: <ArrowDownAZ />, run: () => sortByColumn(doc.file, q.c1, 1) },
-    { label: "Sort Z → A", icon: <ArrowUpZA />, run: () => sortByColumn(doc.file, q.c1, -1) },
-  ]
-  const colItems = (q = rect): MenuItem[] => {
-    const nSelCols = q.c2 - q.c1 + 1
-    if (isList) return sortItems(q)
-    const first = cols[q.c1]!
-    const current = first.type ?? inferred[q.c1]?.type ?? "string"
-    return [
-      ...sortItems(q),
-      "separator",
-      { label: "Insert column left", icon: <ArrowLeftToLine />, run: () => insertColumnAt(doc.file, q.c1) },
-      { label: "Insert column right", icon: <ArrowRightToLine />, run: () => insertColumnAt(doc.file, q.c2 + 1) },
-      { label: "Duplicate column", icon: <Copy />, disabled: nSelCols > 1, run: () => duplicateColumn(doc.file, q.c1) },
-      { label: "Move column left", icon: <ArrowLeftToLine />, disabled: nSelCols > 1 || q.c1 === 0, run: () => moveColumnTo(doc.file, q.c1, q.c1 - 1) },
-      { label: "Move column right", icon: <ArrowRightToLine />, disabled: nSelCols > 1 || q.c1 >= nCols - 1, run: () => moveColumnTo(doc.file, q.c1, q.c1 + 2) },
-      { label: "Rename…", icon: <Pencil />, keys: "F2", disabled: nSelCols > 1, run: () => setHeadEdit({ c: q.c1, value: first.name }) },
-      "separator",
-      ...FIELD_TYPES.map((t): MenuItem => ({
-        label: `Type: ${t}`,
-        icon: t === current ? <Check /> : <span className="size-3.5" />,
-        run: () => void (async () => { for (let i = q.c1; i <= q.c2; i++) await changeColumnType(doc.file, sheetIdx, blockIdx, i, t) })(),
-      })),
-      "separator",
-      { label: "Clear contents", icon: <Eraser />, run: () => clearRange(doc.file) },
-      { label: nSelCols > 1 ? `Delete ${nSelCols} columns` : "Delete column", icon: <Trash2 />, danger: true, run: () => removeColumns(doc.file, q.c1, q.c2) },
-    ]
-  }
+  const menuCtx: GridMenuContext = { file: doc.file, isList, nRows, nCols, maxR, cols, inferred, sheetIdx, blockIdx, renameColumn: (col, name) => setHeadEdit({ c: col, value: name }) }
   /** Selects a whole row or column (extending from the anchor with Shift, or while dragging). */
   const selectLine = (kind: "row" | "col", i: number, extend: boolean) => {
     if (kind === "row") {
@@ -293,93 +128,12 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   const selectRowAndMenu = (e: React.MouseEvent, ri: number) => {
     const keep = mode === "row" && ri >= rect.r1 && ri <= rect.r2
     if (!keep) selectLine("row", ri, false)
-    openMenu(e, rowItems(keep ? rect : { r1: ri, r2: ri, c1: 0, c2: Math.max(0, nCols - 1) }))
+    openMenu(e, rowMenuItems(keep ? rect : { r1: ri, r2: ri, c1: 0, c2: Math.max(0, nCols - 1) }, menuCtx))
   }
   const selectColAndMenu = (e: React.MouseEvent, ci: number) => {
     const keep = mode === "col" && ci >= rect.c1 && ci <= rect.c2
     if (!keep) selectLine("col", ci, false)
-    openMenu(e, colItems(keep ? rect : { r1: 0, r2: Math.max(0, nRows - 1), c1: ci, c2: ci }))
-  }
-  /** Selects the pressed row or column (keeping a selection it is already part of) and returns what would move. */
-  const pressLine = (kind: "row" | "col", idx: number): [number, number] => {
-    let a = idx
-    let b = idx
-    if (kind === "row") {
-      if (mode === "row" && idx >= rect.r1 && idx <= rect.r2) ((a = rect.r1), (b = rect.r2))
-      setSel(doc.file, { mode: "row", r: a, c: 0, fr: b, fc: Math.max(0, nCols - 1) })
-    } else setSel(doc.file, { mode: "col", c: a, r: 0, fc: a, fr: Math.max(0, nRows - 1) })
-    gridRef.current?.focus({ preventScroll: true })
-    return [a, b]
-  }
-  /** Pressing a row number or column header and dragging more than a few pixels moves it; a plain click just selects. */
-  const pressToMove = (kind: "row" | "col", idx: number, e: React.PointerEvent) => {
-    if (e.button !== 0 || e.shiftKey) return
-    if ((e.target as HTMLElement).closest('[role="separator"],select,input')) return
-    if (editing) commit()
-    const [a, b] = pressLine(kind, idx)
-    const sx = e.clientX
-    const sy = e.clientY
-    const stop = () => {
-      window.removeEventListener("pointermove", mv)
-      window.removeEventListener("pointerup", stop)
-      window.removeEventListener("pointercancel", stop)
-    }
-    const mv = (ev: PointerEvent) => {
-      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return
-      stop()
-      beginMove(kind, a, b)
-    }
-    window.addEventListener("pointermove", mv)
-    window.addEventListener("pointerup", stop)
-    window.addEventListener("pointercancel", stop)
-  }
-  const beginMove = (kind: "row" | "col", a: number, b: number) => {
-    let dest: number | null = null
-    const compute = (ev: PointerEvent): number => {
-      if (kind === "row") {
-        const box = scrollRef.current!.getBoundingClientRect()
-        const y = ev.clientY - box.top + scrollRef.current!.scrollTop
-        return Math.max(0, Math.min(maxR + 1, Math.round(y / ROW_H)))
-      }
-      const heads = Array.from(headRef.current?.querySelectorAll<HTMLElement>('[role="columnheader"]') ?? [])
-      let d = nCols
-      for (let i = 0; i < Math.min(nCols, heads.length); i++) {
-        const br = heads[i]!.getBoundingClientRect()
-        if (ev.clientX < br.left + br.width / 2) {
-          d = i
-          break
-        }
-      }
-      return d
-    }
-    const onMove = (ev: PointerEvent) => {
-      dest = compute(ev)
-      setMoveUi({ kind, dest })
-      const sc = scrollRef.current
-      if (sc) {
-        const box = sc.getBoundingClientRect()
-        if (kind === "row") sc.scrollTop += ev.clientY < box.top + 24 ? -18 : ev.clientY > box.bottom - 24 ? 18 : 0
-        else sc.scrollLeft += ev.clientX < box.left + 24 ? -18 : ev.clientX > box.right - 24 ? 18 : 0
-      }
-    }
-    const done = () => {
-      window.removeEventListener("pointermove", onMove)
-      window.removeEventListener("pointerup", up)
-      window.removeEventListener("pointercancel", cancel)
-      document.body.style.cursor = ""
-      setMoveUi(null)
-    }
-    const up = () => {
-      done()
-      if (dest === null) return
-      if (kind === "row") moveRowsTo(doc.file, a, b, dest)
-      else moveColumnTo(doc.file, a, dest)
-    }
-    const cancel = () => done()
-    document.body.style.cursor = "grabbing"
-    window.addEventListener("pointermove", onMove)
-    window.addEventListener("pointerup", up)
-    window.addEventListener("pointercancel", cancel)
+    openMenu(e, columnMenuItems(keep ? rect : { r1: 0, r2: Math.max(0, nRows - 1), c1: ci, c2: ci }, menuCtx))
   }
   const cellMenu = (e: React.MouseEvent, ri: number, ci: number) => {
     const inside = inRect(ri, ci)
@@ -387,7 +141,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     if (ri >= nRows) {
       // An empty row below the data is a row like any other: it becomes real when you act on it.
       const q = { r1: ri, r2: ri, c1: 0, c2: Math.max(0, nCols - 1) }
-      return openMenu(e, [{ label: "Paste", icon: <ClipboardPaste />, keys: "$mod+v", run: () => void pasteCells(doc.file) }, "separator", ...rowItems(q)])
+      return openMenu(e, [{ label: "Paste", icon: <ClipboardPaste />, keys: "$mod+v", run: () => void pasteCells(doc.file) }, "separator", ...rowMenuItems(q, menuCtx)])
     }
     const q = inside ? rect : { r1: ri, r2: ri, c1: ci, c2: ci }
     const single = !inside || !multi
@@ -398,8 +152,8 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
       { label: "Paste", icon: <ClipboardPaste />, keys: "$mod+v", run: () => void pasteCells(doc.file) },
       ...(single || m !== "cell" ? [] : [{ label: "Clear contents", icon: <Eraser />, keys: "Delete", run: () => clearRange(doc.file) } as MenuItem]),
       // On a selected row (or column) the menu carries that row's (column's) commands too, wherever in it you click.
-      ...(single || m === "row" ? (["separator", ...rowItems(single ? { ...q, c1: 0, c2: Math.max(0, nCols - 1) } : q)] as MenuItem[]) : []),
-      ...(m === "col" && !isList && cols[ci] ? (["separator", ...colItems(q)] as MenuItem[]) : []),
+      ...(single || m === "row" ? (["separator", ...rowMenuItems(single ? { ...q, c1: 0, c2: Math.max(0, nCols - 1) } : q, menuCtx)] as MenuItem[]) : []),
+      ...(m === "col" && !isList && cols[ci] ? (["separator", ...columnMenuItems(q, menuCtx)] as MenuItem[]) : []),
     ])
   }
   /** A cell beyond the data: typing into it grows the block. */
@@ -420,92 +174,6 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     gridRef.current?.focus({ preventScroll: true })
   }
 
-  /** Width that fits the header and the first few hundred values of a column. */
-  const fitWidth = (i: number): number => {
-    const ctx = document.createElement("canvas").getContext("2d")
-    if (!ctx) return 150
-    ctx.font = "13px ui-sans-serif, system-ui, sans-serif"
-    if (i >= nCols) return 150
-    let max = ctx.measureText(isList ? (i === 0 ? "Key" : "Value") : (cols[i]?.name ?? "")).width + (isList || !cols[i]?.type ? 0 : 56)
-    for (let r = 0; r < Math.min(nRows, 300); r++) {
-      const v = cellValue(block, r, i)
-      max = Math.max(max, ctx.measureText(v === null || v === undefined ? "null" : displayValue(v)).width)
-    }
-    return Math.max(60, Math.min(600, Math.ceil(max + 28)))
-  }
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (editing) return
-    if (e.key === "F2" && colSel !== null && !isList && cols[colSel]) {
-      e.preventDefault()
-      return setHeadEdit({ c: colSel, value: cols[colSel]?.name ?? "" })
-    }
-    const mod = e.metaKey || e.ctrlKey
-    if (e.altKey) return
-    if (mod && e.key.toLowerCase() === "a") {
-      e.preventDefault()
-      return setSel(doc.file, { mode: "cell", r: 0, c: 0, fr: Math.max(0, nRows - 1), fc: Math.max(0, nCols - 1) })
-    }
-    if (e.key === "Escape" && multi) return setSel(doc.file, { r, c })
-    // Shift+arrows grow the selection from the active cell (rows only for a row selection, columns only for a column selection).
-    if (e.shiftKey && !mod && e.key.startsWith("Arrow")) {
-      e.preventDefault()
-      const fr = Math.min(doc.sel.fr ?? r, maxR)
-      const fc = Math.min(doc.sel.fc ?? c, maxC)
-      const dr = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0
-      const dc = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0
-      const nfr = mode === "col" ? fr : Math.max(0, Math.min(maxR, fr + dr))
-      const nfc = mode === "row" ? fc : Math.max(0, Math.min(maxC, fc + dc))
-      virtualizer.scrollToIndex(nfr, { align: "auto" })
-      return setSel(doc.file, { mode, fr: nfr, fc: nfc })
-    }
-    switch (e.key) {
-      case "ArrowDown":
-        e.preventDefault()
-        return mod ? setSel(doc.file, { r: Math.max(0, nRows - 1) }) : move(1, 0)
-      case "ArrowUp":
-        e.preventDefault()
-        return mod ? setSel(doc.file, { r: 0 }) : move(-1, 0)
-      case "ArrowRight":
-        e.preventDefault()
-        return mod ? setSel(doc.file, { c: Math.max(0, nCols - 1) }) : move(0, 1)
-      case "ArrowLeft":
-        e.preventDefault()
-        return mod ? setSel(doc.file, { c: 0 }) : move(0, -1)
-      case "Home":
-        e.preventDefault()
-        return setSel(doc.file, mod ? { r: 0, c: 0 } : { c: 0 })
-      case "End":
-        e.preventDefault()
-        return setSel(doc.file, mod ? { r: Math.max(0, nRows - 1), c: Math.max(0, nCols - 1) } : { c: Math.max(0, nCols - 1) })
-      case "PageDown":
-        e.preventDefault()
-        return move(10, 0)
-      case "PageUp":
-        e.preventDefault()
-        return move(-10, 0)
-      case "Tab":
-        e.preventDefault()
-        if (e.shiftKey) return c > 0 ? move(0, -1) : r > 0 && setSel(doc.file, { r: r - 1, c: maxC })
-        return c < maxC ? move(0, 1) : r < maxR && setSel(doc.file, { r: r + 1, c: 0 })
-      case "Enter":
-        if (mod) return
-        e.preventDefault()
-        return startEdit()
-      case "F2":
-        e.preventDefault()
-        return startEdit()
-      case "Delete":
-      case "Backspace":
-        if (mod) return
-        e.preventDefault()
-        return clearRange(doc.file)
-    }
-    if (!mod && e.key.length === 1 && e.key !== "?") {
-      e.preventDefault()
-      startEdit(e.key)
-    }
-  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -557,7 +225,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
         aria-rowcount={nRows + GHOST_ROWS}
         aria-colcount={allCols}
         className="flex min-h-0 flex-1 select-none flex-col outline-none"
-        onKeyDown={onKeyDown}
+        onKeyDown={(e) => !editing && handleGridKey(e, { file: doc.file, editing: !!editing, isList, cols, colSel, mode, multi, r, c, nRows, nCols, maxR, maxC, sel: doc.sel, move, startEdit, renameColumn: (col, name) => setHeadEdit({ c: col, value: name }), scrollToRow: (row) => virtualizer.scrollToIndex(row, { align: "auto" }) })}
         onCopy={(e) => {
           const q = selectedRect(doc.file)
           if (editing || !q) return
@@ -658,7 +326,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                   title="Drag to resize · double-click to fit"
                   className="absolute -right-[3px] top-0 z-10 h-full w-1.5 cursor-col-resize touch-none hover:bg-primary/50"
                   onMouseDown={(e) => e.stopPropagation()}
-                  onDoubleClick={() => setColWidth(i, fitWidth(i))}
+                  onDoubleClick={() => setColWidth(i, fitWidth(block, cols, i, nRows, isList))}
                   onPointerDown={(e) => {
                     e.preventDefault()
                     const el = e.currentTarget

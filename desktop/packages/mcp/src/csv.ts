@@ -1,6 +1,6 @@
 /** Minimal RFC 4180 CSV: quoted fields, doubled quotes, CRLF or LF, optional BOM. */
 export function parseCsv(input: string): string[][] {
-  const src = input.replace(/^﻿/, "")
+  const src = input.replace(/^\uFEFF/, "")
   const rows: string[][] = []
   let row: string[] = []
   let field = ""

@@ -25,3 +25,12 @@ export function selRect(sel: { r: number; c: number; fr?: number; fc?: number; m
   return { r1, c1, r2, c2 }
 }
 
+
+export type SelMode = "cell" | "row" | "col"
+/** An inclusive range of rows (r1..r2) and columns (c1..c2). */
+export interface Rect {
+  r1: number
+  r2: number
+  c1: number
+  c2: number
+}

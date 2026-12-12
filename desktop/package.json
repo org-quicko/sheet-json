@@ -12,7 +12,8 @@
     "typecheck": "pnpm -r typecheck",
     "setup:electron": "node apps/desktop/node_modules/electron/install.js",
     "e2e:web": "node e2e/grid-drag.mjs web",
-    "e2e:desktop": "node e2e/grid-drag.mjs desktop"
+    "e2e:desktop": "node e2e/grid-drag.mjs desktop",
+    "lint": "eslint packages apps --max-warnings 0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -21,7 +22,10 @@
     ]
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
     "playwright": "^1.66.0",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0"
   }
 }

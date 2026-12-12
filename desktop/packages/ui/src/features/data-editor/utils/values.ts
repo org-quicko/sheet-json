@@ -97,3 +97,10 @@ export function convertValue(v: CellValue | undefined, type: FieldType): { value
   }
 }
 
+
+/** The schema type of a list item (the value in a list row), if the list is described by a schema. */
+export function itemType(block: BlockData, r: number, bdef: BlockDef | undefined): string | undefined {
+  if (block["@entity"] !== "list" || bdef?.kind !== "list") return undefined
+  const key = Object.keys(block.items[r] ?? {})[0]
+  return bdef.items.find((i) => i.name === key)?.type
+}

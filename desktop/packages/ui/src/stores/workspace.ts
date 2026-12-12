@@ -4,16 +4,13 @@ import {
   jsonSchemaToWorkbook,
   inferWorkbookDef,
   parseWorkbookDataText,
-  toIdentifier,
   workbookToJsonSchemaText,
   newWorkbook,
   type BlockData,
-  type FieldType,
   type WorkbookData,
   type WorkbookDef,
 } from "@sheet-tools/core"
 import type { Platform } from "#lib/platform"
-import { findDef } from "#lib/workbook"
 import { baseName, extOf, fileKind, stripExt, toDataFileName, DATA_EXT, SCHEMA_EXT } from "#lib/utils"
 
 export interface Selection {
