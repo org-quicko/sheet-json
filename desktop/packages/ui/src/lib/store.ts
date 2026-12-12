@@ -83,6 +83,9 @@ interface State {
   createDataFromSchema(schemaFile: string, name?: string): Promise<void>
   importFromDisk(): Promise<void>
   deleteFile(file: string): Promise<void>
+  /** Renames a workspace file (the extension is kept) and keeps its tab open. Resolves false if refused. */
+  renameFile(file: string, name: string): Promise<boolean>
+  duplicateFile(file: string): Promise<void>
   mutateSchema(file: string, fn: (def: WorkbookDef) => void): void
   mutateBlock(file: string, sheet: number, block: number, fn: (b: BlockData) => void): void
   undo(): void
@@ -334,6 +337,58 @@ export const useStore = create<State>((set, get) => {
       await platform.deleteFile(file)
       get().closeTab(file)
       await get().refreshFiles()
+    },
+
+    async renameFile(file, rawName) {
+      const { platform } = get()
+      if (!platform) return false
+      const ext = fileKind(file) === "schema" ? ".schema.json" : ".json"
+      const base = stripExt(rawName.trim()).replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "")
+      if (!base) return false
+      const name = base + ext
+      if (name === file) return true
+      if (get().files.includes(name)) {
+        get().toast(`${name} already exists`, "error")
+        return false
+      }
+      try {
+        if (get().docs[file]?.dirty) await get().save(file)
+        await platform.writeFile(name, await platform.readFile(file))
+        await get().refreshFiles()
+        // Move the open tab to the new name before the old file goes, so a folder watcher never sees it vanish.
+        set((s) => {
+          const doc = s.docs[file]
+          if (!doc) return {}
+          const docs = { ...s.docs }
+          delete docs[file]
+          docs[name] = { ...doc, file: name }
+          return { docs, tabs: s.tabs.map((t) => (t === file ? name : t)), active: s.active === file ? name : s.active }
+        })
+        await platform.deleteFile(file)
+        await get().refreshFiles()
+        return true
+      } catch (e) {
+        get().toast(`Could not rename ${file}: ${(e as Error).message}`, "error")
+        await get().refreshFiles()
+        return false
+      }
+    },
+
+    async duplicateFile(file) {
+      const { platform } = get()
+      if (!platform) return
+      const ext = fileKind(file) === "schema" ? ".schema.json" : ".json"
+      const base = stripExt(file)
+      let name = `${base}_copy${ext}`
+      for (let i = 2; get().files.includes(name); i++) name = `${base}_copy${i}${ext}`
+      try {
+        const open = get().docs[file]
+        await platform.writeFile(name, open ? serialize(open) : await platform.readFile(file))
+        await get().refreshFiles()
+        await get().openFile(name)
+      } catch (e) {
+        get().toast(`Could not duplicate ${file}: ${(e as Error).message}`, "error")
+      }
     },
 
     mutateSchema(file, fn) {

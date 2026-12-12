@@ -1,4 +1,4 @@
-import { newField, type BlockDef, type FieldDef } from "@sheet-tools/core"
+import { newField, type BlockDef, type FieldDef, type WorkbookDef } from "@sheet-tools/core"
 import { useStore, type Doc } from "./store"
 import { blockDefOf, cellValue, deleteRows, displayValue, fillDown, insertRow, rowCount, setCell, validateWithSchemas, toTsv } from "./grid"
 
@@ -74,52 +74,113 @@ export function deleteField(file: string) {
   if (b) useStore.getState().setSel(file, { field: Math.max(0, Math.min(field, fieldsOf(b).length - 2)) })
 }
 
-export function addSheet(file: string) {
+export type SchemaNameKind = "workbook" | "sheet" | "block"
+
+/** Why a name is not allowed, or null. `at` is the node being renamed (its own name is fine). */
+export function schemaNameError(def: WorkbookDef, kind: SchemaNameKind, name: string, at?: { sheet?: number; block?: number }): string | null {
+  const n = name.trim()
+  if (!n) return "A name is required"
+  if (kind === "sheet" && def.sheets.some((s, i) => s.name === n && i !== at?.sheet)) return `A sheet named "${n}" already exists`
+  if (kind === "block") {
+    const sheet = def.sheets[at?.sheet ?? 0]
+    if (sheet?.blocks.some((b, i) => b.name === n && i !== at?.block)) return `"${n}" already exists in this sheet`
+  }
+  return null
+}
+
+function uniqueName(prefix: string, taken: string[], start: number) {
+  let n = start
+  while (taken.includes(`${prefix}_${n}`)) n++
+  return `${prefix}_${n}`
+}
+
+/** Adds a sheet after the given one (default: at the end) and returns its index. */
+export function addSheet(file: string, after?: number): number {
   const doc = useStore.getState().docs[file]
-  if (!doc?.def) return
-  let n = doc.def.sheets.length + 1
-  while (doc.def.sheets.some((s) => s.name === `sheet_${n}`)) n++
-  const idx = doc.def.sheets.length
+  if (!doc?.def) return -1
+  const idx = after === undefined ? doc.def.sheets.length : after + 1
+  const name = uniqueName("sheet", doc.def.sheets.map((s) => s.name), doc.def.sheets.length + 1)
   useStore.getState().mutateSchema(file, (def) => {
-    def.sheets.push({ name: `sheet_${n}`, blocks: [{ kind: "table", name: "table_1", columns: [newField("column_1")] }] })
+    def.sheets.splice(idx, 0, { name, blocks: [{ kind: "table", name: "table_1", columns: [newField("column_1")] }] })
   })
   useStore.getState().setSel(file, { sheet: idx, block: 0, field: 0 })
+  return idx
 }
 
-export function addBlock(file: string, kind: "table" | "list") {
+/** Adds a table or list to a sheet (default: the selected one) and returns where it went. */
+export function addBlock(file: string, kind: "table" | "list", sheetIdx?: number): { sheet: number; block: number } | null {
   const doc = useStore.getState().docs[file]
-  if (!doc?.def) return
-  const sheetIdx = doc.sel.sheet
-  const sheet = doc.def.sheets[sheetIdx]
-  if (!sheet) return
-  const prefix = kind === "table" ? "table" : "list"
-  let n = sheet.blocks.length + 1
-  while (sheet.blocks.some((b) => b.name === `${prefix}_${n}`)) n++
+  if (!doc?.def) return null
+  const si = sheetIdx ?? doc.sel.sheet
+  const sheet = doc.def.sheets[si]
+  if (!sheet) return null
+  const name = uniqueName(kind, sheet.blocks.map((b) => b.name), sheet.blocks.length + 1)
   const idx = sheet.blocks.length
   useStore.getState().mutateSchema(file, (def) => {
-    def.sheets[sheetIdx]!.blocks.push(
-      kind === "table"
-        ? { kind: "table", name: `${prefix}_${n}`, columns: [newField("column_1")] }
-        : { kind: "list", name: `${prefix}_${n}`, items: [newField("key_1")] },
-    )
+    def.sheets[si]!.blocks.push(kind === "table" ? { kind: "table", name, columns: [newField("column_1")] } : { kind: "list", name, items: [newField("key_1")] })
   })
-  useStore.getState().setSel(file, { block: idx, field: 0 })
+  useStore.getState().setSel(file, { sheet: si, block: idx, field: 0 })
+  return { sheet: si, block: idx }
 }
 
-export function deleteBlock(file: string) {
+export function renameWorkbook(file: string, name: string) {
+  const n = name.trim()
+  if (n) useStore.getState().mutateSchema(file, (def) => void (def.name = n))
+}
+
+export function renameSheet(file: string, si: number, name: string): boolean {
+  const doc = useStore.getState().docs[file]
+  if (!doc?.def || schemaNameError(doc.def, "sheet", name, { sheet: si })) return false
+  useStore.getState().mutateSchema(file, (def) => void (def.sheets[si]!.name = name.trim()))
+  return true
+}
+
+export function renameBlock(file: string, si: number, bi: number, name: string): boolean {
+  const doc = useStore.getState().docs[file]
+  if (!doc?.def || schemaNameError(doc.def, "block", name, { sheet: si, block: bi })) return false
+  useStore.getState().mutateSchema(file, (def) => void (def.sheets[si]!.blocks[bi]!.name = name.trim()))
+  return true
+}
+
+export function duplicateSheet(file: string, si: number): number {
+  const doc = useStore.getState().docs[file]
+  const src = doc?.def?.sheets[si]
+  if (!doc?.def || !src) return -1
+  const taken = doc.def.sheets.map((s) => s.name)
+  let name = `${src.name}_copy`
+  for (let n = 2; taken.includes(name); n++) name = `${src.name}_copy${n}`
+  useStore.getState().mutateSchema(file, (def) => void def.sheets.splice(si + 1, 0, { ...structuredClone(src), name }))
+  useStore.getState().setSel(file, { sheet: si + 1, block: 0, field: 0 })
+  return si + 1
+}
+
+export function duplicateBlock(file: string, si: number, bi: number): number {
+  const doc = useStore.getState().docs[file]
+  const src = doc?.def?.sheets[si]?.blocks[bi]
+  if (!doc?.def || !src) return -1
+  const taken = doc.def.sheets[si]!.blocks.map((b) => b.name)
+  let name = `${src.name}_copy`
+  for (let n = 2; taken.includes(name); n++) name = `${src.name}_copy${n}`
+  useStore.getState().mutateSchema(file, (def) => void def.sheets[si]!.blocks.splice(bi + 1, 0, { ...structuredClone(src), name }))
+  useStore.getState().setSel(file, { sheet: si, block: bi + 1, field: 0 })
+  return bi + 1
+}
+
+export function deleteBlock(file: string, si?: number, bi?: number) {
   const doc = useStore.getState().docs[file]
   if (!doc?.def) return
-  const { sheet, block } = doc.sel
+  const sheet = si ?? doc.sel.sheet
+  const block = bi ?? doc.sel.block
   useStore.getState().mutateSchema(file, (def) => {
     def.sheets[sheet]?.blocks.splice(block, 1)
   })
-  useStore.getState().setSel(file, { block: Math.max(0, block - 1), field: 0 })
+  useStore.getState().setSel(file, { sheet, block: Math.max(0, block - 1), field: 0 })
 }
 
-export function deleteSheet(file: string) {
+export function deleteSheet(file: string, si?: number) {
   const doc = useStore.getState().docs[file]
   if (!doc?.def || doc.def.sheets.length < 1) return
-  const { sheet } = doc.sel
+  const sheet = si ?? doc.sel.sheet
   useStore.getState().mutateSchema(file, (def) => {
     def.sheets.splice(sheet, 1)
   })

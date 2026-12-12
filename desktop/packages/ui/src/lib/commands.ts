@@ -1,5 +1,5 @@
 import { useStore } from "./store"
-import { fileKind } from "./utils"
+import { fileKind, stripExt } from "./utils"
 import {
   activeDoc,
   addBlock,
@@ -102,6 +102,24 @@ export function getCommands(): Command[] {
       run: () => {
         const a = st().active
         if (a && window.confirm(`Delete ${a} from this workspace? This cannot be undone.`)) void st().deleteFile(a)
+      },
+    },
+
+    {
+      id: "file.rename",
+      group: "File",
+      label: "Rename current file…",
+      enabled: () => !!activeDoc(),
+      run: () => {
+        const a = st().active
+        if (!a) return
+        st().askPrompt({
+          title: "Rename file",
+          label: "New name (the extension is kept)",
+          initial: stripExt(a),
+          confirmLabel: "Rename",
+          onSubmit: (v) => void st().renameFile(a, v),
+        })
       },
     },
 

@@ -1,11 +1,11 @@
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { tinykeys } from "tinykeys"
-import { AlertTriangle, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, Moon, PanelLeft, Search, Sun, Upload, X } from "lucide-react"
+import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, Moon, PanelLeft, Pencil, Search, Sun, Trash2, Upload, X } from "lucide-react"
 import { useStore } from "../lib/store"
 import { usePlatform } from "../lib/platform"
 import { getCommands } from "../lib/commands"
 import { validateWithSchemas } from "../lib/grid"
-import { cn, fileKind, formatKeys, isMac, isTypingTarget } from "../lib/utils"
+import { cn, fileKind, formatKeys, isMac, isTypingTarget, stripExt } from "../lib/utils"
 import { Button, Kbd } from "./ui"
 import { CommandPalette } from "./command-palette"
 import { ShortcutsDialog } from "./shortcuts-dialog"
@@ -14,6 +14,8 @@ import { SchemaEditor } from "./schema-editor"
 import { DataEditor } from "./data-editor"
 import { ProblemsPanel } from "./problems-panel"
 import { McpCard } from "./mcp-card"
+import { ContextMenu, useContextMenu, type MenuItem } from "./context-menu"
+import { InlineRename } from "./inline-rename"
 
 function useGlobalShortcuts() {
   useEffect(() => {
@@ -75,48 +77,118 @@ function Sidebar() {
   const docs = useStore((s) => s.docs)
   const active = useStore((s) => s.active)
   const openFile = useStore((s) => s.openFile)
+  const renameFile = useStore((s) => s.renameFile)
+  const duplicateFile = useStore((s) => s.duplicateFile)
+  const deleteFile = useStore((s) => s.deleteFile)
+  const createDataFromSchema = useStore((s) => s.createDataFromSchema)
+  const { menu, open, close } = useContextMenu()
+  const [renaming, setRenaming] = useState<string | null>(null)
   const schemas = files.filter((f) => fileKind(f) === "schema")
   const data = files.filter((f) => fileKind(f) === "data")
   const run = (id: string) => getCommands().find((c) => c.id === id)?.run()
-  const Row = ({ f }: { f: string }) => (
-    <button
-      onClick={() => void openFile(f)}
-      className={cn("flex w-full items-center gap-2 rounded px-2 py-1 text-left hover:bg-muted", active === f && "bg-muted font-medium")}
+  const ext = (f: string) => (fileKind(f) === "schema" ? ".schema.json" : ".json")
+  const taken = (f: string, typed: string) => {
+    const name = stripExt(typed).replace(/[^A-Za-z0-9._-]+/g, "_") + ext(f)
+    return name !== f && files.includes(name) ? `${name} already exists` : null
+  }
+  const remove = (f: string) => {
+    if (window.confirm(`Delete ${f} from this workspace? This cannot be undone.`)) void deleteFile(f)
+  }
+  const fileMenu = (f: string): MenuItem[] => [
+    { label: "Open", icon: <FolderOpen />, run: () => void openFile(f) },
+    ...(fileKind(f) === "schema" ? [{ label: "New data file from this schema", icon: <FilePlus2 />, run: () => void createDataFromSchema(f) } as MenuItem] : []),
+    "separator",
+    { label: "Rename", icon: <Pencil />, keys: "F2", run: () => setRenaming(f) },
+    { label: "Duplicate", icon: <Copy />, run: () => void duplicateFile(f) },
+    "separator",
+    { label: "Delete", icon: <Trash2 />, keys: "Delete", danger: true, run: () => remove(f) },
+  ]
+  const row = (f: string) => (
+    <div
+      key={f}
+      role="button"
+      tabIndex={0}
+      data-file={f}
+      onClick={() => renaming !== f && void openFile(f)}
+      onDoubleClick={() => setRenaming(f)}
+      onContextMenu={(e) => open(e, fileMenu(f))}
+      onKeyDown={(e) => {
+        if (renaming) return
+        if (e.key === "Enter") (e.preventDefault(), void openFile(f))
+        else if (e.key === "F2") (e.preventDefault(), setRenaming(f))
+        else if (e.key === "Delete") (e.preventDefault(), remove(f))
+        else if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+          e.preventDefault()
+          const r = e.currentTarget.getBoundingClientRect()
+          open({ preventDefault() {}, stopPropagation() {}, clientX: r.left + 24, clientY: r.bottom } as unknown as React.MouseEvent, fileMenu(f))
+        } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault()
+          const all = [...(e.currentTarget.closest("aside")?.querySelectorAll<HTMLElement>("[data-file]") ?? [])]
+          all[all.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)]?.focus()
+        }
+      }}
+      className={cn("flex w-full cursor-default items-center gap-2 rounded px-2 py-1 text-left outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring", active === f && "bg-muted font-medium")}
     >
       {fileKind(f) === "schema" ? <FileJson className="size-3.5 shrink-0 text-muted-foreground" /> : <FileSpreadsheet className="size-3.5 shrink-0 text-muted-foreground" />}
-      <span className="truncate">{f}</span>
-      {docs[f]?.dirty && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}
-    </button>
+      {renaming === f ? (
+        <>
+          <InlineRename
+            aria-label="File name"
+            value={stripExt(f)}
+            validate={(n) => taken(f, n)}
+            onCommit={(n) => {
+              setRenaming(null)
+              void renameFile(f, n)
+            }}
+            onCancel={() => {
+              setRenaming(null)
+              document.querySelector<HTMLElement>(`[data-file="${CSS.escape(f)}"]`)?.focus()
+            }}
+          />
+          <span className="shrink-0 text-[11px] text-muted-foreground">{ext(f)}</span>
+        </>
+      ) : (
+        <span className="truncate">{f}</span>
+      )}
+      {docs[f]?.dirty && !renaming && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}
+    </div>
   )
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-surface" aria-label="Explorer">
+    <aside className="group/explorer flex w-60 shrink-0 flex-col border-r border-border bg-surface" aria-label="Explorer">
       <div className="flex items-center gap-1 px-3 py-2">
         <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
-        <Button variant="ghost" size="icon" className="size-6" aria-label="New schema" title={`New schema (${formatKeys("$mod+n")})`} onClick={() => run("file.new-schema")}>
-          <FilePlus2 />
-        </Button>
-        <Button variant="ghost" size="icon" className="size-6" aria-label="Import file" title={`Import file (${formatKeys("$mod+o")})`} onClick={() => run("file.open")}>
-          <Upload />
-        </Button>
-        {platform.chooseFolder && (
-          <Button variant="ghost" size="icon" className="size-6" aria-label="Choose workspace folder" onClick={async () => (await platform.chooseFolder!()) && (await useStore.getState().init(platform))}>
-            <FolderOpen />
+        <span className="flex opacity-50 transition-opacity group-focus-within/explorer:opacity-100 group-hover/explorer:opacity-100">
+          <Button variant="ghost" size="icon" className="size-6" aria-label="New schema" title={`New schema (${formatKeys("$mod+n")})`} onClick={() => run("file.new-schema")}>
+            <FilePlus2 />
           </Button>
-        )}
+          <Button variant="ghost" size="icon" className="size-6" aria-label="Import file" title={`Import file (${formatKeys("$mod+o")})`} onClick={() => run("file.open")}>
+            <Upload />
+          </Button>
+          {platform.chooseFolder && (
+            <Button variant="ghost" size="icon" className="size-6" aria-label="Choose workspace folder" onClick={async () => (await platform.chooseFolder!()) && (await useStore.getState().init(platform))}>
+              <FolderOpen />
+            </Button>
+          )}
+        </span>
       </div>
-      <div className="flex-1 overflow-auto px-2 pb-2">
+      <div
+        className="flex-1 overflow-auto px-2 pb-2"
+        onContextMenu={(e) =>
+          open(e, [
+            { label: "New schema", icon: <FilePlus2 />, keys: "$mod+n", run: () => run("file.new-schema") },
+            { label: "Import file…", icon: <Upload />, keys: "$mod+o", run: () => run("file.open") },
+          ])
+        }
+      >
         <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground">SCHEMAS</div>
-        {schemas.map((f) => (
-          <Row key={f} f={f} />
-        ))}
+        {schemas.map(row)}
         {schemas.length === 0 && <p className="px-2 py-1 text-muted-foreground">No schemas yet.</p>}
         <div className="px-2 pb-1 pt-3 text-[11px] font-semibold text-muted-foreground">DATA</div>
-        {data.map((f) => (
-          <Row key={f} f={f} />
-        ))}
+        {data.map(row)}
         {data.length === 0 && <p className="px-2 py-1 text-muted-foreground">No data files yet.</p>}
       </div>
       <McpCard />
+      <ContextMenu menu={menu} onClose={close} />
     </aside>
   )
 }
