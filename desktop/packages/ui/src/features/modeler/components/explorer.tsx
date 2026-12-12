@@ -1,26 +1,12 @@
 import { useState } from "react"
-import { ChevronDown, ChevronRight, Copy, FilePlus2, FileJson, FileSpreadsheet, List, Pencil, Plus, Sparkles, Table2, Trash2 } from "lucide-react"
-import type { ModelOp } from "@sheet-tools/core"
+import { ChevronDown, ChevronRight, Copy, FilePlus2, FileJson, FileSpreadsheet, List, Pencil, Sparkles, Table2, Trash2 } from "lucide-react"
 import { useModeler } from "#stores/modeler"
 import { useStore } from "#stores/workspace"
 import { cn, fileKind, stripExt } from "#lib/utils"
 import { Button } from "#components/ui"
 import { ContextMenu, useContextMenu, type MenuItem } from "#components/context-menu"
 import { ResizeHandle, usePanelWidth } from "#components/resizable"
-
-const toast = (m: string) => useStore.getState().toast(m, "error")
-const run = (op: ModelOp) => {
-  const error = useModeler.getState().edit(op)
-  if (error) toast(error)
-}
-const ask = (title: string, label: string, initial: string, confirmLabel: string, onSubmit: (v: string) => void) => useStore.getState().askPrompt({ title, label, initial, confirmLabel, onSubmit })
-
-/** Next unused "base_N" among names. */
-const nextName = (base: string, taken: string[]) => {
-  let n = taken.length + 1
-  while (taken.includes(`${base}_${n}`)) n++
-  return `${base}_${n}`
-}
+import { addBlock, ask, runOp as run } from "../lib/schema-actions"
 
 function Row({ depth, children, selected, onClick, onContextMenu, node, expanded, onToggle }: { depth: number; children: React.ReactNode; selected?: boolean; onClick?: () => void; onContextMenu?: (e: React.MouseEvent) => void; node: string; expanded?: boolean; onToggle?: () => void }) {
   return (
@@ -78,15 +64,6 @@ export function Explorer() {
   const newSchema = () => ask("New schema", "Name (saved as <name>.schema.json)", "schema_1", "Create", (n) => void m.newSchema(n))
   const pickData = (e: React.MouseEvent) =>
     open(e, dataFiles.length ? dataFiles.map((f): MenuItem => ({ label: f, icon: <FileSpreadsheet />, run: () => void m.schemaFromData(f) })) : [{ label: "No workbooks in the workspace", disabled: true, run: () => {} }])
-  const addSheet = () => ask("Add sheet", "Sheet name", nextName("sheet", schema?.def.sheets.map((s) => s.name) ?? []), "Add", (name) => run({ t: "addSheet", name }))
-  const addBlock = (sheet: string, kind: "table" | "list") => {
-    const blocks = schema?.def.sheets.find((s) => s.name === sheet)?.blocks.map((b) => b.name) ?? []
-    ask(kind === "table" ? "New table" : "New list", "Name", nextName(kind, blocks), "Create", (name) => {
-      const error = m.edit({ t: "addBlock", sheet, kind, name })
-      if (error) toast(error)
-      else m.select(sheet, name)
-    })
-  }
   const sheetMenu = (sheet: string): MenuItem[] => [
     { label: "New table…", icon: <Table2 />, run: () => addBlock(sheet, "table") },
     { label: "New list…", icon: <List />, run: () => addBlock(sheet, "list") },
@@ -144,7 +121,7 @@ export function Explorer() {
         <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
       </div>
       <div role="tree" aria-label="Explorer" className="flex-1 overflow-auto px-2 pb-2">
-        {section("Schemas", <>{iconBtn("New schema", <FilePlus2 />, newSchema)}{iconBtn("New schema from a workbook", <Sparkles />, pickData)}{iconBtn("Add sheet to the open schema", <Plus />, addSheet, !schema)}</>)}
+        {section("Schemas", <>{iconBtn("New schema", <FilePlus2 />, newSchema)}{iconBtn("New schema from a workbook", <Sparkles />, pickData)}</>)}
         {schemas.map((f) => {
           const isOpen = schema?.file === f
           return (

@@ -47,6 +47,8 @@ try {
   check("both workbooks are under Data", [await page.getByRole("treeitem", { name: /^people\.data\.json/ }).isVisible(), await page.getByRole("treeitem", { name: /people_2\.data\.json/ }).isVisible()], [true, true])
   await page.locator('[data-node="block:sheet_1/people"]').click()
   check("the Schema view lists the fields", await fieldNames(), ["name", "age"])
+  check("the canvas offers Add sheet, table and list", [await page.getByRole("button", { name: "Add sheet", exact: true }).isVisible(), await page.getByRole("button", { name: "Add table", exact: true }).isVisible(), await page.getByRole("button", { name: "Add list", exact: true }).isVisible()], [true, true, true])
+  check("the Explorer has no add-sheet button", await page.getByRole("button", { name: "Add sheet to the open schema" }).count(), 0)
   await shot("1-schema")
 
   // 2. Editing the schema touches no data: no dialog, no migration.
