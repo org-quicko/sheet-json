@@ -73,10 +73,9 @@ try {
   await drag(num(1), num(3)) // drag a row by its number, below row 3
   check("drag row 1 to the end by its number", await col(0), "apple,fig,pear")
 
-  await num(1).hover()
-  await drag(page.getByRole("button", { name: "Drag to move row 3" }), num(1)) // the grip, to the top
-  await page.waitForTimeout(100)
-  check("drag row 3 up below row 1 by its grip", await col(0), "apple,pear,fig")
+  await drag(num(3), num(1)) // the last row, up below row 1
+  check("drag row 3 up below row 1 by its number", await col(0), "apple,pear,fig")
+  check("no grip handles clutter the grid", await page.getByRole("button", { name: /Drag to move/ }).count(), 0)
 
   // a plain click only selects
   await num(2).click()
@@ -111,17 +110,21 @@ try {
   check("no 'Add row at the end'", items.some((t) => /at the end/.test(t)), false)
   await page.getByRole("menuitem", { name: "Insert row below" }).click()
   await page.waitForTimeout(250)
-  check("Insert row below an empty row makes rows exist", await rowsLabel(), "4 rows")
+  check("Insert row below an empty row creates no rows", await rowsLabel(), "0 rows")
   await page.getByRole("gridcell").first().click()
   await page.keyboard.type("zed")
   await page.keyboard.press("Enter")
-  await page.waitForTimeout(150)
-  const zedY = async () => (await page.getByRole("gridcell").filter({ hasText: "zed" }).first().boundingBox()).y
-  const y1 = await zedY()
-  await drag(num(1), num(2)) // the row with data, below row 2
-  check("a row of data moves down in a mostly empty block", (await zedY()) > y1, true)
-  await drag(num(8), num(6)) // an empty row far down
-  check("dragging an empty row works too", (await rowsLabel()).endsWith("rows"), true)
+  await page.keyboard.type("amy")
+  await page.keyboard.press("Enter")
+  await page.waitForTimeout(200)
+  check("typing creates rows", await rowsLabel(), "2 rows")
+  const yOf = async (t) => (await page.getByRole("gridcell").filter({ hasText: t }).first().boundingBox()).y
+  await drag(num(1), num(2)) // zed below amy
+  check("a row of data moves down", (await yOf("zed")) > (await yOf("amy")), true)
+  await drag(num(6), num(1)) // an empty row dragged into the data opens a gap
+  check("an empty row dragged into the data inserts one", await rowsLabel(), "3 rows")
+  await drag(num(7), num(9)) // empty rows moved around below the data change nothing
+  check("empty rows moved among themselves create nothing", await rowsLabel(), "3 rows")
 } catch (e) {
   failures++
   console.error("FAIL", e.message)

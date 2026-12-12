@@ -1,6 +1,6 @@
 import { newField, type BlockDef, type FieldDef, type WorkbookDef } from "@sheet-tools/core"
 import { useStore, type Doc } from "./store"
-import { blockDefOf, cellValue, copyColumnName, deleteColumn, deleteRows, insertColumn, displayValue, fillDown, insertRow, rowCount, setCell, setHeader, validateWithSchemas, toTsv, selRect, padRows, moveRows, moveColumn, sortRows } from "./grid"
+import { blockDefOf, cellValue, copyColumnName, deleteColumn, deleteRows, insertColumn, displayValue, fillDown, insertRow, rowCount, setCell, setHeader, validateWithSchemas, toTsv, selRect, moveRows, moveColumn, sortRows } from "./grid"
 
 export function activeDoc(): Doc | undefined {
   const { active, docs } = useStore.getState()
@@ -230,18 +230,16 @@ export function editHeader(file: string, c: number, name: string) {
 export function insertRowAt(file: string, at: number) {
   const ctx = dataContext(file)
   if (!ctx) return
-  const i = Math.max(0, at)
-  // Rows past the data are real as soon as you act on them: the block is padded up to the new row.
-  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => (padRows(b, ctx.bdef, i), insertRow(b, ctx.bdef, i)))
+  const i = Math.max(0, Math.min(rowCount(ctx.block), at))
+  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => insertRow(b, ctx.bdef, i))
   useStore.getState().setSel(file, { r: i })
   syncSchema(file)
 }
 
 export function duplicateRow(file: string, r: number) {
   const ctx = dataContext(file)
-  if (!ctx) return
+  if (!ctx || r >= rowCount(ctx.block)) return
   useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => {
-    padRows(b, ctx.bdef, r + 1)
     if (b["@entity"] === "table") b.rows.splice(r + 1, 0, structuredClone(b.rows[r]!))
     else b.items.splice(r + 1, 0, structuredClone(b.items[r]!))
   })
@@ -311,12 +309,23 @@ export function removeColumns(file: string, from: number, to: number) {
 export function moveRowsTo(file: string, from: number, to: number, dest: number) {
   const ctx = dataContext(file)
   if (!ctx || from < 0) return
+  const n = rowCount(ctx.block)
+  const fc = Math.max(0, (ctx.block["@entity"] === "table" ? ctx.block.header.length : 2) - 1)
+  const store = useStore.getState()
+  const at0 = Math.min(dest, n)
+  if (from >= n) {
+    // Empty placeholder rows moved into the data open up empty rows there; moved within the empty area they change nothing.
+    if (at0 >= n) return
+    const count = to - from + 1
+    store.mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => {
+      for (let k = 0; k < count; k++) insertRow(b, ctx.bdef, at0)
+    })
+    return store.setSel(file, { mode: "row", r: at0, c: 0, fr: at0 + count - 1, fc })
+  }
+  const last = Math.min(to, n - 1)
   let at = from
-  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => {
-    padRows(b, ctx.bdef, Math.max(to + 1, dest))
-    at = moveRows(b, from, to, dest)
-  })
-  useStore.getState().setSel(file, { mode: "row", r: at, c: 0, fr: at + (to - from), fc: Math.max(0, (ctx.block["@entity"] === "table" ? ctx.block.header.length : 2) - 1) })
+  store.mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => void (at = moveRows(b, from, last, at0)))
+  store.setSel(file, { mode: "row", r: at, c: 0, fr: at + (last - from), fc })
 }
 
 export function moveColumnTo(file: string, c: number, dest: number) {
