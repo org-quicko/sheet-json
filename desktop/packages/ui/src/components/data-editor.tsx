@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { Copy, Pencil } from "lucide-react"
+import { FileJson } from "lucide-react"
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronsDown, Check, List, Plus, Table2, Trash2 } from "lucide-react"
 import type { BlockData, BlockDef, CellIssue } from "@sheet-tools/core"
 import { useStore, type Doc } from "../lib/store"
@@ -114,6 +115,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   const schemas = useStore((s) => s.schemas)
   const setSel = useStore((s) => s.setSel)
   const focusTick = useStore((s) => s.focusTick)
+  const newSchemaFromData = useStore((s) => s.newSchemaFromData)
   const sheetIdx = Math.min(doc.sel.sheet, data.sheets.length - 1)
   const sheet = data.sheets[sheetIdx]
   const blockIdx = Math.min(doc.sel.block, (sheet?.blocks.length ?? 1) - 1)
@@ -264,7 +266,9 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
             {schemaFile}
           </Badge>
         ) : (
-          <Badge>No schema found for “{data.name}”</Badge>
+          <Button variant="outline" onClick={() => void newSchemaFromData(doc.file)} title={`No schema found for “${data.name}”`}>
+            <FileJson /> Generate schema from this data
+          </Button>
         )}
         <Button onClick={() => jumpToProblem(1)} disabled={!issues.length}>
           <ChevronsDown /> Next problem <Kbd>F8</Kbd>

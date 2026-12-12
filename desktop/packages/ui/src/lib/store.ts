@@ -2,6 +2,7 @@ import { create } from "zustand"
 import {
   createEmptyData,
   jsonSchemaToWorkbook,
+  inferWorkbookDef,
   parseWorkbookDataText,
   toIdentifier,
   workbookToJsonSchemaText,
@@ -88,6 +89,8 @@ interface State {
   newSchema(): void
   /** New untitled data file shaped by a schema. */
   newDataFromSchema(schemaFile: string): void
+  /** New untitled schema inferred from a data file (open or in the workspace): column types, nullability, structure. */
+  newSchemaFromData(dataFile: string): Promise<void>
   /** Open files from anywhere on disk and edit them in place. */
   openFromDisk(): Promise<void>
   /** Save to a new location chosen by the user; the tab follows the new file. */
@@ -386,6 +389,24 @@ export const useStore = create<State>((set, get) => {
       const file = `untitled://${n}/Untitled-${n}${DATA_EXT}`
       const doc: Doc = { file, kind: "data", untitled: true, data: createEmptyData(def) as WorkbookData, dirty: true, saved: "", sel: emptySel(), past: [], future: [] }
       set((s) => ({ docs: { ...s.docs, [file]: doc }, tabs: [...s.tabs, file], active: file }))
+      get().requestFocus()
+    },
+
+    async newSchemaFromData(dataFile) {
+      let data = get().docs[dataFile]?.data
+      if (!data) {
+        const { platform } = get()
+        try {
+          data = parseWorkbookDataText(await platform!.readFile(dataFile))
+        } catch (e) {
+          return get().toast(`Could not read ${docTitle(dataFile)}: ${(e as Error).message}`, "error")
+        }
+      }
+      const n = ++untitledCount
+      const file = `untitled://${n}/Untitled-${n}${SCHEMA_EXT}`
+      const doc: Doc = { file, kind: "schema", untitled: true, def: inferWorkbookDef(data), dirty: true, saved: "", sel: emptySel(), past: [], future: [] }
+      set((s) => ({ docs: { ...s.docs, [file]: doc }, tabs: [...s.tabs, file], active: file }))
+      get().toast(`Schema generated from ${docTitle(dataFile)}. Save it to keep it.`)
       get().requestFocus()
     },
 

@@ -90,6 +90,7 @@ function Sidebar() {
   const duplicateFile = useStore((s) => s.duplicateFile)
   const deleteFile = useStore((s) => s.deleteFile)
   const newDataFromSchema = useStore((s) => s.newDataFromSchema)
+  const newSchemaFromData = useStore((s) => s.newSchemaFromData)
   const { menu, open, close } = useContextMenu()
   const [renaming, setRenaming] = useState<string | null>(null)
   const schemas = files.filter((f) => fileKind(f) === "schema")
@@ -105,7 +106,9 @@ function Sidebar() {
   }
   const fileMenu = (f: string): MenuItem[] => [
     { label: "Open", icon: <FolderOpen />, run: () => void openFile(f) },
-    ...(fileKind(f) === "schema" ? [{ label: "New data file from this schema", icon: <FilePlus2 />, run: () => newDataFromSchema(f) } as MenuItem] : []),
+    fileKind(f) === "schema"
+      ? ({ label: "New data file from this schema", icon: <FilePlus2 />, run: () => newDataFromSchema(f) } as MenuItem)
+      : ({ label: "New schema from this data file", icon: <FileJson />, run: () => void newSchemaFromData(f) } as MenuItem),
     "separator",
     { label: "Rename", icon: <Pencil />, keys: "F2", run: () => setRenaming(f) },
     { label: "Duplicate", icon: <Copy />, run: () => void duplicateFile(f) },

@@ -1,5 +1,6 @@
 import { ResizeHandle, usePanelWidth } from "./resizable"
 import { useMemo } from "react"
+import { FilePlus2 } from "lucide-react"
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2, X } from "lucide-react"
 import { workbookToJsonSchema, workbookToJsonSchemaText, FIELD_TYPES, type BlockDef, type FieldDef, type FieldType } from "@sheet-tools/core"
 import { useStore, type Doc } from "../lib/store"
@@ -88,6 +89,7 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
     else if (e.key === "F2" || e.key === "Enter") (e.preventDefault(), setDetails(true), requestAnimationFrame(() => document.getElementById("field-name")?.focus()))
   }
   const detailsPanel = usePanelWidth("details", 380, 280, 640)
+  const newDataFromSchema = useStore((s) => s.newDataFromSchema)
   const detailsOpen = useStore((s) => s.details)
   const setDetails = useStore((s) => s.setDetails)
 
@@ -104,6 +106,10 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
                 {block.kind === "table" ? "Columns" : "Keys"} · {sheet.name} › {block.name}
               </span>
               <Badge>{block.kind}</Badge>
+              <div className="flex-1" />
+              <Button size="sm" variant="ghost" onClick={() => newDataFromSchema(doc.file)} title="Create an empty data file shaped by this schema">
+                <FilePlus2 /> New data file from schema
+              </Button>
             </div>
             <div className="grid grid-cols-[1.4fr_.8fr_.5fr_2fr_auto] gap-3 border-b border-border bg-surface px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               <span>{block.kind === "table" ? "Column" : "Key"}</span>

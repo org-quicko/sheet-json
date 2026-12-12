@@ -70,6 +70,18 @@ export function getCommands(): Command[] {
         st().newDataFromSchema(schemaFile)
       },
     },
+    {
+      id: "file.schema-from-data",
+      group: "File",
+      label: "New schema from data file",
+      inInput: true,
+      run: () => {
+        const doc = activeDoc()
+        const dataFile = doc && doc.kind === "data" ? doc.file : st().files.find((f) => fileKind(f) === "data")
+        if (!dataFile) return st().toast("Open or create a data file first", "error")
+        void st().newSchemaFromData(dataFile)
+      },
+    },
     { id: "file.open", group: "File", label: "Open file…", keys: "$mod+o", inInput: true, run: () => st().openFromDisk() },
     { id: "file.save", group: "File", label: "Save", keys: "$mod+s", inInput: true, enabled: () => !!activeDoc(), run: () => commitThen(() => st().save()) },
     { id: "file.save-as", group: "File", label: "Save as…", keys: "$mod+Shift+s", inInput: true, enabled: () => !!activeDoc(), run: () => commitThen(async () => void (await st().saveAs())) },
