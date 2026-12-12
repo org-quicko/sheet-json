@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { AlertCircle, ArrowDownAZ, ArrowDownToLine, ArrowDownUp, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, ArrowUpZA, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronsDown, Check, ClipboardPaste, Copy, Eraser, FileJson, List, Pencil, Plus, Scissors, Table2, Trash2 } from "lucide-react"
+import { AlertCircle, ArrowDownAZ, ArrowDownToLine, GripVertical, ArrowDownUp, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, ArrowUpZA, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronsDown, Check, ClipboardPaste, Copy, Eraser, FileJson, List, Pencil, Plus, Scissors, Table2, Trash2 } from "lucide-react"
 import { FIELD_TYPES, inferWorkbookDef, type BlockData, type BlockDef, type CellIssue, type FieldType } from "@sheet-tools/core"
 import { useStore, type Doc } from "../lib/store"
 import { addDataSheet, clearRange, moveColumnTo, moveRowsTo, sortByColumn, copyCell, removeColumns, selectedRect, dataSheetNameError, deleteDataSheet, duplicateColumn, duplicateDataSheet, duplicateRow, insertColumnAt, insertRowAt, renameDataSheet, editCell, editHeader, jumpToProblem, pasteCells, removeRows } from "../lib/actions"
@@ -193,10 +193,8 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   const inRect = (ri: number, ci: number) => ri >= rect.r1 && ri <= rect.r2 && ci >= rect.c1 && ci <= rect.c2
   const multiOrSel = multi
   const colSel = mode === "col" && rect.c1 === rect.c2 ? rect.c1 : null
-  const [dragRows, setDragRows] = useState(false)
-  const [dropAt, setDropAtState] = useState<number | null>(null)
-  const dropRef = useRef<number | null>(null)
-  const setDropAt = (n: number | null) => ((dropRef.current = n), setDropAtState(n))
+  // Moving rows or columns with the grip handles. Pointer events (not HTML5 drag and drop) so it behaves the same in every browser and in Electron.
+  const [moveUi, setMoveUi] = useState<{ kind: "row" | "col"; dest: number } | null>(null)
   const dragRef = useRef<"cell" | "row" | "col" | null>(null)
   useEffect(() => {
     const up = () => (dragRef.current = null)
@@ -297,6 +295,66 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     const keep = mode === "col" && ci >= rect.c1 && ci <= rect.c2
     if (!keep) selectLine("col", ci, false)
     openMenu(e, colItems(keep ? rect : { r1: 0, r2: Math.max(0, nRows - 1), c1: ci, c2: ci }))
+  }
+  /** Drag a row (or the selected rows) or a column by its grip: a line shows where it will land, releasing moves it. */
+  const startMove = (kind: "row" | "col", idx: number, e: React.PointerEvent) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (editing) commit()
+    let a = idx
+    let b = idx
+    if (kind === "row") {
+      if (mode === "row" && idx >= rect.r1 && idx <= rect.r2) ((a = rect.r1), (b = rect.r2))
+      setSel(doc.file, { mode: "row", r: a, c: 0, fr: b, fc: Math.max(0, nCols - 1) })
+    } else setSel(doc.file, { mode: "col", c: a, r: 0, fc: a, fr: Math.max(0, nRows - 1) })
+    gridRef.current?.focus({ preventScroll: true })
+    let dest: number | null = null
+    const compute = (ev: PointerEvent): number => {
+      if (kind === "row") {
+        const box = scrollRef.current!.getBoundingClientRect()
+        const y = ev.clientY - box.top + scrollRef.current!.scrollTop
+        return Math.max(0, Math.min(nRows, Math.round(y / ROW_H)))
+      }
+      const heads = Array.from(headRef.current?.querySelectorAll<HTMLElement>('[role="columnheader"]') ?? [])
+      let d = nCols
+      for (let i = 0; i < Math.min(nCols, heads.length); i++) {
+        const br = heads[i]!.getBoundingClientRect()
+        if (ev.clientX < br.left + br.width / 2) {
+          d = i
+          break
+        }
+      }
+      return d
+    }
+    const onMove = (ev: PointerEvent) => {
+      dest = compute(ev)
+      setMoveUi({ kind, dest })
+      const sc = scrollRef.current
+      if (sc) {
+        const box = sc.getBoundingClientRect()
+        if (kind === "row") sc.scrollTop += ev.clientY < box.top + 24 ? -18 : ev.clientY > box.bottom - 24 ? 18 : 0
+        else sc.scrollLeft += ev.clientX < box.left + 24 ? -18 : ev.clientX > box.right - 24 ? 18 : 0
+      }
+    }
+    const done = () => {
+      window.removeEventListener("pointermove", onMove)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", cancel)
+      document.body.style.cursor = ""
+      setMoveUi(null)
+    }
+    const up = () => {
+      done()
+      if (dest === null) return
+      if (kind === "row") moveRowsTo(doc.file, a, b, dest)
+      else moveColumnTo(doc.file, a, dest)
+    }
+    const cancel = () => done()
+    document.body.style.cursor = "grabbing"
+    window.addEventListener("pointermove", onMove)
+    window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", cancel)
   }
   /** Beyond the data there is nothing to select, but the menu still offers to add a row or paste. */
   const ghostItems = (): MenuItem[] => [
@@ -517,7 +575,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                 key={i}
                 role="columnheader"
                 title={isList ? undefined : col ? "Double-click to rename" : "Type a name to add a column"}
-                className={cn("relative flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold", !col && "text-muted-foreground", col && i >= rect.c1 && i <= rect.c2 && multiOrSel && "bg-accent/60", mode === "col" && i >= rect.c1 && i <= rect.c2 && "bg-accent shadow-[inset_0_-2px_0_var(--ring)]")}
+                className={cn("group/head relative flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold", !col && "text-muted-foreground", col && i >= rect.c1 && i <= rect.c2 && multiOrSel && "bg-accent/60", mode === "col" && i >= rect.c1 && i <= rect.c2 && "bg-accent shadow-[inset_0_-2px_0_var(--ring)]")}
                 onDoubleClick={() => !isList && setHeadEdit({ c: i, value: col?.name ?? "" })}
                 onClick={() => !isList && !col && setHeadEdit({ c: i, value: "" })}
                 onMouseDown={(e) => {
@@ -547,7 +605,18 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                   />
                 ) : (
                   <>
-                    <span className="truncate">{isList ? (i === 0 ? "Key" : "Value") : (col?.name ?? "")}</span>
+                    {!isList && col && (
+                      <span
+                        role="button"
+                        aria-label={`Drag to move column ${col.name}`}
+                        title="Drag to move the column"
+                        className={cn("-ml-2 shrink-0 cursor-grab touch-none rounded p-0.5 text-muted-foreground opacity-40 hover:bg-background hover:text-foreground group-hover/head:opacity-90 active:cursor-grabbing", mode === "col" && i >= rect.c1 && i <= rect.c2 && "opacity-80")}
+                        onPointerDown={(e) => startMove("col", i, e)}
+                      >
+                        <GripVertical className="size-3.5" />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 truncate">{isList ? (i === 0 ? "Key" : "Value") : (col?.name ?? "")}</span>
                     {!isList && col && colSel === i ? (
                       <select
                         aria-label={`Type of column ${col.name}`}
@@ -568,6 +637,8 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                     )}
                   </>
                 )}
+                {moveUi?.kind === "col" && moveUi.dest === i && <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-0.5 bg-ring" />}
+                {moveUi?.kind === "col" && moveUi.dest === nCols && i === nCols - 1 && <div className="pointer-events-none absolute inset-y-0 right-0 z-20 w-0.5 bg-ring" />}
                 <div
                   role="separator"
                   aria-orientation="vertical"
@@ -609,48 +680,32 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                     aria-rowindex={ri + 1}
                     className="absolute left-0 top-0 grid w-full"
                     style={{ height: ROW_H, transform: `translateY(${vi.start}px)`, gridTemplateColumns: tmpl }}
-                    onDragOver={(e) => {
-                      if (!dragRows || ri >= nRows) return
-                      e.preventDefault()
-                      e.dataTransfer.dropEffect = "move"
-                      const box = e.currentTarget.getBoundingClientRect()
-                      const dest = e.clientY < box.top + box.height / 2 ? ri : ri + 1
-                      if (dest !== dropRef.current) setDropAt(dest)
-                    }}
-                    onDrop={(e) => {
-                      if (!dragRows || dropRef.current === null) return
-                      e.preventDefault()
-                      moveRowsTo(doc.file, rect.r1, rect.r2, dropRef.current)
-                      setDragRows(false)
-                      setDropAt(null)
-                    }}
                   >
-                    {dragRows && dropAt === ri && <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-ring" />}
-                    {dragRows && dropAt === ri + 1 && ri === nRows - 1 && <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-0.5 bg-ring" />}
+                    {moveUi?.kind === "row" && moveUi.dest === ri && <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-ring" />}
+                    {moveUi?.kind === "row" && moveUi.dest === ri + 1 && ri === nRows - 1 && <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-0.5 bg-ring" />}
                     <div className={cn("group/gutter relative flex items-center justify-end border-b border-r border-border bg-muted font-mono text-xs text-muted-foreground hover:bg-accent", ri < nRows && ri >= rect.r1 && ri <= rect.r2 && multiOrSel && "bg-accent/60 text-foreground", mode === "row" && ri >= rect.r1 && ri <= rect.r2 && "bg-accent text-foreground shadow-[inset_-2px_0_0_var(--ring)]")}>
+                      {ri < nRows && (
+                        <span
+                          role="button"
+                          aria-label={`Drag to move ${word} ${ri + 1}`}
+                          title={`Drag to move ${word}${mode === "row" && ri >= rect.r1 && ri <= rect.r2 && nSelRows > 1 ? "s" : ""}`}
+                          className={cn("absolute left-0.5 top-1/2 z-10 -translate-y-1/2 cursor-grab touch-none rounded p-0.5 text-muted-foreground opacity-40 hover:bg-background hover:text-foreground group-hover/gutter:opacity-90 active:cursor-grabbing", mode === "row" && ri >= rect.r1 && ri <= rect.r2 && "opacity-80")}
+                          onPointerDown={(e) => startMove("row", ri, e)}
+                        >
+                          <GripVertical className="size-3.5" />
+                        </span>
+                      )}
                       <button
                         tabIndex={-1}
-                        // A selected row is dragged by its number to move it; an unselected one is dragged to extend the selection.
-                        draggable={mode === "row" && ri >= rect.r1 && ri <= rect.r2 && ri < nRows}
-                        onDragStart={(e) => {
-                          e.dataTransfer.effectAllowed = "move"
-                          e.dataTransfer.setData("text/plain", `${nSelRows} ${word}${nSelRows > 1 ? "s" : ""}`)
-                          dragRef.current = null
-                          setDragRows(true)
-                        }}
-                        onDragEnd={() => (setDragRows(false), setDropAt(null))}
-                        className={cn("h-full flex-1 px-2 text-right", ri >= nRows && "opacity-50", mode === "row" && ri >= rect.r1 && ri <= rect.r2 && ri < nRows && "cursor-grab")}
-                        title={ri < nRows ? "Click to select the row · right-click for more" : undefined}
+                        className={cn("h-full flex-1 px-2 text-right", ri >= nRows && "opacity-50")}
+                        title={ri < nRows ? "Click to select the row · drag the grip to move it · right-click for more" : undefined}
                         onMouseDown={(e) => {
                           if (e.button !== 0) return
                           if (editing) commit()
                           if (ri >= nRows) return (setSel(doc.file, { r: ri, c: 0 }), gridRef.current?.focus({ preventScroll: true }))
-                          // Pressing on an already selected row leaves it alone, so it can be dragged to move it.
-                          if (!e.shiftKey && mode === "row" && ri >= rect.r1 && ri <= rect.r2) return
                           dragRef.current = "row"
                           selectLine("row", ri, e.shiftKey)
                         }}
-                        onClick={(e) => !e.shiftKey && ri < nRows && mode === "row" && ri >= rect.r1 && ri <= rect.r2 && selectLine("row", ri, false)}
                         onMouseEnter={() => dragRef.current === "row" && ri < nRows && selectLine("row", ri, true)}
                         onContextMenu={(e) => (ri < nRows ? selectRowAndMenu(e, ri) : openMenu(e, ghostItems()))}
                         aria-label={`${isList ? "Item" : "Row"} ${ri + 1}`}
