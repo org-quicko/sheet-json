@@ -1,0 +1,16 @@
+appId: org.quicko.sheet-tools
+productName: Sheet Tools
+directories:
+  buildResources: build
+  output: release
+files:
+  - out/**
+  - package.json
+mac:
+  category: public.app-category.developer-tools
+  target: [dmg, zip]
+win:
+  target: [nsis]
+linux:
+  target: [AppImage, deb]
+  category: Development

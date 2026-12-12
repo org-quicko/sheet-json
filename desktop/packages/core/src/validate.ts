@@ -1,0 +1,129 @@
+import type { FieldDef, WorkbookDef } from "./model"
+import type { BlockData, WorkbookData } from "./data"
+
+export interface CellIssue {
+  sheet: string
+  block: string
+  /** table: row index; list: item index */
+  row: number
+  /** table: column index; list: 1 (value column) */
+  col: number
+  /** list: key; table: column name */
+  field?: string
+  message: string
+  severity: "error" | "warning"
+}
+
+type Rule = Pick<FieldDef, "type" | "nullAllowed" | "minLength" | "maxLength" | "minimum" | "maximum" | "enum" | "pattern">
+
+/** Returns an error message for a single value, or null when it is valid. */
+export function checkValue(value: unknown, rule: Rule): string | null {
+  if (value === null || value === undefined || value === "") {
+    return rule.nullAllowed ? null : "Value is required"
+  }
+  const s = typeof value === "object" ? JSON.stringify(value) : String(value)
+  let ok = false
+  switch (rule.type) {
+    case "string":
+      ok = true
+      break
+    case "number":
+      ok = s.trim() !== "" && Number.isFinite(Number(s))
+      break
+    case "integer":
+      ok = s.trim() !== "" && Number.isInteger(Number(s))
+      break
+    case "boolean":
+      ok = typeof value === "boolean" || s.toLowerCase() === "true" || s.toLowerCase() === "false"
+      break
+    case "object":
+      ok = typeof value === "object" ? !Array.isArray(value) : isJson(s, (j) => typeof j === "object" && j !== null && !Array.isArray(j))
+      break
+    case "array":
+      ok = Array.isArray(value) || isJson(s, Array.isArray)
+      break
+  }
+  if (!ok) return `Expected ${rule.type}, got ${typeof value}`
+  if (rule.type === "string") {
+    if (rule.minLength !== undefined && s.length < rule.minLength) return `Minimum length is ${rule.minLength}`
+    if (rule.maxLength !== undefined && s.length > rule.maxLength) return `Maximum length is ${rule.maxLength}`
+  }
+  if (rule.type === "number" || rule.type === "integer") {
+    const n = Number(s)
+    if (rule.minimum !== undefined && n < rule.minimum) return `Minimum value is ${rule.minimum}`
+    if (rule.maximum !== undefined && n > rule.maximum) return `Maximum value is ${rule.maximum}`
+  }
+  if (rule.enum?.length && !rule.enum.includes(s)) return `Must be one of: ${rule.enum.join(", ")}`
+  if (rule.pattern) {
+    try {
+      if (!new RegExp(rule.pattern).test(s)) return `Does not match pattern ${rule.pattern}`
+    } catch {
+      /* invalid pattern in schema: ignore */
+    }
+  }
+  return null
+}
+
+function isJson(s: string, pred: (j: unknown) => boolean): boolean {
+  try {
+    return pred(JSON.parse(s))
+  } catch {
+    return false
+  }
+}
+
+export function validateBlock(sheetName: string, data: BlockData, def: WorkbookDef): CellIssue[] {
+  const issues: CellIssue[] = []
+  const sheetDef = def.sheets.find((s) => s.name === sheetName)
+  const blockDef = sheetDef?.blocks.find((b) => b.name === data.name)
+  if (!sheetDef || !blockDef) {
+    issues.push({ sheet: sheetName, block: data.name, row: -1, col: -1, message: "Not defined in the schema", severity: "warning" })
+    return issues
+  }
+  if (data["@entity"] === "table" && blockDef.kind === "table") {
+    const n = blockDef.columns.length
+    if (data.header.length !== n || data.header.some((h, i) => h !== blockDef.columns[i]?.name)) {
+      issues.push({ sheet: sheetName, block: data.name, row: -1, col: -1, message: "Header does not match the schema columns", severity: "error" })
+    }
+    data.rows.forEach((row, r) => {
+      if (!Array.isArray(row)) {
+        issues.push({ sheet: sheetName, block: data.name, row: r, col: 0, message: "Row is not an array", severity: "error" })
+        return
+      }
+      if (row.length !== n) {
+        issues.push({ sheet: sheetName, block: data.name, row: r, col: 0, message: `Expected ${n} cells, found ${row.length}`, severity: "error" })
+      }
+      for (let c = 0; c < Math.min(n, row.length); c++) {
+        const col = blockDef.columns[c]!
+        const message = checkValue(row[c], col)
+        if (message) issues.push({ sheet: sheetName, block: data.name, row: r, col: c, field: col.name, message, severity: "error" })
+      }
+    })
+  } else if (data["@entity"] === "list" && blockDef.kind === "list") {
+    data.items.forEach((item, i) => {
+      for (const [key, value] of Object.entries(item ?? {})) {
+        const rule = blockDef.items.find((f) => f.name === key)
+        if (!rule) {
+          issues.push({ sheet: sheetName, block: data.name, row: i, col: 1, field: key, message: `Unknown key "${key}"`, severity: "error" })
+          continue
+        }
+        const message = checkValue(value, rule)
+        if (message) issues.push({ sheet: sheetName, block: data.name, row: i, col: 1, field: key, message, severity: "error" })
+      }
+    })
+  } else {
+    issues.push({ sheet: sheetName, block: data.name, row: -1, col: -1, message: `Block type differs from schema (${blockDef.kind})`, severity: "error" })
+  }
+  return issues
+}
+
+export function validateWorkbook(data: WorkbookData, def: WorkbookDef): CellIssue[] {
+  const issues: CellIssue[] = []
+  if (data.name !== def.name) {
+    issues.push({ sheet: "", block: "", row: -1, col: -1, message: `Workbook name "${data.name}" differs from schema "${def.name}"`, severity: "warning" })
+  }
+  for (const sheet of data.sheets) {
+    for (const block of sheet.blocks) issues.push(...validateBlock(sheet.name, block, def))
+  }
+  return issues
+}

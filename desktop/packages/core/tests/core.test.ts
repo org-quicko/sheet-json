@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest"
+import {
+  checkValue,
+  createEmptyData,
+  jsonSchemaToWorkbook,
+  newWorkbook,
+  parseWorkbookDataText,
+  validateWorkbook,
+  workbookToJsonSchema,
+  type WorkbookDef,
+} from "../src"
+
+const wb: WorkbookDef = {
+  name: "report_workbook",
+  sheets: [
+    {
+      name: "summary_sheet",
+      blocks: [
+        {
+          kind: "table",
+          name: "payment_table",
+          columns: [
+            { name: "reference", type: "string", pattern: "^PAY-", description: "Ref" },
+            { name: "amount", type: "number", minimum: 0, nullAllowed: true, format: "BigDecimal" },
+            { name: "status", type: "string", enum: ["paid", "due"] },
+          ],
+        },
+        { kind: "list", name: "settings_list", items: [{ name: "currency", type: "string", enum: ["INR", "USD"] }] },
+      ],
+    },
+  ],
+}
+
+describe("schema round trip", () => {
+  it("serialises to the sheet-tools JSON Schema shape", () => {
+    const s: any = workbookToJsonSchema(wb)
+    expect(s.$schema).toContain("draft-07")
+    expect(s.properties["@entity"].enum).toEqual(["workbook"])
+    const table = s.properties.sheets.items.oneOf[0].properties.blocks.items.oneOf[0]
+    expect(table.properties.header.items.map((h: any) => h.enum[0])).toEqual(["reference", "amount", "status"])
+    expect(table.properties.rows.items.items[1].type).toEqual(["number", "null"])
+    expect(table.properties.rows.items.items[1].format).toBe("bigdecimal")
+  })
+
+  it("parses its own output back to the same definition", () => {
+    expect(jsonSchemaToWorkbook(workbookToJsonSchema(wb))).toEqual(wb)
+  })
+
+  it("rejects non-workbook schemas", () => {
+    expect(() => jsonSchemaToWorkbook({ properties: {} })).toThrow(/workbook schema/)
+    expect(() => jsonSchemaToWorkbook(null)).toThrow()
+  })
+
+  it("starts new workbooks with one sheet and table", () => {
+    expect(newWorkbook("x").sheets[0]!.blocks).toHaveLength(1)
+  })
+})
+
+describe("validation", () => {
+  it("accepts a valid empty document", () => {
+    expect(validateWorkbook(createEmptyData(wb) as any, wb)).toEqual([])
+  })
+
+  it("reports cell level problems", () => {
+    const data = parseWorkbookDataText(
+      JSON.stringify({
+        "@entity": "workbook",
+        name: "report_workbook",
+        sheets: [
+          {
+            "@entity": "sheet",
+            name: "summary_sheet",
+            blocks: [
+              { "@entity": "table", name: "payment_table", header: ["reference", "amount", "status"], rows: [["PAY-1", 10, "paid"], ["X-2", -5, "late"], ["PAY-3", null, "due"]] },
+              { "@entity": "list", name: "settings_list", items: [{ currency: "EUR" }, { nope: 1 }] },
+            ],
+          },
+        ],
+      }),
+    )
+    const issues = validateWorkbook(data, wb)
+    const msgs = issues.map((i) => `${i.block}:${i.row}:${i.col}:${i.message}`)
+    expect(msgs).toContain("payment_table:1:0:Does not match pattern ^PAY-")
+    expect(msgs).toContain("payment_table:1:1:Minimum value is 0")
+    expect(msgs).toContain("payment_table:1:2:Must be one of: paid, due")
+    expect(msgs.some((m) => m.startsWith("payment_table:2"))).toBe(false)
+    expect(msgs).toContain("settings_list:0:1:Must be one of: INR, USD")
+    expect(msgs).toContain('settings_list:1:1:Unknown key "nope"')
+  })
+
+  it("checks primitive rules", () => {
+    expect(checkValue("", { type: "string" })).toBe("Value is required")
+    expect(checkValue("", { type: "string", nullAllowed: true })).toBeNull()
+    expect(checkValue("1.5", { type: "integer" })).toMatch(/Expected integer/)
+    expect(checkValue("true", { type: "boolean" })).toBeNull()
+    expect(checkValue("[1]", { type: "array" })).toBeNull()
+    expect(checkValue("abc", { type: "string", maxLength: 2 })).toBe("Maximum length is 2")
+  })
+})
+
+describe("data parsing", () => {
+  it("explains structural errors", () => {
+    expect(() => parseWorkbookDataText("{")).toThrow(/Not valid JSON/)
+    expect(() => parseWorkbookDataText('{"@entity":"sheet"}')).toThrow(/workbook/)
+    expect(() => parseWorkbookDataText('{"@entity":"workbook","name":"a","sheets":[{"@entity":"sheet","name":"s","blocks":[{"@entity":"table","name":"t"}]}]}')).toThrow(/header and rows/)
+  })
+})

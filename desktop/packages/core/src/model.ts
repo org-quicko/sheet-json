@@ -1,0 +1,74 @@
+/** Schema-builder model: what a user designs. Serialises to/from a sheet-json JSON Schema. */
+
+export type FieldType = "string" | "number" | "integer" | "boolean" | "object" | "array"
+export type FieldFormat = "Long" | "BigDecimal"
+
+export interface FieldDef {
+  name: string
+  type: FieldType
+  format?: FieldFormat
+  description?: string
+  examples?: string[]
+  pattern?: string
+  minLength?: number
+  maxLength?: number
+  minimum?: number
+  maximum?: number
+  enum?: string[]
+  nullAllowed?: boolean
+}
+
+export interface TableDef {
+  kind: "table"
+  name: string
+  description?: string
+  columns: FieldDef[]
+}
+
+export interface ListDef {
+  kind: "list"
+  name: string
+  description?: string
+  items: FieldDef[]
+}
+
+export type BlockDef = TableDef | ListDef
+
+export interface SheetDef {
+  name: string
+  description?: string
+  blocks: BlockDef[]
+}
+
+export interface WorkbookDef {
+  name: string
+  description?: string
+  sheets: SheetDef[]
+}
+
+export const FIELD_TYPES: FieldType[] = ["string", "number", "integer", "boolean", "object", "array"]
+
+export function newField(name = ""): FieldDef {
+  return { name, type: "string" }
+}
+
+export function newWorkbook(name = "new_workbook"): WorkbookDef {
+  return {
+    name,
+    sheets: [
+      {
+        name: "sheet_1",
+        blocks: [{ kind: "table", name: "table_1", columns: [newField("column_1")] }],
+      },
+    ],
+  }
+}
+
+/** sheet-json names are snake_case identifiers; this makes a best-effort conversion. */
+export function toIdentifier(input: string): string {
+  return input
+    .trim()
+    .replace(/[^A-Za-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .toLowerCase()
+}
