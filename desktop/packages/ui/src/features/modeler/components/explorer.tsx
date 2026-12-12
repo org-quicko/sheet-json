@@ -61,6 +61,8 @@ export function Explorer() {
   const { menu, open, close } = useContextMenu()
   const [closed, setClosed] = useState<Set<string>>(new Set())
   const panel = usePanelWidth("modeler-tree", 260, 180, 520)
+  /** Unfold a folder (clicking a row selects it and shows what is inside; the arrow folds it). */
+  const expand = (k: string) => setClosed((c) => (c.has(k) ? new Set([...c].filter((x) => x !== k)) : c))
   const toggle = (k: string) => setClosed((c) => (c.has(k) ? new Set([...c].filter((x) => x !== k)) : new Set(c).add(k)))
   const m = useModeler.getState()
   const dataFiles = workbooks
@@ -101,7 +103,7 @@ export function Explorer() {
     schema && !closed.has(`schema:${file}`)
       ? schema.def.sheets.map((s) => (
           <div key={s.name}>
-            <Row depth={1} node={`sheet:${s.name}`} expanded={!closed.has(`s:${s.name}`)} onToggle={() => toggle(`s:${s.name}`)} onClick={() => toggle(`s:${s.name}`)} onContextMenu={(e) => open(e, sheetMenu(s.name))}>
+            <Row depth={1} node={`sheet:${s.name}`} selected={view === "schema" && sel?.sheet === s.name && sel.block === null} expanded={!closed.has(`s:${s.name}`)} onToggle={() => toggle(`s:${s.name}`)} onClick={() => { m.selectSheet(s.name); expand(`s:${s.name}`) }} onContextMenu={(e) => open(e, sheetMenu(s.name))}>
               <span className="truncate">{s.name}</span>
             </Row>
             {!closed.has(`s:${s.name}`) &&
@@ -131,7 +133,7 @@ export function Explorer() {
           const isOpen = schema?.file === f
           return (
             <div key={f}>
-              <Row depth={0} node={`schema:${f}`} selected={isOpen && view === "schema" && !sel} expanded={isOpen ? !closed.has(`schema:${f}`) : undefined} onToggle={() => toggle(`schema:${f}`)} onClick={() => (isOpen ? toggle(`schema:${f}`) : void m.openSchema(f))} onContextMenu={(e) => open(e, schemaMenu(f))}>
+              <Row depth={0} node={`schema:${f}`} selected={isOpen && view === "schema" && !sel} expanded={isOpen ? !closed.has(`schema:${f}`) : undefined} onToggle={() => toggle(`schema:${f}`)} onClick={() => (isOpen ? (m.selectSheet(null), expand(`schema:${f}`)) : void m.openSchema(f))} onContextMenu={(e) => open(e, schemaMenu(f))}>
                 <FileJson className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="truncate" title={f}>{docTitle(f)}</span>
                 {isOpen && schema.dirty && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}

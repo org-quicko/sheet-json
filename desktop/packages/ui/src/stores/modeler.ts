@@ -30,7 +30,8 @@ interface State {
   /** The schema open in the Schema view. */
   schema: Schema | null
   /** The selected block of the open schema. */
-  sel: { sheet: string; block: string } | null
+  /** What is selected in the open schema: a block, a sheet (block is null) or, when null, the schema file itself. */
+  sel: { sheet: string; block: string | null } | null
   /** The workbook open in the Data view. */
   dataFile: string | null
   view: View
@@ -62,6 +63,8 @@ interface State {
   /** A new, empty workbook with the structure of a schema. A copy: the two are not linked afterwards. */
   dataFromSchema(schemaFile: string): Promise<void>
   select(sheet: string, block: string): void
+  /** Select a sheet of the open schema (no block), or the schema file itself when `sheet` is null. */
+  selectSheet(sheet: string | null): void
   /** Applies a change to the open schema. Returns an error message or null. */
   edit(op: ModelOp): string | null
   rename(file: string, name: string): Promise<void>
@@ -158,8 +161,8 @@ export const useModeler = create<State>((set, get) => ({
       try {
         const text = await platform()!.readFile(file)
         const def = jsonSchemaToWorkbook(JSON.parse(text))
-        const first = def.sheets.find((s) => s.blocks.length)
-        set({ schema: { file, def, saved: text, dirty: false }, sel: first ? { sheet: first.name, block: first.blocks[0]!.name } : null })
+        const first = def.sheets.find((s) => s.blocks.length) ?? def.sheets[0]
+        set({ schema: { file, def, saved: text, dirty: false }, sel: first ? { sheet: first.name, block: first.blocks[0]?.name ?? null } : null })
       } catch (e) {
         return toast(`Could not open ${file}: ${(e as Error).message}`, "error")
       }
@@ -331,6 +334,10 @@ export const useModeler = create<State>((set, get) => ({
     set({ sel: { sheet, block } })
   },
 
+  selectSheet(sheet) {
+    set({ sel: sheet === null ? null : { sheet, block: null }, view: "schema", nav: "schema" })
+  },
+
   edit(op) {
     const { schema } = get()
     if (!schema) return "Open a schema first."
@@ -341,7 +348,7 @@ export const useModeler = create<State>((set, get) => ({
     let sel = get().sel
     if (sel && op.t === "renameSheet" && sel.sheet === op.sheet) sel = { ...sel, sheet: op.to }
     if (sel && op.t === "renameBlock" && sel.sheet === op.sheet && sel.block === op.block) sel = { ...sel, block: op.to }
-    if (sel && ((op.t === "removeSheet" && sel.sheet === op.sheet) || (op.t === "removeBlock" && sel.sheet === op.sheet && sel.block === op.block))) sel = null
+    if (sel && ((op.t === "removeSheet" && sel.sheet === op.sheet) || (op.t === "removeBlock" && sel.sheet === op.sheet && sel.block === op.block))) sel = op.t === "removeBlock" ? { sheet: op.sheet, block: null } : null
     set({ schema: { ...schema, def, dirty: true }, sel })
     return null
   },

@@ -44,7 +44,8 @@ const headers = async () => (await page.getByRole("columnheader").allInnerTexts(
 
 try {
   // 1. A new schema, built in the Schema view.
-  await page.getByRole("button", { name: "New schema", exact: true }).click()
+  check("nothing open: New schema and Open schema in the middle", [await page.getByText("No schema open").isVisible(), await page.getByRole("button", { name: "Open schema…" }).count() >= 2], [true, true])
+  await page.getByRole("button", { name: "New schema", exact: true }).first().click()
   await page.getByRole("dialog").getByRole("textbox").fill("people")
   await page.getByRole("dialog").getByRole("button", { name: "Create" }).click()
   await page.getByRole("button", { name: "Add table", exact: true }).click()
@@ -68,7 +69,14 @@ try {
   await rail("Schemas")
   await page.locator('[data-node="block:sheet_1/people"]').click()
   check("the Schema view lists the fields", await fieldNames(), ["name", "age"])
-  check("the canvas offers Add sheet, table and list", [await page.getByRole("button", { name: "Add sheet", exact: true }).isVisible(), await page.getByRole("button", { name: "Add table", exact: true }).isVisible(), await page.getByRole("button", { name: "Add list", exact: true }).isVisible()], [true, true, true])
+  check("a table is selected: the fields are shown, no add buttons in the way", [await page.getByRole("button", { name: "Add sheet", exact: true }).count(), await page.getByRole("button", { name: "Add table", exact: true }).count()], [0, 0])
+  await page.locator('[data-node="sheet:sheet_1"]').click()
+  check("a sheet is selected: Add table and Add list in the middle", [await page.getByRole("button", { name: "Add table", exact: true }).isVisible(), await page.getByRole("button", { name: "Add list", exact: true }).isVisible()], [true, true])
+  await shot("1b-sheet")
+  await page.locator('[data-node="schema:people.schema.json"]').click()
+  check("the schema file is selected: Add sheet in the middle", await page.getByRole("button", { name: "Add sheet", exact: true }).isVisible(), true)
+  await page.locator('[data-node="schema:people.schema.json"]').click()
+  await page.locator('[data-node="block:sheet_1/people"]').click()
   check("the Explorer has no add-sheet button", await page.getByRole("button", { name: "Add sheet to the open schema" }).count(), 0)
   const optionLook = await page.locator("select option").first().evaluate((o) => ({ fg: getComputedStyle(o).color, bg: getComputedStyle(o).backgroundColor, page: getComputedStyle(document.body).backgroundColor }))
   check("dropdown options are readable (text differs from background, background matches the page)", optionLook.fg !== optionLook.bg && optionLook.bg === optionLook.page, true)
