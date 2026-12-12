@@ -302,6 +302,11 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     e.preventDefault()
     e.stopPropagation()
     if (editing) commit()
+    const [a, b] = pressLine(kind, idx)
+    beginMove(kind, a, b)
+  }
+  /** Selects the pressed row or column (keeping a selection it is already part of) and returns what would move. */
+  const pressLine = (kind: "row" | "col", idx: number): [number, number] => {
     let a = idx
     let b = idx
     if (kind === "row") {
@@ -309,6 +314,31 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
       setSel(doc.file, { mode: "row", r: a, c: 0, fr: b, fc: Math.max(0, nCols - 1) })
     } else setSel(doc.file, { mode: "col", c: a, r: 0, fc: a, fr: Math.max(0, nRows - 1) })
     gridRef.current?.focus({ preventScroll: true })
+    return [a, b]
+  }
+  /** Pressing a row number or column header and dragging more than a few pixels moves it; a plain click just selects. */
+  const pressToMove = (kind: "row" | "col", idx: number, e: React.PointerEvent) => {
+    if (e.button !== 0 || e.shiftKey) return
+    if ((e.target as HTMLElement).closest('[role="separator"],select,input')) return
+    if (editing) commit()
+    const [a, b] = pressLine(kind, idx)
+    const sx = e.clientX
+    const sy = e.clientY
+    const stop = () => {
+      window.removeEventListener("pointermove", mv)
+      window.removeEventListener("pointerup", stop)
+      window.removeEventListener("pointercancel", stop)
+    }
+    const mv = (ev: PointerEvent) => {
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return
+      stop()
+      beginMove(kind, a, b)
+    }
+    window.addEventListener("pointermove", mv)
+    window.addEventListener("pointerup", stop)
+    window.addEventListener("pointercancel", stop)
+  }
+  const beginMove = (kind: "row" | "col", a: number, b: number) => {
     let dest: number | null = null
     const compute = (ev: PointerEvent): number => {
       if (kind === "row") {
@@ -578,13 +608,12 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                 className={cn("group/head relative flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold", !col && "text-muted-foreground", col && i >= rect.c1 && i <= rect.c2 && multiOrSel && "bg-accent/60", mode === "col" && i >= rect.c1 && i <= rect.c2 && "bg-accent shadow-[inset_0_-2px_0_var(--ring)]")}
                 onDoubleClick={() => !isList && setHeadEdit({ c: i, value: col?.name ?? "" })}
                 onClick={() => !isList && !col && setHeadEdit({ c: i, value: "" })}
-                onMouseDown={(e) => {
-                  if (e.button !== 0 || !col || headEdit) return
-                  dragRef.current = "col"
-                  if (editing) commit()
-                  selectLine("col", i, e.shiftKey)
+                onPointerDown={(e) => {
+                  if (!col || headEdit || (isList && i > 1)) return
+                  if (e.shiftKey) return void (e.button === 0 && (editing && commit(), selectLine("col", i, true)))
+                  if (isList) return void (e.button === 0 && selectLine("col", i, false))
+                  pressToMove("col", i, e)
                 }}
-                onMouseEnter={() => dragRef.current === "col" && col && selectLine("col", i, true)}
                 aria-selected={mode === "col" && i >= rect.c1 && i <= rect.c2}
                 onContextMenu={(e) => (isList ? i < 2 : !!col) && selectColAndMenu(e, i)}
               >
@@ -697,16 +726,14 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                       )}
                       <button
                         tabIndex={-1}
-                        className={cn("h-full flex-1 px-2 text-right", ri >= nRows && "opacity-50")}
-                        title={ri < nRows ? "Click to select the row · drag the grip to move it · right-click for more" : undefined}
-                        onMouseDown={(e) => {
+                        className={cn("h-full flex-1 px-2 text-right", ri >= nRows ? "opacity-50" : "cursor-grab active:cursor-grabbing")}
+                        title={ri < nRows ? "Click to select · drag to move the row · Shift+click to extend · right-click for more" : undefined}
+                        onPointerDown={(e) => {
                           if (e.button !== 0) return
-                          if (editing) commit()
                           if (ri >= nRows) return (setSel(doc.file, { r: ri, c: 0 }), gridRef.current?.focus({ preventScroll: true }))
-                          dragRef.current = "row"
-                          selectLine("row", ri, e.shiftKey)
+                          if (e.shiftKey) return void (editing && commit(), selectLine("row", ri, true))
+                          pressToMove("row", ri, e)
                         }}
-                        onMouseEnter={() => dragRef.current === "row" && ri < nRows && selectLine("row", ri, true)}
                         onContextMenu={(e) => (ri < nRows ? selectRowAndMenu(e, ri) : openMenu(e, ghostItems()))}
                         aria-label={`${isList ? "Item" : "Row"} ${ri + 1}`}
                       >

@@ -93,8 +93,12 @@ Click a column header to select the whole column and change its type from the dr
 
 Selection works like Excel: click a column header or a row number to select the whole column or row, Shift+click (or drag across headers or row numbers) to extend it, drag across cells or Shift+arrows for a range, Ctrl/Cmd+A for everything. Copy, cut, Delete and the right-click menu act on the whole selection.
 
-The corner cell above the row numbers selects the whole block. Drag the grip (⠿) at the left of a row number to move that row (or all selected rows), and the grip in a column header to move that column; a line shows where it will land. Move up/down and Move column left/right are in the right-click menus too. The column menu has Sort A → Z and Sort Z → A (the rows are reordered in the data, empty values last, numbers sorted as numbers) and Move column left/right. Right-clicking beyond the data offers Add row at the end and Paste.
+The corner cell above the row numbers selects the whole block. Press a row number and drag to move that row (or all selected rows), or press a column header and drag to move that column; a line shows where it will land, and a plain click just selects. The ⠿ grip beside the number or in the header does the same. Shift+click extends a selection. Move up/down and Move column left/right are in the right-click menus too. The column menu has Sort A → Z and Sort Z → A (the rows are reordered in the data, empty values last, numbers sorted as numbers) and Move column left/right. Right-clicking beyond the data offers Add row at the end and Paste.
 
 Right-click a row number, a column header or a cell for insert, duplicate, clear and delete (columns also rename and change type). There are no Add row / Delete row buttons; Ctrl/Cmd+Enter and Ctrl/Cmd+Shift+Backspace still work.
 
 A list opens pre-filled with its schema's keys, ready for values. When you add a column to a table or a key to a list in the data, the linked schema gets it too (unsaved until you save the schema); renaming a column or key renames it in the schema.
+
+## End-to-end checks
+
+`pnpm e2e:web` drives the web app in Chromium and `pnpm e2e:desktop` drives the real Electron window (use `xvfb-run -a` on a machine without a display; set `CHROMIUM_PATH` to reuse an installed Chromium). Both run the same row and column drag-and-drop checks.

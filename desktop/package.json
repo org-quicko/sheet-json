@@ -10,12 +10,18 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "setup:electron": "node apps/desktop/node_modules/electron/install.js"
+    "setup:electron": "node apps/desktop/node_modules/electron/install.js",
+    "e2e:web": "node e2e/grid-drag.mjs web",
+    "e2e:desktop": "node e2e/grid-drag.mjs desktop"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["electron", "esbuild"]
+    "onlyBuiltDependencies": [
+      "electron",
+      "esbuild"
+    ]
   },
   "devDependencies": {
+    "playwright": "^1.66.0",
     "typescript": "~5.9.3"
   }
 }

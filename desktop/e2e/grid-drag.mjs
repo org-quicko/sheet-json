@@ -1,0 +1,104 @@
+// End-to-end check of moving rows and columns in the data grid.
+//   pnpm e2e:web       builds nothing: starts the Vite dev server and drives it in Chromium
+//   pnpm e2e:desktop   builds the Electron app and drives the real window (needs a display, e.g. xvfb-run)
+import { chromium, _electron } from "playwright"
+import { spawn, execSync } from "node:child_process"
+import { fileURLToPath } from "node:url"
+import path from "node:path"
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+const target = process.argv[2] === "desktop" ? "desktop" : "web"
+let server
+let browser
+let page
+let failures = 0
+const check = (name, got, want) => {
+  const ok = got === want
+  if (!ok) failures++
+  console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : `: got ${got}, want ${want}`}`)
+}
+
+async function open() {
+  if (target === "web") {
+    server = spawn("pnpm", ["--filter", "@sheet-tools/web", "dev", "--port", "5198", "--strictPort"], { cwd: root, stdio: "ignore" })
+    for (let i = 0; i < 60; i++) {
+      try {
+        if ((await fetch("http://localhost:5198/")).ok) break
+      } catch {}
+      await new Promise((r) => setTimeout(r, 500))
+    }
+    browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined }) // set CHROMIUM_PATH to use an existing Chromium
+    page = await browser.newPage({ viewport: { width: 1360, height: 760 } })
+    await page.addInitScript(() => ((window.showSaveFilePicker = undefined), (window.showOpenFilePicker = undefined)))
+    await page.goto("http://localhost:5198/")
+  } else {
+    execSync("pnpm --filter @sheet-tools/desktop build", { cwd: root, stdio: "ignore" })
+    const electronPath = (await import("node:module")).createRequire(path.join(root, "apps/desktop/package.json"))("electron")
+    browser = await _electron.launch({ executablePath: electronPath, args: [path.join(root, "apps/desktop"), "--no-sandbox", "--disable-gpu"] })
+    page = await browser.firstWindow()
+  }
+  await page.waitForLoadState()
+  await page.waitForTimeout(1200)
+}
+
+try {
+  await open()
+  await page.keyboard.press("Control+n")
+  await page.waitForTimeout(300)
+  await page.getByRole("button", { name: /New data file from schema/ }).click()
+  await page.waitForTimeout(300)
+  await page.getByRole("gridcell").first().click()
+  for (const row of [["pear", "10"], ["apple", "9"], ["fig", "100"]]) {
+    for (const v of row) (await page.keyboard.type(v), await page.keyboard.press("Tab"))
+    await page.keyboard.press("Home")
+    await page.keyboard.press("ArrowDown")
+  }
+  // two columns plus four empty ones: six cells a row
+  const col = async (c) => {
+    const t = await page.getByRole("gridcell").allInnerTexts()
+    return [t[c], t[6 + c], t[12 + c]].join(",")
+  }
+  const num = (n) => page.getByRole("button", { name: `Row ${n}`, exact: true })
+  const drag = async (from, to, dx = 0) => {
+    const a = await from.boundingBox()
+    const b = await to.boundingBox()
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height - 3, { steps: 8 })
+    await page.mouse.up()
+    await page.waitForTimeout(250)
+  }
+  check("start", await col(0), "pear,apple,fig")
+
+  await drag(num(1), num(3)) // drag a row by its number, below row 3
+  check("drag row 1 to the end by its number", await col(0), "apple,fig,pear")
+
+  await num(1).hover()
+  await drag(page.getByRole("button", { name: "Drag to move row 3" }), num(1)) // the grip, to the top
+  await page.waitForTimeout(100)
+  check("drag row 3 up below row 1 by its grip", await col(0), "apple,pear,fig")
+
+  // a plain click only selects
+  await num(2).click()
+  check("click leaves the order alone", await col(0), "apple,pear,fig")
+  check("click selects the row", await page.getByRole("button", { name: "Row 2", exact: true }).isVisible(), true)
+
+  // columns: drag the first header across the second
+  const heads = page.getByRole("columnheader")
+  const h0 = await heads.nth(0).boundingBox()
+  const h1 = await heads.nth(1).boundingBox()
+  await page.mouse.move(h0.x + 40, h0.y + h0.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(h1.x + h1.width - 4, h0.y + h0.height / 2, { steps: 8 })
+  await page.mouse.up()
+  await page.waitForTimeout(250)
+  check("drag column 1 after column 2", await col(0), "9,10,100")
+  check("…and its header moved too", (await heads.nth(1).innerText()).split("\n")[0], "column_1")
+} catch (e) {
+  failures++
+  console.error("FAIL", e.message)
+} finally {
+  await browser?.close()
+  server?.kill()
+}
+process.exit(failures ? 1 : 0)
