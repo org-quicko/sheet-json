@@ -240,7 +240,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     { label: `Insert ${word} below`, icon: <ArrowDownToLine />, keys: "$mod+Enter", run: () => insertRowAt(doc.file, q.r2 + 1) },
     { label: `Duplicate ${word}`, icon: <Copy />, disabled: nSelRows > 1, run: () => duplicateRow(doc.file, q.r1) },
     { label: `Move ${word}${nSelRows > 1 ? "s" : ""} up`, icon: <ArrowUpToLine />, disabled: q.r1 === 0, run: () => moveRowsTo(doc.file, q.r1, q.r2, q.r1 - 1) },
-    { label: `Move ${word}${nSelRows > 1 ? "s" : ""} down`, icon: <ArrowDownToLine />, disabled: q.r2 >= nRows - 1, run: () => moveRowsTo(doc.file, q.r1, q.r2, q.r2 + 2) },
+    { label: `Move ${word}${nSelRows > 1 ? "s" : ""} down`, icon: <ArrowDownToLine />, disabled: q.r2 >= maxR, run: () => moveRowsTo(doc.file, q.r1, q.r2, q.r2 + 2) },
     "separator",
     { label: "Clear contents", icon: <Eraser />, run: () => clearRange(doc.file) },
     { label: nSelRows > 1 ? `Delete ${nSelRows} ${word}s` : `Delete ${word}`, icon: <Trash2 />, keys: "$mod+Shift+Backspace", danger: true, run: () => removeRows(doc.file, q.r1, q.r2) },
@@ -344,7 +344,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
       if (kind === "row") {
         const box = scrollRef.current!.getBoundingClientRect()
         const y = ev.clientY - box.top + scrollRef.current!.scrollTop
-        return Math.max(0, Math.min(nRows, Math.round(y / ROW_H)))
+        return Math.max(0, Math.min(maxR + 1, Math.round(y / ROW_H)))
       }
       const heads = Array.from(headRef.current?.querySelectorAll<HTMLElement>('[role="columnheader"]') ?? [])
       let d = nCols
@@ -386,15 +386,14 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     window.addEventListener("pointerup", up)
     window.addEventListener("pointercancel", cancel)
   }
-  /** Beyond the data there is nothing to select, but the menu still offers to add a row or paste. */
-  const ghostItems = (): MenuItem[] => [
-    { label: `Add ${word} at the end`, icon: <ArrowDownToLine />, run: () => insertRowAt(doc.file, nRows) },
-    { label: "Paste", icon: <ClipboardPaste />, keys: "$mod+v", run: () => void pasteCells(doc.file) },
-  ]
   const cellMenu = (e: React.MouseEvent, ri: number, ci: number) => {
     const inside = inRect(ri, ci)
     if (!inside) setSel(doc.file, { r: ri, c: ci })
-    if (ri >= nRows) return openMenu(e, ghostItems())
+    if (ri >= nRows) {
+      // An empty row below the data is a row like any other: it becomes real when you act on it.
+      const q = { r1: ri, r2: ri, c1: 0, c2: Math.max(0, nCols - 1) }
+      return openMenu(e, [{ label: "Paste", icon: <ClipboardPaste />, keys: "$mod+v", run: () => void pasteCells(doc.file) }, "separator", ...rowItems(q)])
+    }
     const q = inside ? rect : { r1: ri, r2: ri, c1: ci, c2: ci }
     const single = !inside || !multi
     const m = inside ? mode : "cell"
@@ -711,9 +710,9 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                     style={{ height: ROW_H, transform: `translateY(${vi.start}px)`, gridTemplateColumns: tmpl }}
                   >
                     {moveUi?.kind === "row" && moveUi.dest === ri && <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-ring" />}
-                    {moveUi?.kind === "row" && moveUi.dest === ri + 1 && ri === nRows - 1 && <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-0.5 bg-ring" />}
-                    <div className={cn("group/gutter relative flex items-center justify-end border-b border-r border-border bg-muted font-mono text-xs text-muted-foreground hover:bg-accent", ri < nRows && ri >= rect.r1 && ri <= rect.r2 && multiOrSel && "bg-accent/60 text-foreground", mode === "row" && ri >= rect.r1 && ri <= rect.r2 && "bg-accent text-foreground shadow-[inset_-2px_0_0_var(--ring)]")}>
-                      {ri < nRows && (
+                    {moveUi?.kind === "row" && moveUi.dest === ri + 1 && ri === maxR && <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-0.5 bg-ring" />}
+                    <div className={cn("group/gutter relative flex items-center justify-end border-b border-r border-border bg-muted font-mono text-xs text-muted-foreground hover:bg-accent", ri >= rect.r1 && ri <= rect.r2 && multiOrSel && "bg-accent/60 text-foreground", mode === "row" && ri >= rect.r1 && ri <= rect.r2 && "bg-accent text-foreground shadow-[inset_-2px_0_0_var(--ring)]")}>
+                      {(
                         <span
                           role="button"
                           aria-label={`Drag to move ${word} ${ri + 1}`}
@@ -726,15 +725,14 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                       )}
                       <button
                         tabIndex={-1}
-                        className={cn("h-full flex-1 px-2 text-right", ri >= nRows ? "opacity-50" : "cursor-grab active:cursor-grabbing")}
-                        title={ri < nRows ? "Click to select · drag to move the row · Shift+click to extend · right-click for more" : undefined}
+                        className={cn("h-full flex-1 px-2 text-right cursor-grab active:cursor-grabbing", ri >= nRows && "opacity-60")}
+                        title="Click to select · drag to move the row · Shift+click to extend · right-click for more"
                         onPointerDown={(e) => {
                           if (e.button !== 0) return
-                          if (ri >= nRows) return (setSel(doc.file, { r: ri, c: 0 }), gridRef.current?.focus({ preventScroll: true }))
                           if (e.shiftKey) return void (editing && commit(), selectLine("row", ri, true))
                           pressToMove("row", ri, e)
                         }}
-                        onContextMenu={(e) => (ri < nRows ? selectRowAndMenu(e, ri) : openMenu(e, ghostItems()))}
+                        onContextMenu={(e) => selectRowAndMenu(e, ri)}
                         aria-label={`${isList ? "Item" : "Row"} ${ri + 1}`}
                       >
                         {ri + 1}

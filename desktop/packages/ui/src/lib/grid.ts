@@ -299,3 +299,8 @@ export function sortRows(block: BlockData, c: number, dir: 1 | -1) {
   }
   arr.sort(cmp)
 }
+
+/** Grows a block to at least n rows (new rows get default values), so the empty rows past the data can be acted on like any other. */
+export function padRows(block: BlockData, def: BlockDef | undefined, n: number) {
+  while (rowCount(block) < n) insertRow(block, def, rowCount(block))
+}

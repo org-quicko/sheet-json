@@ -94,6 +94,34 @@ try {
   await page.waitForTimeout(250)
   check("drag column 1 after column 2", await col(0), "9,10,100")
   check("…and its header moved too", (await heads.nth(1).innerText()).split("\n")[0], "column_1")
+
+  // An empty block, as in a fresh file: every visible row is empty, and must still behave like a row.
+  await page.keyboard.press("Control+n")
+  await page.waitForTimeout(300)
+  await page.getByRole("button", { name: /New data file from schema/ }).click()
+  await page.waitForTimeout(300)
+  const rowsLabel = async () => (await page.locator("text=/\\d+ rows?/").first().innerText()).trim()
+  const menu = async () => (await page.locator('[role="menuitem"]').allInnerTexts()).map((t) => t.split("\n")[0])
+  check("empty block starts with 0 rows", await rowsLabel(), "0 rows")
+  await num(3).click({ button: "right" })
+  const items = await menu()
+  check("empty row menu has Insert row below", items.includes("Insert row below"), true)
+  check("empty row menu has Move row up", items.includes("Move row up"), true)
+  check("empty row menu has Delete row", items.includes("Delete row"), true)
+  check("no 'Add row at the end'", items.some((t) => /at the end/.test(t)), false)
+  await page.getByRole("menuitem", { name: "Insert row below" }).click()
+  await page.waitForTimeout(250)
+  check("Insert row below an empty row makes rows exist", await rowsLabel(), "4 rows")
+  await page.getByRole("gridcell").first().click()
+  await page.keyboard.type("zed")
+  await page.keyboard.press("Enter")
+  await page.waitForTimeout(150)
+  const zedY = async () => (await page.getByRole("gridcell").filter({ hasText: "zed" }).first().boundingBox()).y
+  const y1 = await zedY()
+  await drag(num(1), num(2)) // the row with data, below row 2
+  check("a row of data moves down in a mostly empty block", (await zedY()) > y1, true)
+  await drag(num(8), num(6)) // an empty row far down
+  check("dragging an empty row works too", (await rowsLabel()).endsWith("rows"), true)
 } catch (e) {
   failures++
   console.error("FAIL", e.message)
