@@ -22,6 +22,8 @@ export interface GridMenuContext {
   blockIdx: number
   /** Opens the field dialog for a column. */
   editField: (col: number) => void
+  /** The columns belong to a schema: the column menu only sorts and clears. */
+  fixed?: boolean
 }
 
 /** Right-click menu of a row (or item): insert, duplicate, move, clear, delete. */
@@ -58,6 +60,7 @@ export function columnMenuItems(q: Rect, g: GridMenuContext): MenuItem[] {
   const { file, isList, nCols, cols, inferred, sheetIdx, blockIdx } = g
   const nSelCols = q.c2 - q.c1 + 1
   if (isList) return sortMenuItems(q, g)
+  if (g.fixed) return [...sortMenuItems(q, g), "separator", { label: "Clear contents", icon: <Eraser />, run: () => clearRange(file) }]
   const first = cols[q.c1]!
   const current = first.type ?? inferred[q.c1]?.type ?? "string"
   return [
@@ -89,14 +92,18 @@ export function newBlockItems(file: string): MenuItem[] {
   ]
 }
 
-/** The block switcher: every block of the sheet, then new, rename and delete. */
-export function blockMenuItems(file: string, sheet: SheetData, current: number): MenuItem[] {
-  return [
+/** The block switcher: every block of the sheet, then new, rename and delete (left out when the structure is fixed). */
+export function blockMenuItems(file: string, sheet: SheetData, current: number, fixed = false): MenuItem[] {
+  const blocks = [
     ...sheet.blocks.map((b, i): MenuItem => ({
       label: `${b.name}  ·  ${b["@entity"]}`,
       icon: i === current ? <Check /> : b["@entity"] === "list" ? <List /> : <Table2 />,
       run: () => useStore.getState().setSel(file, { block: i, r: 0, c: 0 }),
     })),
+  ]
+  if (fixed) return blocks
+  return [
+    ...blocks,
     "separator",
     ...newBlockItems(file).map((item) => (typeof item === "string" ? item : { ...item, icon: <Plus /> })),
     "separator",

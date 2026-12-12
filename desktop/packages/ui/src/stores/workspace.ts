@@ -35,6 +35,9 @@ type HistoryEntry =
   | { t: "data"; before: WorkbookData; def: WorkbookDef }
 
 /** A data file and the schema it owns. The schema follows the data and is kept next to it as <name>.schema.json. */
+/** The fields a block has, in order: table headers, or list keys. */
+const structureKey = (b: BlockData): string => (b["@entity"] === "table" ? b.header.join("\u0000") : b.items.map((i) => Object.keys(i)[0]).join("\u0000"))
+
 export interface Doc {
   file: string
   /** A new file that has never been saved: Save asks where to put it. */
@@ -650,6 +653,11 @@ export const useStore = create<State>((set, get) => {
         if (!d.data || !d.def || !current) return d
         const next = structuredClone(current)
         fn(next)
+        // A workbook that follows a schema keeps its columns (and a list its keys): only rows can change.
+        if (d.standalone && structureKey(next) !== structureKey(current)) {
+          queueMicrotask(() => get().toast("The columns come from the schema and cannot be changed here. Only rows can be added, moved or removed.", "error"))
+          return d
+        }
         const data: WorkbookData = {
           ...d.data,
           sheets: d.data.sheets.map((s, si) => (si === sheet ? { ...s, blocks: s.blocks.map((b, bi) => (bi === block ? next : b)) } : s)),

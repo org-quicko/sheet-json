@@ -41,7 +41,9 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
   }, [block, sheet, data, bdef])
   const nRows = block ? rowCount(block) : 0
   const nCols = cols.length
-  const ghostCols = block?.["@entity"] === "list" ? 0 : GHOST_COLS
+  // A workbook that follows a schema has the schema's columns: none are added, renamed, moved, retyped or deleted here, only rows are.
+  const fixed = !!doc.standalone
+  const ghostCols = block?.["@entity"] === "list" || fixed ? 0 : GHOST_COLS
   const allCols = nCols + ghostCols
   const maxR = nRows + GHOST_ROWS - 1
   const maxC = allCols - 1
@@ -104,8 +106,8 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-muted-foreground">
-          <p>{sheet ? `Sheet “${sheet.name}” has no tables or lists yet.` : "This workbook has no sheets. Use + below to add one."}</p>
-          {sheet && (
+          <p>{sheet ? `Sheet “${sheet.name}” has no tables or lists yet.` : (doc.standalone ? "This workbook has no sheets." : "This workbook has no sheets. Use + below to add one.")}</p>
+          {sheet && !doc.standalone && (
             <div className="flex gap-2">
               <Button variant="default" onClick={() => promptAddBlock(doc.file, "table")}>
                 <Table2 /> Add table
@@ -130,11 +132,10 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
   const editField = (index: number) => {
     const name = isList ? Object.keys(block.items[index] ?? {})[0] : cols[index]?.name
     if (!name) return
-    // A workbook on its own has no schema to hold rules: "edit field" is just renaming it.
-    if (doc.standalone && !isList) return setHeadEdit({ c: index, value: name })
+    if (fixed) return
     setFieldTarget({ sheet: sheetIdx, block: blockIdx, name })
   }
-  const menuCtx: GridMenuContext = { file: doc.file, isList, nRows, nCols, maxR, cols, inferred, sheetIdx, blockIdx, editField }
+  const menuCtx: GridMenuContext = { file: doc.file, isList, nRows, nCols, maxR, cols, inferred, sheetIdx, blockIdx, editField, fixed }
   /** Selects a whole row or column (extending from the anchor with Shift, or while dragging). */
   const selectLine = (kind: "row" | "col", i: number, extend: boolean) => {
     if (kind === "row") {
@@ -208,7 +209,7 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
             const rect = e.currentTarget.getBoundingClientRect()
             openMenu(
               { preventDefault() {}, stopPropagation() {}, clientX: rect.left, clientY: rect.bottom + 4 } as unknown as React.MouseEvent,
-              blockMenuItems(doc.file, sheet, blockIdx),
+              blockMenuItems(doc.file, sheet, blockIdx, !!doc.standalone),
             )
           }}
         >
@@ -216,9 +217,11 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
           <h2 className="truncate text-base font-semibold">{block.name}</h2>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
-        <Button variant="ghost" size="icon" className="size-7" aria-label="Add table or list" title="Add a table or list" onClick={(e) => openMenu(e, newBlockItems(doc.file))}>
-          <Plus />
-        </Button>
+        {!doc.standalone && (
+          <Button variant="ghost" size="icon" className="size-7" aria-label="Add table or list" title="Add a table or list" onClick={(e) => openMenu(e, newBlockItems(doc.file))}>
+            <Plus />
+          </Button>
+        )}
         <span className="text-muted-foreground">{isList ? `${nRows} ${nRows === 1 ? "item" : "items"}` : `${nRows} ${nRows === 1 ? "row" : "rows"}`}</span>
         <div className="flex-1" />
         {!doc.standalone && (
@@ -286,12 +289,13 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
                 role="columnheader"
                 title={isList ? undefined : col ? (mode === "col" && i >= rect.c1 && i <= rect.c2 ? "Drag to move the column · double-click to edit the field" : "Click to select the column · double-click to edit the field") : "Type a name to add a column"}
                 className={cn("relative flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold", !col && "text-muted-foreground", col && i >= rect.c1 && i <= rect.c2 && multiOrSel && "bg-accent/60", mode === "col" && i >= rect.c1 && i <= rect.c2 && "cursor-grab bg-ring text-white active:cursor-grabbing")}
-                onDoubleClick={() => !isList && col && editField(i)}
-                onClick={() => !isList && !col && setHeadEdit({ c: i, value: "" })}
+                onDoubleClick={() => !isList && !fixed && col && editField(i)}
+                onClick={() => !isList && !fixed && !col && setHeadEdit({ c: i, value: "" })}
                 onPointerDown={(e) => {
                   if (!col || headEdit || (isList && i > 1)) return
                   if (e.shiftKey) return void (e.button === 0 && (editing && commit(), selectLine("col", i, true)))
                   if (isList) return void (e.button === 0 && selectLine("col", i, false))
+                  if (fixed) return void (e.button === 0 && selectLine("col", i, false))
                   pressToMove("col", i, e)
                 }}
                 aria-selected={mode === "col" && i >= rect.c1 && i <= rect.c2}
@@ -315,7 +319,7 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
                 ) : (
                   <>
                     <span className="min-w-0 flex-1 truncate">{isList ? (i === 0 ? "Key" : "Value") : (col?.name ?? "")}</span>
-                    {!isList && col && colSel === i ? (
+                    {!isList && !fixed && col && colSel === i ? (
                       <select
                         aria-label={`Type of column ${col.name}`}
                         title="Change the column type: converts the values and updates the schema"

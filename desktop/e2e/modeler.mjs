@@ -60,14 +60,20 @@ try {
   check("the workbook still has its own header", (await headers()).slice(0, 2), ["name", "age"])
   check("and its values", (await page.getByRole("gridcell").allInnerTexts()).includes("31"), true)
   await shot("2-data")
+  check("a workbook has no Add sheet", await page.getByRole("button", { name: "Add sheet", exact: true }).count(), 0)
+  check("nor Add table or list", await page.getByRole("button", { name: "Add table or list" }).count(), 0)
 
-  // 4. A workbook edits its own structure freely.
-  await page.getByRole("columnheader").nth(2).click()
-  await page.keyboard.type("email")
+  // 4. A workbook keeps the schema's columns: only rows change.
+  check("there is no empty column to add one in", await page.getByRole("columnheader").count(), 2)
+  await page.getByRole("gridcell").nth(4).click() // first empty row
+  await page.keyboard.type("Zed")
   await page.keyboard.press("Enter")
   await page.waitForTimeout(300)
-  check("a new header is a new column", (await headers()).slice(0, 3), ["name", "age", "email"])
-  check("no dialog", await page.getByRole("dialog").count(), 0)
+  check("rows can be added", (await page.locator("text=/\\d+ rows?/").first().innerText()).trim(), "3 rows")
+  await page.getByRole("columnheader").nth(0).click({ button: "right" })
+  const colMenu = (await page.locator('[role="menuitem"]').allInnerTexts()).map((t) => t.split("\n")[0])
+  check("the column menu only sorts and clears", colMenu.some((t) => /Insert|Delete|Duplicate|Move|Type/.test(t)), false)
+  await page.keyboard.press("Escape")
 
   // 5. An empty workbook from a schema: a one-time copy of its structure.
   await page.locator('[data-node="schema:people.schema.json"]').click({ button: "right" })
@@ -83,8 +89,10 @@ try {
   const read = (f) => fs.readFileSync(path.join(dir, f), "utf8")
   const schemaText = read("people.schema.json")
   check("the schema was saved with the rename", schemaText.includes('"years"'), true)
-  check("and does not follow the workbook's new column", schemaText.includes('"email"'), false)
-  check("the edited workbook was saved", JSON.parse(read("people.data.json")).sheets[0].blocks[0].header, ["name", "age", "email"])
+  check("and the workbook's columns did not follow it", schemaText.includes('"age"'), false)
+  const saved = JSON.parse(read("people.data.json")).sheets[0].blocks[0]
+  check("the edited workbook was saved with its columns", saved.header, ["name", "age"])
+  check("and its new row", saved.rows[2][0], "Zed")
   check("the other workbook is untouched", JSON.parse(read("people_2.data.json")).sheets[0].blocks[0].header, ["name", "age"])
 } catch (e) {
   failures++

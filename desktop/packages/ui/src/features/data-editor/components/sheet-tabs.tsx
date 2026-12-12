@@ -11,6 +11,8 @@ export function SheetTabs({ doc }: { doc: Doc }) {
   const data = doc.data!
   const setSel = useStore((s) => s.setSel)
   const { menu, open, close } = useContextMenu()
+  // The structure of a workbook that follows a schema is the schema's: sheets are not added, renamed, duplicated or deleted here.
+  const fixed = !!doc.standalone
   const [renaming, setRenaming] = useState<number | null>(null)
   const active = Math.min(doc.sel.sheet, data.sheets.length - 1)
   const go = (next: number) => {
@@ -39,7 +41,7 @@ export function SheetTabs({ doc }: { doc: Doc }) {
       <button type="button" aria-label="Next sheet" title="Next sheet" className={navBtn} disabled={active >= data.sheets.length - 1} onClick={() => go(active + 1)}>
         <ChevronRight className="size-4" />
       </button>
-      <button
+      {!fixed && <button
         type="button"
         aria-label="Add sheet"
         title="Add sheet"
@@ -47,7 +49,7 @@ export function SheetTabs({ doc }: { doc: Doc }) {
         onClick={() => addDataSheet(doc.file)}
       >
         <Plus className="size-4" />
-      </button>
+      </button>}
       <div
         role="tablist"
         aria-label="Sheets"
@@ -59,7 +61,7 @@ export function SheetTabs({ doc }: { doc: Doc }) {
             const next = Math.max(0, Math.min(data.sheets.length - 1, active + (e.key === "ArrowRight" ? 1 : -1)))
             setSel(doc.file, { sheet: next, block: 0, r: 0, c: 0 })
             requestAnimationFrame(() => document.getElementById(`sheet-tab-${next}`)?.focus())
-          } else if (e.key === "F2") {
+          } else if (e.key === "F2" && !fixed) {
             e.preventDefault()
             setRenaming(active)
           }
@@ -83,14 +85,14 @@ export function SheetTabs({ doc }: { doc: Doc }) {
               role="tab"
               aria-selected={i === active}
               tabIndex={i === active ? 0 : -1}
-              title={`${s.name} (double-click to rename)`}
+              title={fixed ? s.name : `${s.name} (double-click to rename)`}
               className={cn(
                 "max-w-[220px] shrink-0 truncate border-r border-border px-4 py-2 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                 i === active ? "border-t-2 border-t-primary bg-background font-semibold text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
               )}
               onClick={() => setSel(doc.file, { sheet: i, block: 0, r: 0, c: 0 })}
-              onDoubleClick={() => setRenaming(i)}
-              onContextMenu={(e) => (setSel(doc.file, { sheet: i, block: 0, r: 0, c: 0 }), open(e, items(i)))}
+              onDoubleClick={() => !fixed && setRenaming(i)}
+              onContextMenu={(e) => (setSel(doc.file, { sheet: i, block: 0, r: 0, c: 0 }), !fixed && open(e, items(i)))}
             >
               {s.name}
             </button>
