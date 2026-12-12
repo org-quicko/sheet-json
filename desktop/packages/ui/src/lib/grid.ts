@@ -1,4 +1,4 @@
-import { validateWorkbook, type BlockData, type BlockDef, type CellIssue, type CellValue, type FieldDef, type WorkbookDef, type WorkbookData } from "@sheet-tools/core"
+import { validateWorkbook, type FieldType, type BlockData, type BlockDef, type CellIssue, type CellValue, type FieldDef, type WorkbookDef, type WorkbookData } from "@sheet-tools/core"
 
 export interface GridCol {
   name: string
@@ -63,6 +63,38 @@ export function coerceInput(text: string, rule?: FieldDef): CellValue {
 
 function listRule(def: BlockDef | undefined, key: string): FieldDef | undefined {
   return def?.kind === "list" ? def.items.find((i) => i.name === key) : undefined
+}
+
+/** Converts one value to a column type where that is unambiguous. Returns `ok: false` and the value unchanged when it cannot be. */
+export function convertValue(v: CellValue | undefined, type: FieldType): { value: CellValue; ok: boolean } {
+  if (v === null || v === undefined) return { value: null, ok: true }
+  const asText = typeof v === "string" ? v.trim() : undefined
+  switch (type) {
+    case "string":
+      return { value: typeof v === "string" ? v : typeof v === "object" ? JSON.stringify(v) : String(v), ok: true }
+    case "number":
+    case "integer": {
+      const n = typeof v === "number" ? v : asText !== undefined && asText !== "" ? Number(asText) : NaN
+      return Number.isFinite(n) && (type === "number" || Number.isInteger(n)) ? { value: n, ok: true } : { value: v, ok: false }
+    }
+    case "boolean":
+      if (typeof v === "boolean") return { value: v, ok: true }
+      return asText === "true" || asText === "false" ? { value: asText === "true", ok: true } : { value: v, ok: false }
+    case "object":
+    case "array": {
+      const isRight = (x: unknown) => (type === "array" ? Array.isArray(x) : typeof x === "object" && x !== null && !Array.isArray(x))
+      if (isRight(v)) return { value: v, ok: true }
+      if (asText) {
+        try {
+          const parsed = JSON.parse(asText)
+          if (isRight(parsed)) return { value: parsed as CellValue, ok: true }
+        } catch {
+          /* fall through */
+        }
+      }
+      return { value: v, ok: false }
+    }
+  }
 }
 
 /** Name for a column added by typing into the empty area: column_1, column_2 … */

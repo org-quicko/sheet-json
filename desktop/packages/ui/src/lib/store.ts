@@ -8,10 +8,12 @@ import {
   workbookToJsonSchemaText,
   newWorkbook,
   type BlockData,
+  type FieldType,
   type WorkbookData,
   type WorkbookDef,
 } from "@sheet-tools/core"
 import type { Platform } from "./platform"
+import { convertValue, findDef } from "./grid"
 import { baseName, extOf, fileKind, stripExt, toDataFileName, DATA_EXT, SCHEMA_EXT } from "./utils"
 
 export interface Selection {
@@ -101,6 +103,11 @@ interface State {
   /** Renames a workspace file (the extension is kept) and keeps its tab open. Resolves false if refused. */
   renameFile(file: string, name: string): Promise<boolean>
   duplicateFile(file: string): Promise<void>
+  /**
+   * Changes the type of a table column in a data file: converts the existing values where that is unambiguous (the rest stay as they are and
+   * show up as validation problems), and updates the linked schema's column too when there is one.
+   */
+  changeColumnType(file: string, sheet: number, block: number, col: number, type: FieldType): Promise<void>
   mutateSchema(file: string, fn: (def: WorkbookDef) => void): void
   mutateBlock(file: string, sheet: number, block: number, fn: (b: BlockData) => void): void
   /** Structural edits to a data workbook (add, rename, remove sheets). One undo step restores the whole workbook. */
@@ -503,6 +510,55 @@ export const useStore = create<State>((set, get) => {
       } catch (e) {
         get().toast(`Could not duplicate ${file}: ${(e as Error).message}`, "error")
       }
+    },
+
+    async changeColumnType(file, sheet, block, col, type) {
+      const data = get().docs[file]?.data
+      const sheetName = data?.sheets[sheet]?.name
+      const b = data?.sheets[sheet]?.blocks[block]
+      if (!data || !sheetName || !b || b["@entity"] !== "table") return
+      const name = b.header[col]
+      if (name === undefined) return
+      let failed = 0
+      let changed = 0
+      get().mutateBlock(file, sheet, block, (blk) => {
+        if (blk["@entity"] !== "table") return
+        for (const row of blk.rows) {
+          const r = convertValue(row[col], type)
+          if (!r.ok) failed++
+          else if (r.value !== row[col]) changed++
+          row[col] = r.value
+        }
+      })
+      // Keep the linked schema in step, so the column is not flagged for a type the user just chose.
+      let note = ""
+      const found = findDef(get().schemas, data)
+      if (found) {
+        if (!get().docs[found.file]) {
+          try {
+            const sdoc = parseDoc(found.file, await get().platform!.readFile(found.file))
+            set((s) => ({ docs: { ...s.docs, [found.file]: sdoc } }))
+          } catch {
+            /* schema unreadable: only the data changes */
+          }
+        }
+        if (get().docs[found.file]?.def) {
+          get().mutateSchema(found.file, (def) => {
+            const bd = def.sheets.find((s) => s.name === sheetName)?.blocks.find((x) => x.name === b.name)
+            if (bd?.kind !== "table") return
+            let f = bd.columns.find((c) => c.name === name)
+            if (!f) bd.columns.push((f = { name, type }))
+            f.type = type
+            // Drop constraints that do not apply to the new type.
+            if (type !== "string") (delete f.pattern, delete f.minLength, delete f.maxLength, delete f.enum)
+            if (type !== "number" && type !== "integer") (delete f.minimum, delete f.maximum, delete f.format)
+          })
+          const updated = get().docs[found.file]!.def!
+          set((s) => ({ schemas: { ...s.schemas, [found.file]: updated } }))
+          note = ` ${docTitle(found.file)} was updated too (unsaved).`
+        }
+      }
+      get().toast(`“${name}” is now ${type}.${changed ? ` ${changed} value${changed === 1 ? "" : "s"} converted.` : ""}${failed ? ` ${failed} could not be converted and ${failed === 1 ? "is" : "are"} flagged.` : ""}${note}`, failed ? "error" : "info")
     },
 
     mutateSchema(file, fn) {

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { Copy, Pencil } from "lucide-react"
+import { ChevronLeft, ChevronRight, Copy, Pencil } from "lucide-react"
 import { FileJson } from "lucide-react"
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronsDown, Check, List, Plus, Table2, Trash2 } from "lucide-react"
-import type { BlockData, BlockDef, CellIssue } from "@sheet-tools/core"
+import { FIELD_TYPES, inferWorkbookDef, type BlockData, type BlockDef, type CellIssue, type FieldType } from "@sheet-tools/core"
 import { useStore, type Doc } from "../lib/store"
 import { addDataSheet, dataSheetNameError, deleteDataSheet, duplicateDataSheet, renameDataSheet, addRow, editCell, editHeader, jumpToProblem, pasteCells, removeRows } from "../lib/actions"
 import { blockDefOf, cellValue, displayValue, gridCols, issueMap, rowCount, toTsv, validateWithSchemas } from "../lib/grid"
@@ -24,6 +24,14 @@ function SheetTabs({ doc }: { doc: Doc }) {
   const { menu, open, close } = useContextMenu()
   const [renaming, setRenaming] = useState<number | null>(null)
   const active = Math.min(doc.sel.sheet, data.sheets.length - 1)
+  const go = (next: number) => {
+    const to = Math.max(0, Math.min(data.sheets.length - 1, next))
+    setSel(doc.file, { sheet: to, block: 0, r: 0, c: 0 })
+  }
+  useEffect(() => {
+    document.getElementById(`sheet-tab-${active}`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" })
+  }, [active, data.sheets.length])
+  const navBtn = "flex w-7 shrink-0 items-center justify-center border-r border-border text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
   const items = (i: number) => [
     { label: "Rename", icon: <Pencil className="size-3.5" />, keys: "F2", run: () => setRenaming(i) },
     { label: "Duplicate", icon: <Copy className="size-3.5" />, run: () => duplicateDataSheet(doc.file, i) },
@@ -33,6 +41,12 @@ function SheetTabs({ doc }: { doc: Doc }) {
   return (
     <div className="flex shrink-0 items-stretch border-t border-border bg-muted text-xs" data-testid="sheet-tabs">
       <ContextMenu menu={menu} onClose={close} />
+      <button type="button" aria-label="Previous sheet" title="Previous sheet" className={navBtn} disabled={active <= 0} onClick={() => go(active - 1)}>
+        <ChevronLeft className="size-4" />
+      </button>
+      <button type="button" aria-label="Next sheet" title="Next sheet" className={navBtn} disabled={active >= data.sheets.length - 1} onClick={() => go(active + 1)}>
+        <ChevronRight className="size-4" />
+      </button>
       <button
         type="button"
         aria-label="Add sheet"
@@ -115,6 +129,12 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   const def = useMemo(() => validateWithSchemas(data, schemas).def, [data, schemas])
   const bdef = block && sheet ? blockDefOf(def, sheet.name, block.name) : undefined
   const cols = useMemo(() => (block ? gridCols(block, bdef) : []), [block, bdef])
+  // Without a schema the header shows the type inferred from the values.
+  const inferred = useMemo(() => {
+    if (!block || !sheet || block["@entity"] !== "table" || bdef) return []
+    const bd = inferWorkbookDef({ ...data, sheets: [{ ...sheet, blocks: [block] }] }).sheets[0]?.blocks[0]
+    return bd?.kind === "table" ? bd.columns : []
+  }, [block, sheet, data, bdef])
   const nRows = block ? rowCount(block) : 0
   const nCols = cols.length
   const ghostCols = block?.["@entity"] === "list" ? 0 : GHOST_COLS
@@ -161,6 +181,8 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     setEditingState(v)
   }
   const { menu, open: openMenu, close: closeMenu } = useContextMenu()
+  const [colSel, setColSel] = useState<number | null>(null)
+  const changeColumnType = useStore((s) => s.changeColumnType)
   const [headEdit, setHeadEdit] = useState<{ c: number; value: string } | null>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -171,6 +193,8 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   }, [focusTick, doc.file])
   useEffect(() => {
     setEditing(null)
+    setColSel(null)
+    setHeadEdit(null)
   }, [doc.file, sheetIdx, blockIdx])
   useEffect(() => {
     virtualizer.scrollToIndex(r, { align: "auto" })
@@ -224,6 +248,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (editing) return
+    if (colSel !== null && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== "Tab") setColSel(null)
     const mod = e.metaKey || e.ctrlKey
     if (e.altKey) return
     switch (e.key) {
@@ -358,9 +383,16 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                 key={i}
                 role="columnheader"
                 title={isList ? undefined : col ? "Double-click to rename" : "Type a name to add a column"}
-                className={cn("relative flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold", !col && "text-muted-foreground")}
+                className={cn("relative flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold", !col && "text-muted-foreground", colSel === i && "bg-accent shadow-[inset_0_-2px_0_var(--ring)]")}
                 onDoubleClick={() => !isList && setHeadEdit({ c: i, value: col?.name ?? "" })}
-                onClick={() => !isList && !col && setHeadEdit({ c: i, value: "" })}
+                onClick={() => {
+                  if (isList) return
+                  if (!col) return setHeadEdit({ c: i, value: "" })
+                  setColSel(i)
+                  setSel(doc.file, { c: i })
+                  gridRef.current?.focus({ preventScroll: true })
+                }}
+                aria-selected={colSel === i}
               >
                 {headEdit?.c === i ? (
                   <input
@@ -380,7 +412,23 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                 ) : (
                   <>
                     <span className="truncate">{isList ? (i === 0 ? "Key" : "Value") : (col?.name ?? "")}</span>
-                    {!isList && col?.type && <Kbd>{col.type}</Kbd>}
+                    {!isList && col && colSel === i ? (
+                      <select
+                        aria-label={`Type of column ${col.name}`}
+                        title="Change the column type: converts the values and updates the schema"
+                        className="h-5 rounded border border-input bg-background px-1 text-[11px] font-normal text-foreground"
+                        value={col.type ?? inferred[i]?.type ?? "string"}
+                        onClick={(e) => e.stopPropagation()}
+                        onDoubleClick={(e) => e.stopPropagation()}
+                        onChange={(e) => void changeColumnType(doc.file, sheetIdx, blockIdx, i, e.target.value as FieldType)}
+                      >
+                        {FIELD_TYPES.map((t) => (
+                          <option key={t}>{t}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      !isList && col && (col.type ?? inferred[i]?.type) && <Kbd>{col.type ?? inferred[i]?.type}</Kbd>
+                    )}
                   </>
                 )}
                 <div
@@ -455,6 +503,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                           aria-invalid={!!err}
                           title={err}
                           onMouseDown={() => {
+                            setColSel(null)
                             if (editing) commit()
                             setSel(doc.file, { r: ri, c: ci })
                           }}
@@ -465,6 +514,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                           className={cn(
                             "relative flex items-center overflow-hidden whitespace-nowrap border-b border-r border-border px-3",
                             ghost && "bg-surface/50",
+                            colSel === ci && !ghost && "bg-accent/40",
                             isList && ci === 0 && !ghost && "bg-surface font-mono text-xs font-medium",
                             err && "bg-destructive-soft text-destructive underline decoration-wavy decoration-1 underline-offset-4",
                             selected && "bg-accent shadow-[inset_0_0_0_2px_var(--ring)]",
