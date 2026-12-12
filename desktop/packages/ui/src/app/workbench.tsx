@@ -54,8 +54,7 @@ function FileMenu() {
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect()
           open({ preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom + 4 } as unknown as React.MouseEvent, [
-            { label: "Open schema…", icon: <FileJson />, run: () => void useModeler.getState().importFile("schema") },
-            { label: "Open workbook…", icon: <FileSpreadsheet />, run: () => void useModeler.getState().importFile("workbook") },
+            { label: "Open file…", icon: <FolderOpen />, keys: "$mod+o", run: () => void useModeler.getState().importFile() },
             "separator",
             { label: "Save", icon: <Save />, keys: "$mod+s", disabled: !enabled("file.save"), run: () => run("file.save") },
             { label: "Save all", keys: "$mod+Alt+s", run: () => run("file.save-all") },

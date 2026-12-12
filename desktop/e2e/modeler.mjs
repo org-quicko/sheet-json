@@ -107,14 +107,20 @@ try {
   check("it has the schema's fields", (await headers()).slice(0, 2), ["name", "years"])
   check("and no rows", (await page.locator("text=/\\d+ rows?/").first().innerText()).trim(), "0 rows")
 
-  // 5b. Open workbook… copies a file from disk into the workspace and opens it.
+  // 5b. Open file… copies a file from disk into the workspace and opens it.
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), "outside-"))
   fs.writeFileSync(path.join(outside, "extra.data.json"), fs.readFileSync(path.join(dir, "people.data.json")))
   await app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }) }, path.join(outside, "extra.data.json"))
   await page.getByRole("button", { name: "File", exact: true }).click()
-  await page.getByRole("menuitem", { name: /^Open workbook/ }).click()
+  await page.getByRole("menuitem", { name: /^Open file/ }).click()
   await page.waitForTimeout(800)
-  check("Open workbook… adds the file under Workbooks", await page.locator('[data-node="file:extra.data.json"]').isVisible(), true)
+  check("Open file… adds the workbook under Workbooks", await page.locator('[data-node="file:extra.data.json"]').isVisible(), true)
+  fs.writeFileSync(path.join(outside, "notes.txt"), "{}")
+  await app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }) }, path.join(outside, "notes.txt"))
+  await page.getByRole("button", { name: "File", exact: true }).click()
+  await page.getByRole("menuitem", { name: /^Open file/ }).click()
+  await page.waitForTimeout(600)
+  check("a file that is not .json is refused", [fs.readdirSync(dir).some((f) => f.startsWith("notes")), await page.getByText(/not a \.json file/).count() > 0], [false, true])
   check("the File menu has no Open workspace folder", (await (async () => { await page.getByRole("button", { name: "File", exact: true }).click(); const n = await page.getByRole("menuitem", { name: /workspace folder/ }).count(); await page.keyboard.press("Escape"); return n })()), 0)
 
   // 6. Nothing is written until Save: no Save button in the title bar, Save lives in the File menu and on Ctrl+S.

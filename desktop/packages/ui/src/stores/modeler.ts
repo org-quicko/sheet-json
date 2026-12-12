@@ -35,8 +35,8 @@ interface State {
   openSchema(file: string, sheet?: string, block?: string): Promise<void>
   openData(file: string, sheet?: number, block?: number): Promise<void>
   newSchema(name: string): Promise<void>
-  /** Pick a schema or workbook file from disk, copy it into the workspace and open it. */
-  importFile(kind: "schema" | "workbook"): Promise<void>
+  /** Pick a .json file from disk, work out whether it is a schema or a workbook, copy it into the workspace and open it. */
+  importFile(): Promise<void>
   /** A new schema that describes a workbook. A copy: the two are not linked afterwards. */
   /** A new, empty workbook with the structure of a schema. A copy: the two are not linked afterwards. */
   dataFromSchema(schemaFile: string): Promise<void>
@@ -134,18 +134,24 @@ export const useModeler = create<State>((set, get) => ({
     await get().openSchema(file)
   },
 
-  async importFile(kind) {
+  async importFile() {
     const p = platform()!
     const picked = await p.openFileDialog()
     if (!picked) return
-    const file = kind === "schema" ? toSchemaFileName(picked.name) : toDataFileName(picked.name)
+    if (!/\.json$/i.test(picked.name)) return toast(`${picked.name} is not a .json file. Only .json files can be opened.`, "error")
+    // TODO: validate against the sheet-json core schema. For now the file must parse as JSON and be readable as a schema or workbook.
+    let kind: "schema" | "workbook"
     try {
       const json = JSON.parse(picked.text)
+      // A file named .schema.json or .data.json says what it is; otherwise a JSON Schema has "$schema" or "properties".
+      const looksLikeSchema = picked.name.endsWith(SCHEMA_EXT) || (!picked.name.endsWith(DATA_EXT) && json !== null && typeof json === "object" && ("$schema" in json || "properties" in json))
+      kind = looksLikeSchema ? "schema" : "workbook"
       if (kind === "schema") jsonSchemaToWorkbook(json)
       else parseWorkbookDataText(picked.text)
     } catch (e) {
       return toast(`Could not read ${picked.name}: ${(e as Error).message}`, "error")
     }
+    const file = kind === "schema" ? toSchemaFileName(picked.name) : toDataFileName(picked.name)
     if (useStore.getState().files.includes(file) && !window.confirm(`${file} already exists in this workspace. Overwrite it?`)) return
     await p.writeFile(file, picked.text)
     await get().refresh()
