@@ -1,7 +1,5 @@
 import { z } from "zod"
 import {
-  inferWorkbookDef,
-  stripExt,
   workbookToJsonSchemaText,
   type BlockDef,
   type FieldDef,
@@ -11,11 +9,11 @@ import { isSchemaFile, ToolError, sheetArg, strictName, index } from "./context.
 import type { ToolContext } from "./context.ts"
 
 /** Schema tools: create and edit schema definitions. */
-export function registerSchemaTools({ host, loadData, loadSchemaFile, unique, ask, writeFile, tool }: ToolContext) {
+export function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, writeFile, tool }: ToolContext) {
   const requireSchemaName = (file: string) => {
     if (!isSchemaFile(file)) throw new ToolError("Use a schema file name ending in .schema.json.")
   }
-  const saveDef = (file: string, def: WorkbookDef) => host.files.write(file, workbookToJsonSchemaText(def) + "\n")
+  const saveDef = (file: string, def: WorkbookDef) => writeText(file, workbookToJsonSchemaText(def) + "\n")
   const schemaOutline = (def: WorkbookDef) => ({
     workbook: def.name,
     description: def.description,
@@ -96,8 +94,8 @@ export function registerSchemaTools({ host, loadData, loadSchemaFile, unique, as
     if (out.required === undefined) delete out.required
     return out
   }
-  const schemaFileArg = z.string().describe("Schema file in the workspace, e.g. report.schema.json")
-  const loadDefChecked = (file: string) => (requireSchemaName(file), loadSchemaFile(file))
+  const schemaFileArg = z.string().describe("Schema file: a name in the workspace (report.schema.json) or an absolute path to a file opened from disk. Edits are saved in place.")
+  const loadDefChecked = (file: string) => loadSchemaFile(file)
   const dupField = (fields: { name: string }[]) => {
     const d = fields.find((f, i) => fields.findIndex((g) => g.name === f.name) !== i)
     if (d) throw new ToolError(`Field "${d.name}" is given twice.`)
@@ -120,20 +118,17 @@ export function registerSchemaTools({ host, loadData, loadSchemaFile, unique, as
     "schema_create",
     {
       title: "Create schema",
-      description: "Create a schema file: inferred from a data file (column types and nullability), or an empty one with the sheets you name. Asks for confirmation before overwriting.",
+      description: "Create an empty schema file with the sheets you name (add tables and lists with schema_add_table and schema_add_list). Asks for confirmation before overwriting.",
       inputSchema: {
-        file: schemaFileArg.optional().describe("Defaults to the data file's name prefix when from_data_file is given (march.data.json → march.schema.json), otherwise <workbook>.schema.json"),
-        from_data_file: z.string().optional().describe("Infer the schema from this data file"),
-        name: strictName.optional().describe("Workbook name when starting empty. Defaults to the file name."),
-        sheets: z.array(strictName).optional().describe("Empty sheets when starting empty"),
+        file: schemaFileArg.optional().describe("Defaults to <workbook>.schema.json in the workspace"),
+        name: strictName.optional().describe("Workbook name. Defaults to the file name."),
+        sheets: z.array(strictName).optional().describe("Empty sheets to start with"),
       },
       write: true,
     },
-    async ({ file, from_data_file, name, sheets }) => {
-      const def: WorkbookDef = from_data_file
-        ? inferWorkbookDef(await loadData(from_data_file))
-        : { name: name ?? (file ?? "new_workbook.schema.json").replace(/\.schema\.json$/, ""), sheets: (sheets ?? []).map((n) => ({ name: n, blocks: [] })) }
-      const target = file ?? (from_data_file ? `${stripExt(from_data_file)}.schema.json` : `${def.name}.schema.json`)
+    async ({ file, name, sheets }) => {
+      const def: WorkbookDef = { name: name ?? (file ?? "new_workbook.schema.json").replace(/^.*[\\/]/, "").replace(/\.schema\.json$/, ""), sheets: (sheets ?? []).map((n) => ({ name: n, blocks: [] })) }
+      const target = file ?? `${def.name}.schema.json`
       requireSchemaName(target)
       await writeFile(target, workbookToJsonSchemaText(def) + "\n")
       return { summary: `wrote ${target}`, result: { file: target, ...schemaOutline(def) } }
@@ -144,7 +139,7 @@ export function registerSchemaTools({ host, loadData, loadSchemaFile, unique, as
     "schema_update_workbook",
     {
       title: "Update workbook",
-      description: "Rename the schema's workbook or change its description. Data files are linked to a schema by workbook name, so rename the data's workbook too (data_update_workbook).",
+      description: "Rename the schema's workbook or change its description. Workbooks already made from this schema are separate files and are not changed.",
       inputSchema: { file: schemaFileArg, new_name: strictName.optional(), description: z.string().optional() },
       write: true,
     },
@@ -270,7 +265,7 @@ export function registerSchemaTools({ host, loadData, loadSchemaFile, unique, as
     "schema_add_fields",
     {
       title: "Add fields",
-      description: "Add fields to a table (columns) or list (item keys) in a schema. Data files are not changed.",
+      description: "Add fields to a table (columns) or list (item keys) in a schema. Workbooks made from this schema are not changed.",
       inputSchema: { ...blockArgs, fields: z.array(fieldShape).min(1), at: index.optional().describe("Zero-based position. Defaults to the end.") },
       write: true,
     },
@@ -291,7 +286,7 @@ export function registerSchemaTools({ host, loadData, loadSchemaFile, unique, as
     "schema_update_field",
     {
       title: "Update field",
-      description: "Change one field of a table or list in a schema: rename it, change its type or any rule. Only the properties you pass change. To clear a rule, pass an empty string for text rules or an empty array for enum and examples. Data files are not changed.",
+      description: "Change one field of a table or list in a schema: rename it, change its type or any rule. Only the properties you pass change. To clear a rule, pass an empty string for text rules or an empty array for enum and examples. Workbooks made from this schema are not changed.",
       inputSchema: { ...blockArgs, field: z.string().describe("Current field name"), changes: fieldShape.partial() },
       write: true,
     },
@@ -316,7 +311,7 @@ export function registerSchemaTools({ host, loadData, loadSchemaFile, unique, as
     "schema_remove_fields",
     {
       title: "Remove fields",
-      description: "Remove fields from a table or list in a schema. Asks for confirmation in the app. Data files are not changed, so existing data may then fail validation.",
+      description: "Remove fields from a table or list in a schema. Asks for confirmation in the app. Workbooks made from this schema are not changed, so they may no longer fit it (check with workbook_validate).",
       inputSchema: { ...blockArgs, fields: z.array(z.string()).min(1) },
       write: true,
       destructive: true,

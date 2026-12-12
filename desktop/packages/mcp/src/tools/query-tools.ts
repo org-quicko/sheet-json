@@ -3,16 +3,16 @@ import {
   validateWorkbook,
   type WorkbookData,
 } from "@sheet-tools/core"
-import { isSchemaFile, ToolError, cellText, fileArg, sheetArg, index } from "./context.ts"
+import { ToolError, cellText, fileArg, sheetArg, index } from "./context.ts"
 import type { ToolContext } from "./context.ts"
 
 /** Read, find and validate tools. */
-export function registerQueryTools({ host, loadData, findSchemaFor, getBlock, issuesOut, tool }: ToolContext) {
+export function registerQueryTools({ host, loadData, schemaFor, getBlock, issuesOut, tool }: ToolContext) {
   tool(
-    "data_read_block",
+    "workbook_read_block",
     {
       title: "Read block",
-      description: "Read a table (header and rows) or a list (items) from a data file, with paging. Rows and items are zero-based.",
+      description: "Read a table (header and rows) or a list (items) from a workbook, with paging. Rows and items are zero-based.",
       inputSchema: { file: fileArg, sheet: sheetArg, block: z.string(), offset: index.default(0), limit: z.number().int().min(1).max(500).default(50) },
     },
     async ({ file, sheet, block, offset, limit }) => {
@@ -24,11 +24,11 @@ export function registerQueryTools({ host, loadData, findSchemaFor, getBlock, is
   )
 
   tool(
-    "data_find",
+    "workbook_find",
     {
       title: "Find",
       description:
-        "Search data files for sheets, blocks, column names, list keys and cell or item values. Searches every data file unless file is given; sheet, block and column narrow it. Returns locations (zero-based row or item index).",
+        "Search workbooks for sheets, blocks, column names, list keys and cell or item values. Searches every workbook in the workspace unless file is given; sheet, block and column narrow it. Returns locations (zero-based row or item index).",
       inputSchema: {
         query: z.string().min(1).max(200),
         mode: z.enum(["contains", "equals", "regex"]).default("contains"),
@@ -57,7 +57,7 @@ export function registerQueryTools({ host, loadData, findSchemaFor, getBlock, is
           return mode === "equals" ? v === q : v.includes(q)
         }
       }
-      const files = file ? [file] : (await host.files.list()).filter((f) => !isSchemaFile(f))
+      const files = file ? [file] : await host.files.list()
       const matches: Record<string, unknown>[] = []
       let total = 0
       const hit = (m: Record<string, unknown>) => {
@@ -104,16 +104,15 @@ export function registerQueryTools({ host, loadData, findSchemaFor, getBlock, is
   )
 
   tool(
-    "data_validate",
+    "workbook_validate",
     {
-      title: "Validate data",
-      description: "Validate a data file against the schema whose workbook name matches (or an explicit schema file). Returns cell-level problems.",
-      inputSchema: { file: fileArg, schema_file: z.string().optional() },
+      title: "Validate workbook",
+      description: "Check a workbook against a schema you name. Workbooks are not linked to a schema, so schema_file is required. Returns cell-level problems.",
+      inputSchema: { file: fileArg, schema_file: z.string().describe("Schema to check against (workspace name or absolute path)") },
     },
     async ({ file, schema_file }) => {
       const data = await loadData(file)
-      const found = await findSchemaFor(data, schema_file)
-      if (!found) throw new ToolError(`No schema found for workbook "${data.name}". Create one with schema_create.`)
+      const found = (await schemaFor(schema_file))!
       const issues = validateWorkbook(data, found.def)
       return { summary: `${file}: ${issues.length} problems`, result: { schema: found.file, ...issuesOut(issues) } }
     },

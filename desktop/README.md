@@ -49,17 +49,17 @@ typed IPC surface that accepts bare `*.json` file names inside the workspace fol
 
 The desktop app runs a local MCP server over the workspace folder for as long as it is open; there is nothing to switch on. It listens on `127.0.0.1:7421` only, requires a bearer token (kept in the app's settings, never shown; the **Claude Code** and **Claude Desktop** buttons in the sidebar card copy a ready-made connect command or config that includes it), and rejects browser origins.
 
-**Safety model.** The server only reaches the workspace folder, and the app asks you (a native dialog) before the steps that cannot be undone: overwriting a file, any `remove_*` or `delete_*`, removing table columns, and every import or export that touches a path outside the workspace (the dialog names the exact path). Declining changes nothing.
+**Safety model.** The server reaches the workspace folder, plus any `.json` file you open from disk with `file_open`. The app asks you (a native dialog) before the steps that cannot be undone: overwriting a file, any `remove_*` or `delete_*`, and the first access to a path outside the workspace (the dialog names the exact path; once approved, that file is edited in place until the app restarts). Declining changes nothing.
 
-**Tools** (42), in three groups named by prefix. Rows, items and indexes are zero-based.
+**Tools** (34), in three groups named by prefix. Rows, items and indexes are zero-based. Schemas and workbooks are separate files with no link between them; a tool only uses a schema when you name it.
 
 | Group | What it does | Tools |
 | --- | --- | --- |
-| `file_*` (4) | Workspace files | `file_list`, `file_delete`, `file_import`, `file_export` (JSON, either kind, from or to any path) |
-| `schema_*` (15) | Edit schema definitions (a data file's own schema is `<name>.schema.json` next to it) | `schema_get` (outline or JSON Schema), `schema_create` (empty or inferred from data), `schema_update_workbook`, `schema_add_sheet` / `_update_sheet` / `_remove_sheet`, `schema_add_table` / `_update_table` / `_remove_table`, `schema_add_list` / `_update_list` / `_remove_list`, `schema_add_fields` / `_update_field` / `_remove_fields` (columns of a table, keys of a list, with type and rules) |
-| `data_*` (23) | Edit and read data | `data_get_workbook`, `data_create_workbook` (empty or from a schema), `data_update_workbook`, `data_add_sheet` / `_update_sheet` / `_remove_sheet`, `data_add_table` / `_update_table` / `_remove_table`, `data_add_rows` / `_update_rows` / `_remove_rows`, `data_add_list` / `_update_list` / `_remove_list`, `data_add_items` / `_update_items` / `_remove_items`, `data_read_block`, `data_find`, `data_validate`, `data_import_csv`, `data_export_csv` |
+| `file_*` (4) | Files | `file_list` (kind told from content), `file_open` (a schema or workbook from anywhere on disk, in place, nothing copied), `file_save_as`, `file_delete` (workspace only) |
+| `schema_*` (15) | Edit schema structure | `schema_get` (outline or JSON Schema), `schema_create` (empty), `schema_update_workbook`, `schema_add_sheet` / `_update_sheet` / `_remove_sheet`, `schema_add_table` / `_update_table` / `_remove_table`, `schema_add_list` / `_update_list` / `_remove_list`, `schema_add_fields` / `_update_field` / `_remove_fields` (columns of a table, keys of a list, with type, `required` and rules) |
+| `workbook_*` (15) | Read and edit workbook rows | `workbook_get`, `workbook_create` (empty, from a schema: the only way to make one), `workbook_add_rows` / `_update_rows` / `_remove_rows` / `_move_rows`, `workbook_add_items` / `_update_items` / `_remove_items` / `_move_items`, `workbook_read_block`, `workbook_find`, `workbook_validate` (needs `schema_file`), `workbook_import_csv` (rows into an existing table), `workbook_export_csv` |
 
-Data tools keep the data file's own schema in step (new sheets, tables, columns and keys are added to it, removed ones dropped; rules are kept). Schema tools never change data files, so after changing a schema run `data_validate` to see what no longer fits. Edits convert values to the column type when a schema exists and return the validation problems for what they touched.
+A workbook's structure is fixed by the schema it was made from: there are no tools to add, rename or remove its sheets, tables, lists or columns, only to edit, remove and reorder rows and items. Schema tools never change workbooks. Row tools accept an optional `schema_file` to convert values to the column types and to return the problems for the rows they touched.
 The sidebar card copies the connect command for Claude Code and a config snippet for Claude Desktop, and shows recent tool
 calls. Files edited through MCP appear live in the app.
 
@@ -84,7 +84,7 @@ There is no separate schema view. Edit the data and the schema follows: a new sh
 - **See the schema:** the structure panel (Ctrl/Cmd+Alt+B) shows a read-only outline and the schema JSON.
 - **Import a schema:** *New data file from schema…* (File menu, command palette) opens a schema you pick as a new, empty data file with that structure. A schema file in the Explorer that no data file owns appears as a workbook and opens the same way. Importing never changes an existing file.
 - **Export a schema:** *Export schema…* (command palette, the Explorer right-click menu, or the **Export** button in the structure panel) saves the schema as sheet-json JSON Schema (draft-07) wherever you choose. It is the same shape the sheet-json generators produce, and reading accepts their `definitions`/`$ref` form too.
-- MCP: `data_create_workbook` with `schema_file` starts a data file from a schema, and `schema_create` with `from_data_file` writes its schema.
+- MCP: `workbook_create` with `schema_file` starts an empty workbook from a schema.
 
 ## Entering data first
 

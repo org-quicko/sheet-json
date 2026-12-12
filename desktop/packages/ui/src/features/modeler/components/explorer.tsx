@@ -133,7 +133,7 @@ export function Explorer() {
           const isOpen = schema?.file === f
           return (
             <div key={f}>
-              <Row depth={0} node={`schema:${f}`} selected={isOpen && view === "schema" && !sel} expanded={isOpen ? !closed.has(`schema:${f}`) : undefined} onToggle={() => toggle(`schema:${f}`)} onClick={() => (isOpen ? (m.selectSheet(null), expand(`schema:${f}`)) : void m.openSchema(f))} onContextMenu={(e) => open(e, schemaMenu(f))}>
+              <Row depth={0} node={`schema:${f}`} selected={isOpen && view === "schema" && !sel} expanded={isOpen ? !closed.has(`schema:${f}`) : false} onToggle={() => (isOpen ? toggle(`schema:${f}`) : (expand(`schema:${f}`), void m.openSchema(f)))} onClick={() => (isOpen ? (m.selectSheet(null), expand(`schema:${f}`)) : void m.openSchema(f))} onContextMenu={(e) => open(e, schemaMenu(f))}>
                 <FileJson className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="truncate" title={f}>{docTitle(f)}</span>
                 {isOpen && schema.dirty && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}
@@ -149,7 +149,7 @@ export function Explorer() {
           const doc = docs[f]
           return (
             <div key={f}>
-              <Row depth={0} node={`file:${f}`} expanded={isOpen ? !closed.has(`data:${f}`) : undefined} onToggle={() => toggle(`data:${f}`)} onClick={() => (isOpen ? toggle(`data:${f}`) : void m.openData(f, 0, 0))} onContextMenu={(e) => open(e, dataMenu(f))}>
+              <Row depth={0} node={`file:${f}`} expanded={isOpen ? !closed.has(`data:${f}`) : false} onToggle={() => (isOpen ? toggle(`data:${f}`) : (expand(`data:${f}`), void m.openData(f, 0, 0)))} onClick={() => (isOpen ? toggle(`data:${f}`) : (expand(`data:${f}`), void m.openData(f, 0, 0)))} onContextMenu={(e) => open(e, dataMenu(f))}>
                 <FileSpreadsheet className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="truncate" title={f}>{docTitle(f)}</span>
                 {doc?.dirty && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}

@@ -65,7 +65,7 @@ try {
   check("there are no Schemas or Workbooks sub-headers", await page.getByText(/^(Schemas|Workbooks)$/).count(), 0)
   await rail("Workbooks")
   check("the Explorer shows one list at a time", [await page.locator('[data-node="schema:people.schema.json"]').count(), await page.locator('[data-node="file:people.data.json"]').count()], [0, 1])
-  check("both workbooks are under Workbooks", [await page.getByRole("treeitem", { name: /^people\.data\.json/ }).isVisible(), await page.getByRole("treeitem", { name: /people_2\.data\.json/ }).isVisible()], [true, true])
+  check("both workbooks are under Workbooks", [await page.getByRole("treeitem", { name: /people\.data\.json/ }).isVisible(), await page.getByRole("treeitem", { name: /people_2\.data\.json/ }).isVisible()], [true, true])
   await rail("Schemas")
   await page.locator('[data-node="block:sheet_1/people"]').click()
   check("the Schema view lists the fields", await fieldNames(), ["name", "age"])
