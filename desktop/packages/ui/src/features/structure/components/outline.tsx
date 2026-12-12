@@ -1,8 +1,8 @@
-import { ChevronDown, ChevronRight, FileJson, List, Table2 } from "lucide-react"
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileJson, List, Pencil, Table2 } from "lucide-react"
 import type { BlockDef, WorkbookDef } from "@sheet-tools/core"
 import { useStore, type Doc } from "#stores/workspace"
 import { cn } from "#lib/utils"
-import { Kbd } from "#components/ui"
+import { Button, Kbd } from "#components/ui"
 import type { useCollapsed } from "../hooks/use-collapsed"
 
 type Collapsed = ReturnType<typeof useCollapsed>
@@ -12,6 +12,21 @@ const fieldsOf = (b: BlockDef) => (b.kind === "table" ? b.columns : b.items)
 /** Ids of every node that can be collapsed: sheets and blocks (the workbook itself stays open). */
 export function outlineNodeIds(def: WorkbookDef): string[] {
   return def.sheets.flatMap((s) => [`s:${s.name}`, ...s.blocks.map((b) => `b:${s.name}/${b.name}`)])
+}
+
+/** Asks for a new workbook name and applies it to the data and its schema together (one undo step). */
+function renameWorkbook(file: string, current: string) {
+  const st = useStore.getState()
+  st.askPrompt({
+    title: "Rename workbook",
+    label: "Workbook name",
+    initial: current,
+    confirmLabel: "Rename",
+    onSubmit: (v) => {
+      const name = v.trim()
+      if (name && name !== current) st.mutateWorkbook(file, (w) => void (w.name = name), (d) => void (d.name = name))
+    },
+  })
 }
 
 /** Moves focus between the visible nodes of the outline, and opens or closes the focused one, like a tree in VS Code. */
@@ -57,11 +72,27 @@ export function Outline({ doc, def, collapsed }: { doc: Doc; def: WorkbookDef; c
   )
   const row = "flex w-full items-center gap-1 rounded px-1 py-1 text-left outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
   return (
-    <div role="tree" aria-label="Schema outline" className="flex-1 overflow-auto p-2 text-[13px]" onKeyDown={(e) => onTreeKey(e, collapsed)}>
-      <div role="treeitem" aria-level={1} aria-selected={false} data-node="wb" tabIndex={0} className={cn(row, "font-semibold")}>
-        <span className="size-4" />
-        <FileJson className="size-3.5 text-muted-foreground" /> {def.name}
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-center gap-1 border-b border-border py-1 pl-3 pr-1.5">
+        <FileJson className="size-3.5 shrink-0 text-muted-foreground" />
+        <span
+          className="flex-1 truncate text-xs font-semibold"
+          title="Double-click to rename the workbook"
+          onDoubleClick={() => renameWorkbook(doc.file, def.name)}
+        >
+          {def.name}
+        </span>
+        <Button variant="ghost" size="icon" className="size-6" aria-label="Rename workbook" title="Rename workbook" onClick={() => renameWorkbook(doc.file, def.name)}>
+          <Pencil />
+        </Button>
+        <Button variant="ghost" size="icon" className="size-6" aria-label="Expand all" title="Expand all" onClick={collapsed.expandAll}>
+          <ChevronsUpDown />
+        </Button>
+        <Button variant="ghost" size="icon" className="size-6" aria-label="Collapse all" title="Collapse all" onClick={() => collapsed.collapseAll(outlineNodeIds(def))}>
+          <ChevronsDownUp />
+        </Button>
       </div>
+      <div role="tree" aria-label="Schema outline" className="flex-1 overflow-auto p-2 text-[13px]" onKeyDown={(e) => onTreeKey(e, collapsed)}>
       {def.sheets.map((s, si) => {
         const sid = `s:${s.name}`
         return (
@@ -119,6 +150,7 @@ export function Outline({ doc, def, collapsed }: { doc: Doc; def: WorkbookDef; c
         )
       })}
       <p className="px-2 pt-3 text-xs text-muted-foreground">Double-click a column header (or a list key) to define its type and rules.</p>
+      </div>
     </div>
   )
 }

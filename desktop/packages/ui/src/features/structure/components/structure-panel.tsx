@@ -1,12 +1,12 @@
 import { useState } from "react"
-import { ChevronsDownUp, ChevronsUpDown, Copy, Download, X } from "lucide-react"
+import { Copy, Download, X } from "lucide-react"
 import { workbookToJsonSchemaText } from "@sheet-tools/core"
 import { useStore, type Doc } from "#stores/workspace"
 import { cn, formatKeys } from "#lib/utils"
 import { Button } from "#components/ui"
 import { ResizeHandle, usePanelWidth } from "#components/resizable"
 import { highlightJson } from "./json-view"
-import { Outline, outlineNodeIds } from "./outline"
+import { Outline } from "./outline"
 import { useCollapsed } from "../hooks/use-collapsed"
 
 type View = "outline" | "json"
@@ -41,16 +41,6 @@ export function StructurePanel({ doc }: { doc: Doc }) {
           {tab("json", "Schema JSON")}
         </div>
         <span className="flex">
-          {view === "outline" && (
-            <>
-              <Button variant="ghost" size="icon" className="size-6" aria-label="Expand all" title="Expand all" onClick={collapsed.expandAll}>
-                <ChevronsUpDown />
-              </Button>
-              <Button variant="ghost" size="icon" className="size-6" aria-label="Collapse all" title="Collapse all" onClick={() => collapsed.collapseAll(outlineNodeIds(def))}>
-                <ChevronsDownUp />
-              </Button>
-            </>
-          )}
           <Button variant="ghost" size="icon" className="size-6" aria-label="Close structure panel" title={`Close (${formatKeys("$mod+Alt+b")})`} onClick={() => setStructure(false)}>
             <X />
           </Button>

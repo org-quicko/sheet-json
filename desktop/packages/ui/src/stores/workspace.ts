@@ -433,6 +433,19 @@ export const useStore = create<State>((set, get) => {
         const pinned = s.pinned.map((t) => (t === key ? target! : t))
         return { docs, tabs, pinned, active: s.active === key ? target! : s.active }
       })
+      // A new file's placeholder workbook name (untitled_1) becomes the name it was saved under.
+      const placed = get().docs[target]
+      const name = stripExt(stripExt(docTitle(target))).replace(/[^A-Za-z0-9._-]+/g, "_")
+      if (placed?.data && placed.def && /^untitled_\d+$/.test(placed.data.name) && name) {
+        const named: Doc = { ...placed, data: { ...placed.data, name }, def: { ...placed.def, name } }
+        try {
+          await platform.writeFile(target, serialize(named))
+          const again = await writeSchemaFile(platform, { ...named, schemaSaved: "" })
+          patchDoc(target, () => ({ ...named, saved: serialize(named), schemaSaved: again }))
+        } catch {
+          /* the first save stands; the workbook keeps its placeholder name */
+        }
+      }
       await get().refreshFiles()
       get().toast(`Saved ${docTitle(target)}`)
       return true
@@ -458,7 +471,7 @@ export const useStore = create<State>((set, get) => {
 
     newData() {
       const n = ++untitledCount
-      get().openUntitled(`untitled://${n}/Untitled-${n}${DATA_EXT}`, { name: "new_workbook", sheets: [{ name: "sheet_1", blocks: [] }] })
+      get().openUntitled(`untitled://${n}/Untitled-${n}${DATA_EXT}`, { name: `untitled_${n}`, sheets: [{ name: "sheet_1", blocks: [] }] })
     },
 
     async newDataFromSchema(schemaFile) {
