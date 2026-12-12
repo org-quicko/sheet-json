@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileJson, List, Pencil, Table2 } from "lucide-react"
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, List, Pencil, Table2 } from "lucide-react"
 import type { BlockDef, WorkbookDef } from "@sheet-tools/core"
 import { useStore, type Doc } from "#stores/workspace"
 import { cn } from "#lib/utils"
@@ -73,25 +73,30 @@ export function Outline({ doc, def, collapsed }: { doc: Doc; def: WorkbookDef; c
   const row = "flex w-full items-center gap-1 rounded px-1 py-1 text-left outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-1 border-b border-border py-1 pl-3 pr-1.5">
-        <FileJson className="size-3.5 shrink-0 text-muted-foreground" />
-        <span
-          className="flex-1 truncate text-xs font-semibold"
-          title="Double-click to rename the workbook"
+      <div className="group/section flex items-center gap-1 border-b border-border py-1 pl-1 pr-1.5">
+        <button
+          className="flex min-w-0 flex-1 items-center gap-1 rounded text-left outline-none focus-visible:outline-2 focus-visible:outline-ring"
+          aria-expanded={isOpen("wb")}
+          title={isOpen("wb") ? "Collapse" : "Expand"}
+          onClick={() => collapsed.toggle("wb")}
           onDoubleClick={() => renameWorkbook(doc.file, def.name)}
         >
-          {def.name}
+          {isOpen("wb") ? <ChevronDown className="size-4 shrink-0" /> : <ChevronRight className="size-4 shrink-0" />}
+          <span className="truncate text-xs font-semibold">{def.name}</span>
+        </button>
+        <span className="flex opacity-0 transition-opacity group-focus-within/section:opacity-100 group-hover/section:opacity-100">
+          <Button variant="ghost" size="icon" className="size-6" aria-label="Rename workbook" title="Rename workbook" onClick={() => renameWorkbook(doc.file, def.name)}>
+            <Pencil />
+          </Button>
+          <Button variant="ghost" size="icon" className="size-6" aria-label="Expand all" title="Expand all" onClick={collapsed.expandAll}>
+            <ChevronsUpDown />
+          </Button>
+          <Button variant="ghost" size="icon" className="size-6" aria-label="Collapse all" title="Collapse all" onClick={() => collapsed.collapseAll(outlineNodeIds(def))}>
+            <ChevronsDownUp />
+          </Button>
         </span>
-        <Button variant="ghost" size="icon" className="size-6" aria-label="Rename workbook" title="Rename workbook" onClick={() => renameWorkbook(doc.file, def.name)}>
-          <Pencil />
-        </Button>
-        <Button variant="ghost" size="icon" className="size-6" aria-label="Expand all" title="Expand all" onClick={collapsed.expandAll}>
-          <ChevronsUpDown />
-        </Button>
-        <Button variant="ghost" size="icon" className="size-6" aria-label="Collapse all" title="Collapse all" onClick={() => collapsed.collapseAll(outlineNodeIds(def))}>
-          <ChevronsDownUp />
-        </Button>
       </div>
+      {isOpen("wb") && (
       <div role="tree" aria-label="Schema outline" className="flex-1 overflow-auto p-2 text-[13px]" onKeyDown={(e) => onTreeKey(e, collapsed)}>
       {def.sheets.map((s, si) => {
         const sid = `s:${s.name}`
@@ -151,6 +156,7 @@ export function Outline({ doc, def, collapsed }: { doc: Doc; def: WorkbookDef; c
       })}
       <p className="px-2 pt-3 text-xs text-muted-foreground">Double-click a column header (or a list key) to define its type and rules.</p>
       </div>
+      )}
     </div>
   )
 }
