@@ -60,6 +60,9 @@ export function McpCard() {
               {copied === "Claude Desktop config" ? <Check /> : <Copy />} Claude Desktop
             </Button>
           </div>
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            42 tools: <code>schema_*</code> (15) edit schemas, <code>data_*</code> (23) edit data, <code>file_*</code> (4) manage files.
+          </p>
           <div className="mt-2 max-h-24 overflow-auto text-[11px] text-muted-foreground" aria-label="MCP activity">
             {status.activity.length === 0 && <p>No tool calls yet.</p>}
             {status.activity.slice(0, 6).map((a, i) => (

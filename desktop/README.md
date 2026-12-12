@@ -55,19 +55,15 @@ bearer token, and rejects browser origins.
 On top of that the app asks you (a native dialog) before: overwriting a file, any `remove_*` or `delete_*`, removing table
 columns, and every import or export that touches a path outside the workspace (the dialog names the exact path).
 
-**Tools** (29, named `verb_entity`; rows, items and indexes are zero-based):
+**Tools** (42), in three groups named by prefix. Rows, items and indexes are zero-based.
 
-| Area | Read | Change |
+| Group | What it does | Tools |
 | --- | --- | --- |
-| Workbooks (data files) | `list_workbooks`, `get_workbook` | `create_workbook`, `update_workbook` (rename), `delete_workbook` |
-| Sheets | | `add_sheet`, `update_sheet` (rename), `remove_sheet` |
-| Tables | `read_block` | `add_table`, `update_table` (rename, rename/add/remove columns), `remove_table`, `add_rows`, `update_rows`, `remove_rows` |
-| Lists | `read_block` | `add_list`, `update_list` (rename), `remove_list`, `add_items`, `update_items`, `remove_items` |
-| Search and check | `find`, `validate_data` | |
-| Schemas | `get_schema` | `create_schema` (infer from data) |
-| File system | | `import_workbook`, `export_workbook` (JSON), `import_csv`, `export_csv` |
+| `file_*` (4) | Workspace files | `file_list`, `file_delete`, `file_import`, `file_export` (JSON, either kind, from or to any path) |
+| `schema_*` (15) | Edit schema definitions | `schema_get` (outline or JSON Schema), `schema_create` (empty or inferred from data), `schema_update_workbook`, `schema_add_sheet` / `_update_sheet` / `_remove_sheet`, `schema_add_table` / `_update_table` / `_remove_table`, `schema_add_list` / `_update_list` / `_remove_list`, `schema_add_fields` / `_update_field` / `_remove_fields` (columns of a table, keys of a list, with type and rules) |
+| `data_*` (23) | Edit and read data | `data_get_workbook`, `data_create_workbook` (empty or from a schema), `data_update_workbook`, `data_add_sheet` / `_update_sheet` / `_remove_sheet`, `data_add_table` / `_update_table` / `_remove_table`, `data_add_rows` / `_update_rows` / `_remove_rows`, `data_add_list` / `_update_list` / `_remove_list`, `data_add_items` / `_update_items` / `_remove_items`, `data_read_block`, `data_find`, `data_validate`, `data_import_csv`, `data_export_csv` |
 
-Edits convert values to the column type when a schema exists and return the validation problems for what they touched.
+Schema tools never change data files and data tools never change schemas, so after changing a schema run `data_validate` to see what no longer fits. Edits convert values to the column type when a schema exists and return the validation problems for what they touched.
 The sidebar card copies the connect command for Claude Code and a config snippet for Claude Desktop, and shows recent tool
 calls. Files edited through MCP appear live in the app.
 

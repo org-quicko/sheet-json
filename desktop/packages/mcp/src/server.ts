@@ -63,6 +63,9 @@ function coerce(value: unknown, rule?: FieldDef): CellValue {
 const cellText = (v: unknown) => (v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v))
 const portable = (n: string) => n.replace(/[^A-Za-z0-9._-]+/g, "_")
 
+/** Tools come in three groups, shown in their prefix: file_* (workspace files), schema_* (schema definitions) and data_* (data documents). */
+const GROUPS: Record<string, string> = { file: "Files: ", schema: "Schema: ", data: "Data: " }
+
 const fileArg = z.string().describe("Data file in the workspace, e.g. report.json")
 const sheetArg = z.string().describe("Sheet name")
 const strictName = z.string().trim().min(1).max(200)
@@ -74,7 +77,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
 
   // ---------- helpers ----------
   const loadData = async (file: string): Promise<WorkbookData> => {
-    if (isSchemaFile(file)) throw new ToolError(`${file} is a schema, not a data file. Use get_schema.`)
+    if (isSchemaFile(file)) throw new ToolError(`${file} is a schema, not a data file. Use schema_get.`)
     return parseWorkbookDataText(await host.files.read(file))
   }
   const loadSchemaFile = async (file: string): Promise<WorkbookDef> => jsonSchemaToWorkbook(JSON.parse(await host.files.read(file)))
@@ -157,8 +160,8 @@ export function createSheetToolsServer(host: McpHost): McpServer {
     server.registerTool(
       name,
       {
-        title: config.title,
-        description: config.description,
+        title: `${GROUPS[name.split("_")[0]!] ?? ""}${config.title}`,
+        description: `[${name.split("_")[0]}] ${config.description}`,
         inputSchema: config.inputSchema,
         annotations: { readOnlyHint: !config.write, destructiveHint: !!config.destructive, openWorldHint: false },
       },
@@ -179,7 +182,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
 
   // ---------- workbooks and files ----------
   tool(
-    "list_workbooks",
+    "file_list",
     { title: "List workbooks", description: "List the schema (*.schema.json) and data (*.json) files in the Sheet Tools workspace, each with its workbook name and an outline.", inputSchema: {} },
     async () => {
       const files = await host.files.list()
@@ -199,13 +202,13 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "get_workbook",
-    { title: "Get workbook", description: "Outline of one data file: sheets, blocks, table columns and row or item counts. Use read_block to see the data.", inputSchema: { file: fileArg } },
+    "data_get_workbook",
+    { title: "Get workbook", description: "Outline of one data file: sheets, blocks, table columns and row or item counts. Use data_read_block to see the data.", inputSchema: { file: fileArg } },
     async ({ file }) => ({ summary: file, result: outline(await loadData(file)) }),
   )
 
   tool(
-    "create_workbook",
+    "data_create_workbook",
     {
       title: "Create workbook",
       description: "Create a data file. Give schema_file to create it from a schema (headers and empty blocks), otherwise it starts with the sheet names you list (or none). Asks for confirmation before overwriting.",
@@ -233,7 +236,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "update_workbook",
+    "data_update_workbook",
     { title: "Rename workbook", description: "Change the workbook name inside a data file. The name links the file to its schema, so rename the schema's workbook too.", inputSchema: { file: fileArg, new_name: strictName }, write: true },
     async ({ file, new_name }) => {
       const data = await loadData(file)
@@ -245,7 +248,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "delete_workbook",
+    "file_delete",
     { title: "Delete file", description: "Delete a data or schema file from the workspace. Always asks for confirmation in the app.", inputSchema: { file: z.string() }, write: true, destructive: true },
     async ({ file }) => {
       if (!(await exists(file))) throw new ToolError(`No file ${file}.`)
@@ -257,7 +260,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
 
   // ---------- sheets ----------
   tool(
-    "add_sheet",
+    "data_add_sheet",
     { title: "Add sheet", description: "Add an empty sheet to a data file.", inputSchema: { file: fileArg, name: strictName, at: index.optional().describe("Zero-based position. Defaults to the end.") }, write: true },
     async ({ file, name, at }) => {
       const data = await loadData(file)
@@ -269,7 +272,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "update_sheet",
+    "data_update_sheet",
     { title: "Rename sheet", description: "Rename a sheet.", inputSchema: { file: fileArg, sheet: sheetArg, new_name: strictName }, write: true },
     async ({ file, sheet, new_name }) => {
       const data = await loadData(file)
@@ -282,7 +285,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "remove_sheet",
+    "data_remove_sheet",
     { title: "Remove sheet", description: "Remove a sheet and everything in it. Asks for confirmation in the app.", inputSchema: { file: fileArg, sheet: sheetArg }, write: true, destructive: true },
     async ({ file, sheet }) => {
       const data = await loadData(file)
@@ -296,7 +299,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
 
   // ---------- table blocks ----------
   tool(
-    "add_table",
+    "data_add_table",
     {
       title: "Add table",
       description: "Add a table block to a sheet, with column names and optional rows (arrays in column order, or objects keyed by column).",
@@ -336,7 +339,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   }
 
   tool(
-    "update_table",
+    "data_update_table",
     {
       title: "Update table",
       description: "Rename a table, rename its columns, add columns (existing rows get the default or null) or remove columns. Removing columns asks for confirmation.",
@@ -388,7 +391,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "remove_table",
+    "data_remove_table",
     { title: "Remove table", description: "Remove a table block and its rows. Asks for confirmation in the app.", inputSchema: { file: fileArg, sheet: sheetArg, table: z.string() }, write: true, destructive: true },
     async ({ file, sheet, table }) => {
       const data = await loadData(file)
@@ -402,7 +405,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "add_rows",
+    "data_add_rows",
     {
       title: "Add rows",
       description: "Add rows to a table. Each row is an array in column order, or an object keyed by column name (missing columns become null). Values are converted to the column type when a schema exists. Returns problems for the new rows.",
@@ -428,7 +431,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "update_rows",
+    "data_update_rows",
     {
       title: "Update rows",
       description: "Change cells in existing table rows. Each update names a zero-based row and gives values as an object keyed by column name (only those cells change) or a full array in column order.",
@@ -465,7 +468,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "remove_rows",
+    "data_remove_rows",
     { title: "Remove rows", description: "Remove table rows by zero-based index. Asks for confirmation in the app.", inputSchema: { file: fileArg, sheet: sheetArg, table: z.string(), rows: z.array(index).min(1).max(5000) }, write: true, destructive: true },
     async ({ file, sheet, table, rows }) => {
       const data = await loadData(file)
@@ -487,7 +490,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   }
 
   tool(
-    "add_list",
+    "data_add_list",
     {
       title: "Add list",
       description: 'Add a list block (key/value items) to a sheet. Items are objects like {"currency": "INR"}.',
@@ -509,7 +512,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "update_list",
+    "data_update_list",
     { title: "Rename list", description: "Rename a list block.", inputSchema: { file: fileArg, sheet: sheetArg, list: z.string(), new_name: strictName }, write: true },
     async ({ file, sheet, list, new_name }) => {
       const data = await loadData(file)
@@ -522,7 +525,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "remove_list",
+    "data_remove_list",
     { title: "Remove list", description: "Remove a list block and its items. Asks for confirmation in the app.", inputSchema: { file: fileArg, sheet: sheetArg, list: z.string() }, write: true, destructive: true },
     async ({ file, sheet, list }) => {
       const data = await loadData(file)
@@ -536,7 +539,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "add_items",
+    "data_add_items",
     {
       title: "Add items",
       description: 'Add items to a list block. Each item is an object like {"currency": "INR"}.',
@@ -556,7 +559,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "update_items",
+    "data_update_items",
     {
       title: "Update items",
       description: "Change existing list items by zero-based index: set a new key, a new value, or both.",
@@ -581,7 +584,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "remove_items",
+    "data_remove_items",
     { title: "Remove items", description: "Remove list items by zero-based index. Asks for confirmation in the app.", inputSchema: { file: fileArg, sheet: sheetArg, list: z.string(), items: z.array(index).min(1).max(5000) }, write: true, destructive: true },
     async ({ file, sheet, list, items }) => {
       const data = await loadData(file)
@@ -598,7 +601,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
 
   // ---------- read, find, validate ----------
   tool(
-    "read_block",
+    "data_read_block",
     {
       title: "Read block",
       description: "Read a table (header and rows) or a list (items) from a data file, with paging. Rows and items are zero-based.",
@@ -613,7 +616,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "find",
+    "data_find",
     {
       title: "Find",
       description:
@@ -693,7 +696,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "validate_data",
+    "data_validate",
     {
       title: "Validate data",
       description: "Validate a data file against the schema whose workbook name matches (or an explicit schema file). Returns cell-level problems.",
@@ -702,33 +705,334 @@ export function createSheetToolsServer(host: McpHost): McpServer {
     async ({ file, schema_file }) => {
       const data = await loadData(file)
       const found = await findSchemaFor(data, schema_file)
-      if (!found) throw new ToolError(`No schema found for workbook "${data.name}". Create one with create_schema.`)
+      if (!found) throw new ToolError(`No schema found for workbook "${data.name}". Create one with schema_create.`)
       const issues = validateWorkbook(data, found.def)
       return { summary: `${file}: ${issues.length} problems`, result: { schema: found.file, ...issuesOut(issues) } }
     },
   )
 
-  // ---------- schemas ----------
+  // ---------- schema tools ----------
+  const requireSchemaName = (file: string) => {
+    if (!isSchemaFile(file)) throw new ToolError("Use a schema file name ending in .schema.json.")
+  }
+  const saveDef = (file: string, def: WorkbookDef) => host.files.write(file, workbookToJsonSchemaText(def) + "\n")
+  const schemaOutline = (def: WorkbookDef) => ({
+    workbook: def.name,
+    description: def.description,
+    sheets: def.sheets.map((s) => ({
+      name: s.name,
+      blocks: s.blocks.map((b) => ({ name: b.name, kind: b.kind, fields: (b.kind === "table" ? b.columns : b.items).map(fieldOut) })),
+    })),
+  })
+  const fieldOut = (f: FieldDef) => ({
+    name: f.name,
+    type: f.type,
+    ...(f.nullAllowed ? { nullable: true } : {}),
+    ...(f.format ? { format: f.format } : {}),
+    ...(f.description ? { description: f.description } : {}),
+    ...(f.pattern ? { pattern: f.pattern } : {}),
+    ...(f.minLength !== undefined ? { min_length: f.minLength } : {}),
+    ...(f.maxLength !== undefined ? { max_length: f.maxLength } : {}),
+    ...(f.minimum !== undefined ? { minimum: f.minimum } : {}),
+    ...(f.maximum !== undefined ? { maximum: f.maximum } : {}),
+    ...(f.enum ? { enum: f.enum } : {}),
+    ...(f.examples ? { examples: f.examples } : {}),
+  })
+  const getSDef = (def: WorkbookDef, sheet: string) => {
+    const s = def.sheets.find((x) => x.name === sheet)
+    if (!s) throw new ToolError(`No sheet "${sheet}" in the schema. Sheets: ${def.sheets.map((x) => x.name).join(", ") || "(none)"}.`)
+    return s
+  }
+  const getSBlock = (def: WorkbookDef, sheet: string, name: string, kind: "table" | "list") => {
+    const b = getSDef(def, sheet).blocks.find((x) => x.name === name)
+    if (!b) throw new ToolError(`No ${kind} "${name}" in sheet "${sheet}" of the schema.`)
+    if (b.kind !== kind) throw new ToolError(`"${name}" is a ${b.kind}, not a ${kind}.`)
+    return b
+  }
+  const fieldsOf = (b: BlockDef) => (b.kind === "table" ? b.columns : b.items)
+
+  const fieldShape = z.object({
+    name: strictName,
+    type: z.enum(["string", "number", "integer", "boolean", "object", "array"]).default("string"),
+    nullable: z.boolean().optional().describe("Empty values allowed. Without this a value is required."),
+    description: z.string().optional(),
+    format: z.enum(["Long", "BigDecimal"]).optional().describe("For numbers that need exact precision"),
+    pattern: z.string().optional().describe("Regular expression a string must match"),
+    min_length: index.optional(),
+    max_length: index.optional(),
+    minimum: z.number().optional(),
+    maximum: z.number().optional(),
+    enum: z.array(z.string()).optional().describe("Allowed values"),
+    examples: z.array(z.string()).optional(),
+  })
+  type FieldInput = Partial<z.infer<typeof fieldShape>>
+  const toField = (f: FieldInput, base?: FieldDef): FieldDef => {
+    const out: FieldDef = { ...(base ?? { name: f.name ?? "", type: "string" }) }
+    const set = <K extends keyof FieldDef>(key: K, v: FieldDef[K] | undefined | null) => {
+      if (v === undefined) return
+      if (v === null) delete out[key]
+      else out[key] = v
+    }
+    set("name", f.name)
+    set("type", f.type)
+    if (f.nullable !== undefined) out.nullAllowed = f.nullable || undefined
+    set("description", f.description)
+    set("format", f.format)
+    set("pattern", f.pattern)
+    set("minLength", f.min_length)
+    set("maxLength", f.max_length)
+    set("minimum", f.minimum)
+    set("maximum", f.maximum)
+    set("enum", f.enum)
+    set("examples", f.examples)
+    if (out.pattern) {
+      try {
+        new RegExp(out.pattern)
+      } catch (e) {
+        throw new ToolError(`Invalid pattern for "${out.name}": ${(e as Error).message}`)
+      }
+    }
+    if (out.minimum !== undefined && out.maximum !== undefined && out.minimum > out.maximum) throw new ToolError(`"${out.name}": minimum is greater than maximum.`)
+    if (out.nullAllowed === undefined) delete out.nullAllowed
+    return out
+  }
+  const schemaFileArg = z.string().describe("Schema file in the workspace, e.g. report.schema.json")
+  const loadDefChecked = (file: string) => (requireSchemaName(file), loadSchemaFile(file))
+  const dupField = (fields: { name: string }[]) => {
+    const d = fields.find((f, i) => fields.findIndex((g) => g.name === f.name) !== i)
+    if (d) throw new ToolError(`Field "${d.name}" is given twice.`)
+  }
+
   tool(
-    "get_schema",
-    { title: "Get schema", description: "Return a workbook's JSON Schema (draft-07, sheet-json shape).", inputSchema: { file: z.string().describe("Schema file, e.g. report.schema.json") } },
-    async ({ file }) => ({ summary: file, result: workbookToJsonSchemaText(await loadSchemaFile(file)) }),
+    "schema_get",
+    {
+      title: "Get schema",
+      description: "Read a schema. format outline (default) lists sheets, blocks and each block's fields with their rules. json_schema returns the draft-07 JSON Schema text.",
+      inputSchema: { file: schemaFileArg, format: z.enum(["outline", "json_schema"]).default("outline") },
+    },
+    async ({ file, format }) => {
+      const def = await loadDefChecked(file)
+      return { summary: file, result: format === "json_schema" ? workbookToJsonSchemaText(def) : schemaOutline(def) }
+    },
   )
 
   tool(
-    "create_schema",
+    "schema_create",
     {
-      title: "Create schema from data",
-      description: "Infer a schema from a data file (column types and nullability) and save it as <workbook>.schema.json. Asks for confirmation before overwriting.",
-      inputSchema: { data_file: fileArg, schema_file: z.string().optional() },
+      title: "Create schema",
+      description: "Create a schema file: inferred from a data file (column types and nullability), or an empty one with the sheets you name. Asks for confirmation before overwriting.",
+      inputSchema: {
+        file: schemaFileArg.optional().describe("Defaults to <workbook>.schema.json"),
+        from_data_file: z.string().optional().describe("Infer the schema from this data file"),
+        name: strictName.optional().describe("Workbook name when starting empty. Defaults to the file name."),
+        sheets: z.array(strictName).optional().describe("Empty sheets when starting empty"),
+      },
       write: true,
     },
-    async ({ data_file, schema_file }) => {
-      const def = inferWorkbookDef(await loadData(data_file))
-      const file = schema_file ?? `${def.name}.schema.json`
-      if (!isSchemaFile(file)) throw new ToolError("schema_file must end with .schema.json")
-      await writeFile(file, workbookToJsonSchemaText(def) + "\n")
-      return { summary: `wrote ${file}`, result: { file, workbook: def.name } }
+    async ({ file, from_data_file, name, sheets }) => {
+      const def: WorkbookDef = from_data_file
+        ? inferWorkbookDef(await loadData(from_data_file))
+        : { name: name ?? (file ?? "new_workbook.schema.json").replace(/\.schema\.json$/, ""), sheets: (sheets ?? []).map((n) => ({ name: n, blocks: [] })) }
+      const target = file ?? `${def.name}.schema.json`
+      requireSchemaName(target)
+      await writeFile(target, workbookToJsonSchemaText(def) + "\n")
+      return { summary: `wrote ${target}`, result: { file: target, ...schemaOutline(def) } }
+    },
+  )
+
+  tool(
+    "schema_update_workbook",
+    {
+      title: "Update workbook",
+      description: "Rename the schema's workbook or change its description. Data files are linked to a schema by workbook name, so rename the data's workbook too (data_update_workbook).",
+      inputSchema: { file: schemaFileArg, new_name: strictName.optional(), description: z.string().optional() },
+      write: true,
+    },
+    async ({ file, new_name, description }) => {
+      const def = await loadDefChecked(file)
+      if (new_name) def.name = new_name
+      if (description !== undefined) def.description = description || undefined
+      await saveDef(file, def)
+      return { summary: `${file}: workbook ${def.name}`, result: schemaOutline(def) }
+    },
+  )
+
+  tool(
+    "schema_add_sheet",
+    { title: "Add sheet", description: "Add an empty sheet to a schema.", inputSchema: { file: schemaFileArg, name: strictName, description: z.string().optional(), at: index.optional() }, write: true },
+    async ({ file, name, description, at }) => {
+      const def = await loadDefChecked(file)
+      unique(def.sheets.map((s) => s.name), name, "sheet")
+      def.sheets.splice(at ?? def.sheets.length, 0, { name, ...(description ? { description } : {}), blocks: [] })
+      await saveDef(file, def)
+      return { summary: `${file}: +sheet ${name}`, result: schemaOutline(def) }
+    },
+  )
+
+  tool(
+    "schema_update_sheet",
+    { title: "Update sheet", description: "Rename a sheet in the schema or change its description.", inputSchema: { file: schemaFileArg, sheet: sheetArg, new_name: strictName.optional(), description: z.string().optional() }, write: true },
+    async ({ file, sheet, new_name, description }) => {
+      const def = await loadDefChecked(file)
+      const s = getSDef(def, sheet)
+      if (new_name && new_name !== sheet) {
+        unique(def.sheets.map((x) => x.name), new_name, "sheet")
+        s.name = new_name
+      }
+      if (description !== undefined) s.description = description || undefined
+      await saveDef(file, def)
+      return { summary: `${file}: sheet ${s.name}`, result: schemaOutline(def) }
+    },
+  )
+
+  tool(
+    "schema_remove_sheet",
+    { title: "Remove sheet", description: "Remove a sheet and its blocks from a schema. Asks for confirmation in the app.", inputSchema: { file: schemaFileArg, sheet: sheetArg }, write: true, destructive: true },
+    async ({ file, sheet }) => {
+      const def = await loadDefChecked(file)
+      const s = getSDef(def, sheet)
+      await ask(`An MCP client wants to remove sheet "${sheet}" (${s.blocks.length} blocks) from ${file}`)
+      def.sheets.splice(def.sheets.indexOf(s), 1)
+      await saveDef(file, def)
+      return { summary: `${file}: -sheet ${sheet}`, result: schemaOutline(def) }
+    },
+  )
+
+  for (const kind of ["table", "list"] as const) {
+    const fieldWord = kind === "table" ? "columns" : "item keys"
+    tool(
+      `schema_add_${kind}`,
+      {
+        title: `Add ${kind}`,
+        description: `Add a ${kind} block to a schema sheet with its ${fieldWord} (name, type and rules).`,
+        inputSchema: { file: schemaFileArg, sheet: sheetArg, name: strictName, description: z.string().optional(), fields: z.array(fieldShape).min(1).describe(`The ${fieldWord}, in order`) },
+        write: true,
+      },
+      async ({ file, sheet, name, description, fields }) => {
+        const def = await loadDefChecked(file)
+        const s = getSDef(def, sheet)
+        unique(s.blocks.map((b) => b.name), name, "block")
+        dupField(fields)
+        const defs = fields.map((f) => toField(f))
+        s.blocks.push(kind === "table" ? { kind, name, ...(description ? { description } : {}), columns: defs } : { kind, name, ...(description ? { description } : {}), items: defs })
+        await saveDef(file, def)
+        return { summary: `${file}: +${kind} ${name}`, result: schemaOutline(def) }
+      },
+    )
+    tool(
+      `schema_update_${kind}`,
+      {
+        title: `Update ${kind}`,
+        description: `Rename a ${kind} in the schema or change its description. Use the schema field tools for ${fieldWord}.`,
+        inputSchema: { file: schemaFileArg, sheet: sheetArg, [kind]: z.string(), new_name: strictName.optional(), description: z.string().optional() },
+        write: true,
+      },
+      async (args) => {
+        const { file, sheet, new_name, description } = args as { file: string; sheet: string; new_name?: string; description?: string }
+        const name = (args as Record<string, string>)[kind]!
+        const def = await loadDefChecked(file)
+        const b = getSBlock(def, sheet, name, kind)
+        if (new_name && new_name !== name) {
+          unique(getSDef(def, sheet).blocks.map((x) => x.name), new_name, "block")
+          b.name = new_name
+        }
+        if (description !== undefined) b.description = description || undefined
+        await saveDef(file, def)
+        return { summary: `${file}: ${kind} ${b.name}`, result: schemaOutline(def) }
+      },
+    )
+    tool(
+      `schema_remove_${kind}`,
+      {
+        title: `Remove ${kind}`,
+        description: `Remove a ${kind} block from a schema. Asks for confirmation in the app.`,
+        inputSchema: { file: schemaFileArg, sheet: sheetArg, [kind]: z.string() },
+        write: true,
+        destructive: true,
+      },
+      async (args) => {
+        const { file, sheet } = args as { file: string; sheet: string }
+        const name = (args as Record<string, string>)[kind]!
+        const def = await loadDefChecked(file)
+        const b = getSBlock(def, sheet, name, kind)
+        await ask(`An MCP client wants to remove ${kind} "${name}" from ${file}`)
+        const s = getSDef(def, sheet)
+        s.blocks.splice(s.blocks.indexOf(b), 1)
+        await saveDef(file, def)
+        return { summary: `${file}: -${kind} ${name}`, result: schemaOutline(def) }
+      },
+    )
+  }
+
+  const blockArgs = { file: schemaFileArg, sheet: sheetArg, block: z.string().describe("Table or list name") }
+
+  tool(
+    "schema_add_fields",
+    {
+      title: "Add fields",
+      description: "Add fields to a table (columns) or list (item keys) in a schema. Data files are not changed.",
+      inputSchema: { ...blockArgs, fields: z.array(fieldShape).min(1), at: index.optional().describe("Zero-based position. Defaults to the end.") },
+      write: true,
+    },
+    async ({ file, sheet, block, fields, at }) => {
+      const def = await loadDefChecked(file)
+      const b = getSDef(def, sheet).blocks.find((x) => x.name === block)
+      if (!b) throw new ToolError(`No block "${block}" in sheet "${sheet}" of the schema.`)
+      const list = fieldsOf(b)
+      dupField(fields)
+      for (const f of fields) unique(list.map((x) => x.name), f.name, "field")
+      list.splice(Math.min(at ?? list.length, list.length), 0, ...fields.map((f) => toField(f)))
+      await saveDef(file, def)
+      return { summary: `${file}: +${fields.length} fields in ${block}`, result: schemaOutline(def) }
+    },
+  )
+
+  tool(
+    "schema_update_field",
+    {
+      title: "Update field",
+      description: "Change one field of a table or list in a schema: rename it, change its type or any rule. Only the properties you pass change. To clear a rule, pass an empty string for text rules or an empty array for enum and examples. Data files are not changed.",
+      inputSchema: { ...blockArgs, field: z.string().describe("Current field name"), changes: fieldShape.partial() },
+      write: true,
+    },
+    async ({ file, sheet, block, field, changes }) => {
+      const def = await loadDefChecked(file)
+      const b = getSDef(def, sheet).blocks.find((x) => x.name === block)
+      if (!b) throw new ToolError(`No block "${block}" in sheet "${sheet}" of the schema.`)
+      const list = fieldsOf(b)
+      const i = list.findIndex((f) => f.name === field)
+      if (i < 0) throw new ToolError(`No field "${field}" in ${block}. Fields: ${list.map((f) => f.name).join(", ")}.`)
+      if (changes.name && changes.name !== field) unique(list.map((f) => f.name), changes.name, "field")
+      const c = { ...changes }
+      for (const k of ["description", "pattern"] as const) if (c[k] === "") (c as Record<string, unknown>)[k] = null
+      for (const k of ["enum", "examples"] as const) if (Array.isArray(c[k]) && c[k]!.length === 0) (c as Record<string, unknown>)[k] = null
+      list[i] = toField(c as FieldInput, list[i]!)
+      await saveDef(file, def)
+      return { summary: `${file}: ${block}.${field}`, result: { field: fieldOut(list[i]!) } }
+    },
+  )
+
+  tool(
+    "schema_remove_fields",
+    {
+      title: "Remove fields",
+      description: "Remove fields from a table or list in a schema. Asks for confirmation in the app. Data files are not changed, so existing data may then fail validation.",
+      inputSchema: { ...blockArgs, fields: z.array(z.string()).min(1) },
+      write: true,
+      destructive: true,
+    },
+    async ({ file, sheet, block, fields }) => {
+      const def = await loadDefChecked(file)
+      const b = getSDef(def, sheet).blocks.find((x) => x.name === block)
+      if (!b) throw new ToolError(`No block "${block}" in sheet "${sheet}" of the schema.`)
+      const list = fieldsOf(b)
+      for (const f of fields) if (!list.some((x) => x.name === f)) throw new ToolError(`No field "${f}" in ${block}. Fields: ${list.map((x) => x.name).join(", ")}.`)
+      if (fields.length >= list.length && b.kind === "table") throw new ToolError("A table needs at least one column.")
+      await ask(`An MCP client wants to remove field(s) ${fields.join(", ")} from ${block} in ${file}`)
+      const keep = list.filter((x) => !fields.includes(x.name))
+      list.splice(0, list.length, ...keep)
+      await saveDef(file, def)
+      return { summary: `${file}: -${fields.length} fields from ${block}`, result: schemaOutline(def) }
     },
   )
 
@@ -739,7 +1043,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   }
 
   tool(
-    "import_workbook",
+    "file_import",
     {
       title: "Import workbook from disk",
       description: "Copy a sheet-json data file or schema from anywhere on disk into the workspace. Always asks for confirmation in the app, naming the path. The file is checked before it is saved.",
@@ -768,7 +1072,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "export_workbook",
+    "file_export",
     {
       title: "Export workbook to disk",
       description: "Write a workspace data file or schema to a path on disk. Always asks for confirmation in the app, naming the path (an existing file there is replaced).",
@@ -785,7 +1089,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "import_csv",
+    "data_import_csv",
     {
       title: "Import CSV as a table",
       description:
@@ -829,7 +1133,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   )
 
   tool(
-    "export_csv",
+    "data_export_csv",
     {
       title: "Export block as CSV",
       description: "Write a table (or a list as key,value rows) to a CSV file on disk. Always asks for confirmation naming the path (an existing file there is replaced).",
