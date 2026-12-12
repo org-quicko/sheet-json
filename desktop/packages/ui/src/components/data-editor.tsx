@@ -115,7 +115,32 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   const nRows = block ? rowCount(block) : 0
   const nCols = cols.length
   const isList = block?.["@entity"] === "list"
-  const tmpl = isList ? "48px minmax(160px, 280px) minmax(200px, 1fr)" : `48px repeat(${nCols}, minmax(150px, 1fr))`
+  // Column widths the user dragged, remembered per file, sheet and block. Columns never resized stay flexible.
+  const colKey = `sheet-tools:cols:${doc.file}:${sheet?.name}:${block?.name}`
+  const [widths, setWidths] = useState<number[]>([])
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(colKey) ?? "[]")
+      setWidths(Array.isArray(saved) ? saved.filter((n) => typeof n === "number") : [])
+    } catch {
+      setWidths([])
+    }
+  }, [colKey])
+  const setColWidth = (i: number, w: number | undefined) => {
+    const next = [...widths]
+    next[i] = w as number
+    setWidths(next)
+    try {
+      localStorage.setItem(colKey, JSON.stringify(next.map((n) => n ?? null)))
+    } catch {
+      /* not remembered */
+    }
+  }
+  const flexDefault = isList ? ["minmax(160px, 280px)", "minmax(200px, 1fr)"] : []
+  const minDefault = isList ? [160, 200] : []
+  const tmpl = `48px ${cols.map((_, i) => (widths[i] ? `${widths[i]}px` : (flexDefault[i] ?? "minmax(150px, 1fr)"))).join(" ")}`
+  const totalWidth = 48 + cols.reduce((sum, _, i) => sum + (widths[i] || (minDefault[i] ?? 150)), 0)
+  const headRef = useRef<HTMLDivElement>(null)
   const errs = useMemo(() => (sheet && block ? issueMap(issues, sheet.name, block.name) : new Map<string, string>()), [issues, sheet, block])
 
   const r = Math.min(doc.sel.r, Math.max(0, nRows - 1))
@@ -165,6 +190,19 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     }
     then?.()
     gridRef.current?.focus({ preventScroll: true })
+  }
+
+  /** Width that fits the header and the first few hundred values of a column. */
+  const fitWidth = (i: number): number => {
+    const ctx = document.createElement("canvas").getContext("2d")
+    if (!ctx) return 150
+    ctx.font = "13px ui-sans-serif, system-ui, sans-serif"
+    let max = ctx.measureText(isList ? (i === 0 ? "Key" : "Value") : (cols[i]?.name ?? "")).width + (isList || !cols[i]?.type ? 0 : 56)
+    for (let r = 0; r < Math.min(nRows, 300); r++) {
+      const v = cellValue(block, r, i)
+      max = Math.max(max, ctx.measureText(v === null || v === undefined ? "null" : displayValue(v)).width)
+    }
+    return Math.max(60, Math.min(600, Math.ceil(max + 28)))
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -295,23 +333,50 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
           void pasteCells(doc.file, e.clipboardData.getData("text/plain"))
         }}
       >
-        <div className="grid shrink-0 border-b border-border bg-muted" style={{ gridTemplateColumns: tmpl }} role="row">
-          <div className="border-r border-border bg-muted" />
-          {cols.map((col, i) => (
-            <div key={i} role="columnheader" className="flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold">
-              <span className="truncate">{isList ? (i === 0 ? "Key" : "Value") : col.name}</span>
-              {!isList && col.type && <Kbd>{col.type}</Kbd>}
-            </div>
-          ))}
+        <div ref={headRef} className="shrink-0 overflow-hidden border-b border-border bg-muted">
+          <div className="grid" style={{ gridTemplateColumns: tmpl, minWidth: totalWidth }} role="row">
+            <div className="border-r border-border bg-muted" />
+            {cols.map((col, i) => (
+              <div key={i} role="columnheader" className="relative flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold">
+                <span className="truncate">{isList ? (i === 0 ? "Key" : "Value") : col.name}</span>
+                {!isList && col.type && <Kbd>{col.type}</Kbd>}
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label={`Resize column ${isList ? (i === 0 ? "Key" : "Value") : col.name}`}
+                  title="Drag to resize · double-click to fit"
+                  className="absolute -right-[3px] top-0 z-10 h-full w-1.5 cursor-col-resize touch-none hover:bg-primary/50"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onDoubleClick={() => setColWidth(i, fitWidth(i))}
+                  onPointerDown={(e) => {
+                    e.preventDefault()
+                    const el = e.currentTarget
+                    el.setPointerCapture(e.pointerId)
+                    const startX = e.clientX
+                    const startW = el.parentElement!.getBoundingClientRect().width
+                    const move = (ev: PointerEvent) => setColWidth(i, Math.max(60, Math.min(2000, Math.round(startW + ev.clientX - startX))))
+                    const up = () => {
+                      el.removeEventListener("pointermove", move)
+                      el.removeEventListener("pointerup", up)
+                      el.removeEventListener("pointercancel", up)
+                    }
+                    el.addEventListener("pointermove", move)
+                    el.addEventListener("pointerup", up)
+                    el.addEventListener("pointercancel", up)
+                  }}
+                />
+              </div>
+            ))}
+          </div>
         </div>
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto" onScroll={(e) => headRef.current && (headRef.current.scrollLeft = e.currentTarget.scrollLeft)}>
           {nRows === 0 ? (
             <div className="p-10 text-center text-muted-foreground">
               {isList ? "No items yet. Press " : "No rows yet. Press "}
               <Kbd>{formatKeys("$mod+Enter")}</Kbd> to add one{isList ? "." : ", or paste from a spreadsheet."}
             </div>
           ) : (
-            <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
+            <div style={{ height: virtualizer.getTotalSize(), position: "relative", minWidth: totalWidth }}>
               {virtualizer.getVirtualItems().map((vi) => {
                 const ri = vi.index
                 return (
