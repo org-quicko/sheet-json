@@ -11,7 +11,7 @@ import {
   type WorkbookDef,
 } from "@sheet-tools/core"
 import type { Platform } from "./platform"
-import { fileKind, stripExt } from "./utils"
+import { baseName, extOf, fileKind, stripExt, toDataFileName, DATA_EXT, SCHEMA_EXT } from "./utils"
 
 export interface Selection {
   sheet: number
@@ -28,6 +28,8 @@ type HistoryEntry =
 export interface Doc {
   file: string
   kind: "schema" | "data"
+  /** A new file that has never been saved: Save asks where to put it. */
+  untitled?: boolean
   def?: WorkbookDef
   data?: WorkbookData
   error?: string
@@ -79,9 +81,16 @@ interface State {
   save(file?: string): Promise<void>
   saveAll(): Promise<void>
   exportActive(): Promise<void>
-  createSchema(name: string): Promise<void>
-  createDataFromSchema(schemaFile: string, name?: string): Promise<void>
-  importFromDisk(): Promise<void>
+  /** New untitled schema (not on disk until saved). */
+  newSchema(): void
+  /** New untitled data file shaped by a schema. */
+  newDataFromSchema(schemaFile: string): void
+  /** Open files from anywhere on disk and edit them in place. */
+  openFromDisk(): Promise<void>
+  /** Save to a new location chosen by the user; the tab follows the new file. */
+  saveAs(file?: string): Promise<boolean>
+  /** Close a tab, asking first when it has unsaved changes. */
+  requestClose(file: string): void
   deleteFile(file: string): Promise<void>
   /** Renames a workspace file (the extension is kept) and keeps its tab open. Resolves false if refused. */
   renameFile(file: string, name: string): Promise<boolean>
@@ -144,6 +153,12 @@ function serialize(doc: Doc): string {
   return ""
 }
 
+/** Workspace files are bare names; everything else (absolute paths, untitled and picker keys) lives elsewhere. */
+export const isWorkspaceKey = (key: string) => !/[\\/]/.test(key)
+export const docTitle = (key: string) => baseName(key)
+
+let untitledCount = 0
+
 export const useStore = create<State>((set, get) => {
   const patchDoc = (file: string, fn: (d: Doc) => Doc) =>
     set((s) => (s.docs[file] ? { docs: { ...s.docs, [file]: fn(s.docs[file]!) } } : s))
@@ -193,6 +208,8 @@ export const useStore = create<State>((set, get) => {
       if (!p) return
       const files = (await p.listFiles()).filter((f) => f.endsWith(".json"))
       const schemas = await loadSchemas(p, files)
+      // Schemas open from outside the workspace still validate the data that names them.
+      for (const d of Object.values(get().docs)) if (d.kind === "schema" && d.def && !isWorkspaceKey(d.file)) schemas[d.file] = d.def
       set({ files, schemas })
     },
 
@@ -201,7 +218,7 @@ export const useStore = create<State>((set, get) => {
       if (!platform) return
       await get().refreshFiles()
       for (const doc of Object.values(docs)) {
-        if (doc.dirty) continue
+        if (doc.dirty || doc.untitled || !isWorkspaceKey(doc.file)) continue
         if (!get().files.includes(doc.file)) {
           get().closeTab(doc.file)
           continue
@@ -261,15 +278,77 @@ export const useStore = create<State>((set, get) => {
       const target = file ?? active
       const doc = target ? docs[target] : undefined
       if (!platform || !doc || doc.error) return
+      if (doc.untitled) {
+        await get().saveAs(doc.file)
+        return
+      }
       try {
         const text = serialize(doc)
         await platform.writeFile(doc.file, text)
         patchDoc(doc.file, (d) => ({ ...d, dirty: false, saved: text }))
         if (doc.kind === "schema" && doc.def) set((s) => ({ schemas: { ...s.schemas, [doc.file]: doc.def! } }))
-        get().toast(`Saved ${doc.file}`)
+        get().toast(`Saved ${docTitle(doc.file)}`)
       } catch (e) {
         get().toast(`Save failed: ${(e as Error).message}`, "error")
       }
+    },
+
+    async saveAs(file) {
+      const { platform, docs, active } = get()
+      const key = file ?? active
+      const doc = key ? docs[key] : undefined
+      if (!platform || !doc || doc.error || !key) return false
+      const text = serialize(doc)
+      const wb = doc.kind === "schema" ? doc.def?.name : doc.data?.name
+      const suggested = doc.untitled ? `${(wb ?? "workbook").replace(/[^A-Za-z0-9._-]+/g, "_")}${doc.kind === "schema" ? SCHEMA_EXT : DATA_EXT}` : docTitle(key)
+      let target: string | null = null
+      try {
+        if (platform.saveAs) target = (await platform.saveAs(suggested, text))?.key ?? null
+        else {
+          // No file picker here (older browsers): save into the workspace under a name the user gives.
+          target = await new Promise<string | null>((resolve) =>
+            get().askPrompt({
+              title: "Save as",
+              label: "File name",
+              initial: stripExt(suggested),
+              confirmLabel: "Save",
+              onSubmit: async (v) => {
+                const base = stripExt(v.trim()).replace(/[^A-Za-z0-9._-]+/g, "_")
+                if (!base) return resolve(null)
+                const name = base + (doc.kind === "schema" ? SCHEMA_EXT : DATA_EXT)
+                if (get().files.includes(name) && name !== key && !window.confirm(`${name} already exists. Overwrite it?`)) return resolve(null)
+                await platform.writeFile(name, text)
+                resolve(name)
+              },
+            }),
+          )
+        }
+      } catch (e) {
+        get().toast(`Save failed: ${(e as Error).message}`, "error")
+        return false
+      }
+      if (!target) return false
+      // The tab moves to the new file (like VS Code); an already-open tab for that file is replaced.
+      set((s) => {
+        const moved: Doc = { ...s.docs[key]!, file: target!, untitled: undefined, dirty: false, saved: text }
+        const docs = { ...s.docs }
+        delete docs[key]
+        docs[target!] = moved
+        const tabs = s.tabs.map((t) => (t === key ? target! : t)).filter((t, i, all) => all.indexOf(t) === i)
+        const schemas = { ...s.schemas }
+        delete schemas[key]
+        if (moved.kind === "schema" && moved.def) schemas[target!] = moved.def
+        return { docs, tabs, schemas, active: s.active === key ? target! : s.active }
+      })
+      await get().refreshFiles()
+      get().toast(`Saved ${docTitle(target)}`)
+      return true
+    },
+
+    requestClose(file) {
+      const doc = get().docs[file]
+      if (doc?.dirty && typeof window !== "undefined" && !window.confirm(`${docTitle(file)} has unsaved changes. Close without saving?`)) return
+      get().closeTab(file)
     },
 
     async saveAll() {
@@ -284,51 +363,55 @@ export const useStore = create<State>((set, get) => {
       if (name) get().toast(`Exported ${name}`)
     },
 
-    async createSchema(rawName) {
-      const { platform } = get()
-      const name = toIdentifier(rawName)
-      if (!platform || !name) return
-      const file = `${name}.schema.json`
-      if (get().files.includes(file)) {
-        get().toast(`${file} already exists`, "error")
-        return
-      }
-      await platform.writeFile(file, workbookToJsonSchemaText(newWorkbook(name)) + "\n")
-      await get().refreshFiles()
-      await get().openFile(file)
+    newSchema() {
+      const n = ++untitledCount
+      const file = `untitled://${n}/Untitled-${n}${SCHEMA_EXT}`
+      const doc: Doc = { file, kind: "schema", untitled: true, def: newWorkbook("new_workbook"), dirty: true, saved: "", sel: emptySel(), past: [], future: [] }
+      set((s) => ({ docs: { ...s.docs, [file]: doc }, tabs: [...s.tabs, file], active: file }))
+      get().requestFocus()
     },
 
-    async createDataFromSchema(schemaFile, rawName) {
-      const { platform, schemas } = get()
-      const def = schemas[schemaFile]
-      if (!platform || !def) return
-      const base = toIdentifier(rawName ?? stripExt(schemaFile)) || def.name
-      let file = `${base}.json`
-      for (let i = 2; get().files.includes(file); i++) file = `${base}_${i}.json`
-      await platform.writeFile(file, JSON.stringify(createEmptyData(def), null, 2) + "\n")
-      await get().refreshFiles()
-      await get().openFile(file)
+    newDataFromSchema(schemaFile) {
+      const def = get().schemas[schemaFile] ?? get().docs[schemaFile]?.def
+      if (!def) return
+      const n = ++untitledCount
+      const file = `untitled://${n}/Untitled-${n}${DATA_EXT}`
+      const doc: Doc = { file, kind: "data", untitled: true, data: createEmptyData(def) as WorkbookData, dirty: true, saved: "", sel: emptySel(), past: [], future: [] }
+      set((s) => ({ docs: { ...s.docs, [file]: doc }, tabs: [...s.tabs, file], active: file }))
+      get().requestFocus()
     },
 
-    async importFromDisk() {
+    async openFromDisk() {
       const { platform } = get()
       if (!platform) return
-      const picked = await platform.openFileDialog()
-      if (!picked) return
-      let file = picked.name
-      if (!file.endsWith(".json")) file += ".json"
-      if (get().files.includes(file)) {
-        const ok = typeof window === "undefined" || window.confirm(`${file} already exists in this workspace. Overwrite it?`)
-        if (!ok) return
+      if (!platform.openFromDisk) {
+        // No file picker with in-place access here: copy the file into browser storage instead.
+        const picked = await platform.openFileDialog()
+        if (!picked) return
+        let file = picked.name.endsWith(".json") ? picked.name : `${picked.name}.json`
+        if (fileKind(file) === "data") file = toDataFileName(file)
+        if (get().files.includes(file) && !window.confirm(`${file} already exists in browser storage. Overwrite it?`)) return
+        await platform.writeFile(file, picked.text)
+        await get().refreshFiles()
+        set((s) => {
+          const docs = { ...s.docs }
+          delete docs[file]
+          return { docs }
+        })
+        await get().openFile(file)
+        return
       }
-      await platform.writeFile(file, picked.text)
-      await get().refreshFiles()
-      set((s) => {
-        const docs = { ...s.docs }
-        delete docs[file]
-        return { docs }
-      })
-      await get().openFile(file)
+      const picked = await platform.openFromDisk()
+      if (!picked?.length) return
+      for (const { key, text } of picked) {
+        if (!get().docs[key]) {
+          const doc = parseDoc(key, text)
+          set((s) => ({ docs: { ...s.docs, [key]: doc } }))
+          if (doc.kind === "schema" && doc.def) set((s) => ({ schemas: { ...s.schemas, [key]: doc.def! } }))
+        }
+        set((s) => ({ tabs: s.tabs.includes(key) ? s.tabs : [...s.tabs, key], active: key }))
+      }
+      get().requestFocus()
     },
 
     async deleteFile(file) {
@@ -342,7 +425,7 @@ export const useStore = create<State>((set, get) => {
     async renameFile(file, rawName) {
       const { platform } = get()
       if (!platform) return false
-      const ext = fileKind(file) === "schema" ? ".schema.json" : ".json"
+      const ext = extOf(file) || DATA_EXT
       const base = stripExt(rawName.trim()).replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "")
       if (!base) return false
       const name = base + ext
@@ -377,7 +460,7 @@ export const useStore = create<State>((set, get) => {
     async duplicateFile(file) {
       const { platform } = get()
       if (!platform) return
-      const ext = fileKind(file) === "schema" ? ".schema.json" : ".json"
+      const ext = extOf(file) || DATA_EXT
       const base = stripExt(file)
       let name = `${base}_copy${ext}`
       for (let i = 2; get().files.includes(name); i++) name = `${base}_copy${i}${ext}`

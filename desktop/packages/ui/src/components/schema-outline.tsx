@@ -1,3 +1,4 @@
+import { ResizeHandle, usePanelWidth } from "./resizable"
 import { useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronRight, Copy, FolderPlus, Grid2x2Plus, List, ListPlus, Pencil, Table2, Trash2, BookOpen } from "lucide-react"
 import { useStore, type Doc } from "../lib/store"
@@ -186,8 +187,10 @@ export function SchemaOutline({ doc }: { doc: Doc }) {
 
   const hdrBtn = "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5"
 
+  const panel = usePanelWidth("outline", 224, 160, 480)
   return (
-    <aside className="group/outline flex w-56 shrink-0 flex-col border-r border-border bg-surface" aria-label="Schema outline">
+    <aside className="group/outline relative flex shrink-0 flex-col border-r border-border bg-surface" style={{ width: panel.width }} aria-label="Schema outline">
+      <ResizeHandle panel={panel} edge="right" label="Resize schema outline" />
       {/* Header: workbook name with New sheet / table / list, like New File / New Folder */}
       <div
         {...rowProps({ key: wKey, kind: "workbook", si: -1, bi: -1 })}

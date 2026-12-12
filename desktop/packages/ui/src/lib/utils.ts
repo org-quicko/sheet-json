@@ -35,10 +35,4 @@ export function formatKeys(binding: string): string {
     .join(mac ? "" : "+")
 }
 
-export function fileKind(name: string): "schema" | "data" {
-  return name.endsWith(".schema.json") ? "schema" : "data"
-}
-
-export function stripExt(name: string): string {
-  return name.replace(/\.schema\.json$/, "").replace(/\.json$/, "")
-}
+export { fileKind, stripExt, extOf, baseName, toDataFileName, toSchemaFileName, DATA_EXT, SCHEMA_EXT } from "@sheet-tools/core"

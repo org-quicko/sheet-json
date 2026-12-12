@@ -52,17 +52,10 @@ export function getCommands(): Command[] {
     {
       id: "file.new-schema",
       group: "File",
-      label: "New schema…",
+      label: "New schema",
       keys: "$mod+n",
       inInput: true,
-      run: () =>
-        st().askPrompt({
-          title: "New schema",
-          label: "Workbook name",
-          initial: "my_workbook",
-          confirmLabel: "Create",
-          onSubmit: (v) => void st().createSchema(v),
-        }),
+      run: () => st().newSchema(),
     },
     {
       id: "file.new-data",
@@ -72,13 +65,14 @@ export function getCommands(): Command[] {
       inInput: true,
       run: () => {
         const doc = activeDoc()
-        const schemaFile = doc && fileKind(doc.file) === "schema" ? doc.file : Object.keys(st().schemas)[0]
-        if (!schemaFile) return st().toast("Create a schema first", "error")
-        void st().createDataFromSchema(schemaFile)
+        const schemaFile = doc && doc.kind === "schema" ? doc.file : Object.keys(st().schemas)[0]
+        if (!schemaFile) return st().toast("Create or open a schema first", "error")
+        st().newDataFromSchema(schemaFile)
       },
     },
-    { id: "file.open", group: "File", label: "Import file from disk…", keys: "$mod+o", inInput: true, run: () => st().importFromDisk() },
+    { id: "file.open", group: "File", label: "Open file…", keys: "$mod+o", inInput: true, run: () => st().openFromDisk() },
     { id: "file.save", group: "File", label: "Save", keys: "$mod+s", inInput: true, enabled: () => !!activeDoc(), run: () => commitThen(() => st().save()) },
+    { id: "file.save-as", group: "File", label: "Save as…", keys: "$mod+Shift+s", inInput: true, enabled: () => !!activeDoc(), run: () => commitThen(async () => void (await st().saveAs())) },
     { id: "file.save-all", group: "File", label: "Save all", keys: "$mod+Alt+s", inInput: true, run: () => commitThen(() => st().saveAll()) },
     { id: "file.export", group: "File", label: "Export a copy…", keys: "$mod+Shift+e", inInput: true, enabled: () => !!activeDoc(), run: () => st().exportActive() },
     {
@@ -91,7 +85,7 @@ export function getCommands(): Command[] {
       enabled: () => !!activeDoc(),
       run: () => {
         const a = st().active
-        if (a) st().closeTab(a)
+        if (a) st().requestClose(a)
       },
     },
     {

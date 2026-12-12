@@ -1,6 +1,6 @@
 import { Command } from "cmdk"
 import { FileJson, Table2, List } from "lucide-react"
-import { useStore } from "../lib/store"
+import { docTitle, useStore } from "../lib/store"
 import { enabledCommands } from "../lib/commands"
 import { formatKeys, fileKind } from "../lib/utils"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, Kbd } from "./ui"
@@ -20,8 +20,8 @@ export function CommandPalette() {
   const items = mode === "commands" ? enabledCommands() : []
   const blocks: { file: string; sheet: number; block: number; label: string; kind: "table" | "list" }[] = []
   if (mode === "goto") {
-    for (const f of files) {
-      const def = fileKind(f) === "schema" ? schemas[f] : undefined
+    for (const f of [...files, ...Object.keys(docs).filter((k) => !files.includes(k))]) {
+      const def = fileKind(f) === "schema" ? (docs[f]?.def ?? schemas[f]) : undefined
       const data = docs[f]?.data
       if (def) def.sheets.forEach((s, si) => s.blocks.forEach((b, bi) => blocks.push({ file: f, sheet: si, block: bi, label: `${s.name} › ${b.name}`, kind: b.kind })))
       if (data) data.sheets.forEach((s, si) => s.blocks.forEach((b, bi) => blocks.push({ file: f, sheet: si, block: bi, label: `${s.name} › ${b.name}`, kind: b["@entity"] })))
@@ -74,10 +74,10 @@ export function CommandPalette() {
             {mode === "goto" && (
               <>
                 <Command.Group heading="Files" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
-                  {files.map((f) => (
+                  {[...files, ...Object.keys(docs).filter((k) => !files.includes(k))].map((f) => (
                     <Command.Item key={f} value={`file ${f}`} onSelect={() => void gotoFile(f)} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 data-[selected=true]:bg-muted">
                       <FileJson className="size-3.5 text-muted-foreground" />
-                      {f}
+                      {docTitle(f)}
                     </Command.Item>
                   ))}
                 </Command.Group>

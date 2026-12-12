@@ -18,6 +18,8 @@ export function createDesktopPlatform(): Platform {
     writeFile: (n, t) => api.write(n, t),
     deleteFile: (n) => api.remove(n),
     openFileDialog: () => api.openDialog(),
+    openFromDisk: () => api.openFiles(),
+    saveAs: (n, t) => api.saveDialog(n, t),
     exportFile: (n, t) => api.exportDialog(n, t),
     chooseFolder: () => api.choose(),
     onWorkspaceChanged: (cb) => api.onChanged(cb),

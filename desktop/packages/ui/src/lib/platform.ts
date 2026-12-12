@@ -7,10 +7,19 @@ export interface Platform {
   location(): Promise<string>
   capabilities: { mcp: boolean; generators: boolean; folder: boolean }
   listFiles(): Promise<string[]>
+  /** `name` is a workspace file name, or a key returned by openFromDisk / saveAs. */
   readFile(name: string): Promise<string>
   writeFile(name: string, text: string): Promise<void>
   deleteFile(name: string): Promise<void>
-  /** Pick a file from the user's disk and return its contents. */
+  /**
+   * Open files from anywhere on disk, in place. Each key is what readFile and writeFile accept for that file
+   * (an absolute path on desktop). A file inside the workspace folder comes back under its bare name.
+   * Missing where the host cannot keep a handle to the file; the UI then copies it into the workspace.
+   */
+  openFromDisk?(): Promise<{ key: string; text: string }[] | null>
+  /** Ask where to save, write `text` there and return the key of the saved file, or null if cancelled. */
+  saveAs?(suggestedName: string, text: string): Promise<{ key: string } | null>
+  /** Pick a file from the user's disk and return its contents (a copy, not kept linked). */
   openFileDialog(): Promise<{ name: string; text: string } | null>
   /** Save a copy outside the workspace. Returns the chosen name or null if cancelled. */
   exportFile(suggestedName: string, text: string): Promise<string | null>

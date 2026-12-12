@@ -1,14 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { AlertCircle, CheckCircle2, ChevronsDown, Plus, Trash2 } from "lucide-react"
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronsDown, Check, List, Plus, Table2, Trash2 } from "lucide-react"
 import type { BlockData, BlockDef, CellIssue } from "@sheet-tools/core"
 import { useStore, type Doc } from "../lib/store"
 import { addRow, editCell, jumpToProblem, pasteCells, removeRows } from "../lib/actions"
 import { blockDefOf, cellValue, displayValue, gridCols, issueMap, rowCount, toTsv, validateWithSchemas } from "../lib/grid"
 import { cn, formatKeys } from "../lib/utils"
 import { Badge, Button, Kbd, Select } from "./ui"
+import { ContextMenu, useContextMenu } from "./context-menu"
 
 const ROW_H = 30
+
+/** Spreadsheet column label: 0 -> A, 25 -> Z, 26 -> AA. */
+function colLetter(i: number): string {
+  let n = i
+  let out = ""
+  do {
+    out = String.fromCharCode(65 + (n % 26)) + out
+    n = Math.floor(n / 26) - 1
+  } while (n >= 0)
+  return out
+}
 
 function itemType(block: BlockData, r: number, bdef: BlockDef | undefined): string | undefined {
   if (block["@entity"] !== "list" || bdef?.kind !== "list") return undefined
@@ -44,6 +56,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     editRef.current = v
     setEditingState(v)
   }
+  const { menu, open: openMenu, close: closeMenu } = useContextMenu()
   const gridRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const virtualizer = useVirtualizer({ count: nRows, getScrollElement: () => scrollRef.current, estimateSize: () => ROW_H, overscan: 12 })
@@ -135,25 +148,42 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-        <Select value={sheetIdx} onChange={(e) => setSel(doc.file, { sheet: Number(e.target.value), block: 0, r: 0, c: 0 })} aria-label="Sheet">
-          {data.sheets.map((s, i) => (
-            <option key={i} value={i}>
-              {s.name}
-            </option>
-          ))}
-        </Select>
-        <span className="text-muted-foreground">›</span>
-        <Select value={blockIdx} onChange={(e) => setSel(doc.file, { block: Number(e.target.value), r: 0, c: 0 })} aria-label="Block">
-          {sheet.blocks.map((b, i) => (
-            <option key={i} value={i}>
-              {b.name}
-            </option>
-          ))}
-        </Select>
-        <Badge>{block["@entity"]}</Badge>
-        <span className="text-muted-foreground">
-          {isList ? `${nRows} ${nRows === 1 ? "item" : "items"}` : `${nRows} rows × ${nCols} columns`}
-        </span>
+        {data.sheets.length > 1 || sheet.blocks.length === 0 ? (
+          <>
+            <Select value={sheetIdx} onChange={(e) => setSel(doc.file, { sheet: Number(e.target.value), block: 0, r: 0, c: 0 })} aria-label="Sheet" className="w-auto">
+              {data.sheets.map((s, i) => (
+                <option key={i} value={i}>
+                  {s.name}
+                </option>
+              ))}
+            </Select>
+            <span className="text-muted-foreground">›</span>
+          </>
+        ) : (
+          <span className="text-muted-foreground" title="Sheet">{sheet.name} ›</span>
+        )}
+        <button
+          type="button"
+          aria-label={`Block: ${block.name}. Switch block`}
+          aria-haspopup="menu"
+          className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+          onClick={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect()
+            openMenu(
+              { preventDefault() {}, stopPropagation() {}, clientX: rect.left, clientY: rect.bottom + 4 } as unknown as React.MouseEvent,
+              sheet.blocks.map((b, i) => ({
+                label: `${b.name}  ·  ${b["@entity"] === "list" ? "list" : "table"}`,
+                icon: i === blockIdx ? <Check className="size-3.5" /> : b["@entity"] === "list" ? <List className="size-3.5" /> : <Table2 className="size-3.5" />,
+                run: () => setSel(doc.file, { block: i, r: 0, c: 0 }),
+              })),
+            )
+          }}
+        >
+          {isList ? <List className="size-4 shrink-0 text-muted-foreground" /> : <Table2 className="size-4 shrink-0 text-muted-foreground" />}
+          <h2 className="truncate text-base font-semibold">{block.name}</h2>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+        </button>
+        <span className="text-muted-foreground">{isList ? `${nRows} ${nRows === 1 ? "item" : "items"}` : `${nRows} ${nRows === 1 ? "row" : "rows"}`}</span>
         <div className="flex-1" />
         {schemaFile ? (
           <Badge tone={issues.length ? "destructive" : "success"}>
@@ -174,8 +204,9 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
         </Button>
       </div>
 
+      <ContextMenu menu={menu} onClose={closeMenu} />
       <div className="flex items-center gap-3 border-b border-border bg-surface px-3 py-1.5">
-        <span className="w-32 shrink-0 font-mono text-xs text-muted-foreground">{nRows ? (isList ? `Item ${r + 1} · ${c === 0 ? "key" : "value"}` : `R${r + 1} · ${colName}`) : "—"}</span>
+        <span className="w-32 shrink-0 font-mono text-xs text-muted-foreground">{nRows ? (isList ? `${colLetter(c)}${r + 2} · ${c === 0 ? "key" : "value"}` : `${colLetter(c)}${r + 2} · ${colName}`) : "—"}</span>
         <input
           aria-label="Cell value"
           className="h-7 flex-1 rounded-md border border-input bg-background px-2.5 font-mono text-xs"
@@ -218,17 +249,23 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
           void pasteCells(doc.file, e.clipboardData.getData("text/plain"))
         }}
       >
-        {!isList && (
-          <div className="grid shrink-0 border-b border-border bg-muted" style={{ gridTemplateColumns: tmpl }} role="row">
-            <div className="border-r border-border" />
-            {cols.map((col, i) => (
-              <div key={i} role="columnheader" className="flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold">
-                <span className="truncate">{col.name}</span>
-                {col.type && <Kbd>{col.type}</Kbd>}
-              </div>
-            ))}
-          </div>
-        )}
+        <div className="grid shrink-0 border-b border-border bg-muted text-xs text-muted-foreground" style={{ gridTemplateColumns: tmpl }} role="row" aria-hidden>
+          <div className="border-r border-border" />
+          {cols.map((_, i) => (
+            <div key={i} className={cn("flex items-center justify-center border-r border-border py-0.5 font-medium", i === c && nRows > 0 && "bg-accent text-foreground")}>
+              {colLetter(i)}
+            </div>
+          ))}
+        </div>
+        <div className="grid shrink-0 border-b border-border bg-surface" style={{ gridTemplateColumns: tmpl }} role="row">
+          <div className="flex items-center justify-end border-r border-border bg-muted px-2 font-mono text-xs text-muted-foreground">1</div>
+          {cols.map((col, i) => (
+            <div key={i} role="columnheader" className="flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold">
+              <span className="truncate">{col.name}</span>
+              {col.type && <Kbd>{col.type}</Kbd>}
+            </div>
+          ))}
+        </div>
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
           {nRows === 0 ? (
             <div className="p-10 text-center text-muted-foreground">
@@ -247,9 +284,9 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                     className="absolute left-0 top-0 grid w-full"
                     style={{ height: ROW_H, transform: `translateY(${vi.start}px)`, gridTemplateColumns: tmpl }}
                   >
-                    <div className="group/gutter relative flex items-center justify-end border-b border-r border-border bg-surface font-mono text-xs text-muted-foreground hover:bg-muted">
+                    <div className="group/gutter relative flex items-center justify-end border-b border-r border-border bg-muted font-mono text-xs text-muted-foreground hover:bg-accent">
                       <button tabIndex={-1} className="h-full flex-1 px-2 text-right group-hover/gutter:invisible" onClick={() => setSel(doc.file, { r: ri })} aria-label={`${isList ? "Item" : "Row"} ${ri + 1}`}>
-                        {ri + 1}
+                        {ri + 2}
                       </button>
                       <button
                         tabIndex={-1}

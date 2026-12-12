@@ -44,9 +44,53 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-/** Browser implementation: workspace files live in IndexedDB. */
+const JSON_TYPES = [{ description: "JSON", accept: { "application/json": [".json"] } }]
+
+/** Browser implementation: workspace files live in IndexedDB; files opened from disk use File System Access handles. */
 export function createWebPlatform(): Platform {
+  const w = window as any
+  const hasFS = typeof w.showOpenFilePicker === "function" && typeof w.showSaveFilePicker === "function"
+  const handles = new Map<string, any>()
+  let seq = 0
+  const keyFor = (handle: any) => {
+    for (const [k, h] of handles) if (h === handle) return k
+    const k = `fs://${++seq}/${handle.name}`
+    handles.set(k, handle)
+    return k
+  }
+  const fsOnly = hasFS
+    ? {
+        async openFromDisk() {
+          try {
+            const picked: any[] = await w.showOpenFilePicker({ multiple: true, types: JSON_TYPES })
+            const out: { key: string; text: string }[] = []
+            for (const h of picked) {
+              const prior = [...handles].find(([, x]) => x === h || false)
+              const key = prior ? prior[0] : keyFor(h)
+              out.push({ key, text: await (await h.getFile()).text() })
+            }
+            return out
+          } catch (e) {
+            if ((e as Error).name === "AbortError") return null
+            throw e
+          }
+        },
+        async saveAs(suggestedName: string, text: string) {
+          try {
+            const h = await w.showSaveFilePicker({ suggestedName, types: JSON_TYPES })
+            const wr = await h.createWritable()
+            await wr.write(text)
+            await wr.close()
+            return { key: keyFor(h) }
+          } catch (e) {
+            if ((e as Error).name === "AbortError") return null
+            throw e
+          }
+        },
+      }
+    : {}
   return {
+    ...fsOnly,
     kind: "web",
     capabilities: { mcp: false, generators: false, folder: false },
     async location() {
@@ -56,11 +100,20 @@ export function createWebPlatform(): Platform {
       return ((await tx("readonly", (s) => s.getAllKeys())) as string[]).sort()
     },
     async readFile(name) {
+      const h = handles.get(name)
+      if (h) return (await h.getFile()).text()
       const v = await tx("readonly", (s) => s.get(name))
       if (typeof v !== "string") throw new Error(`File not found: ${name}`)
       return v
     },
     async writeFile(name, text) {
+      const h = handles.get(name)
+      if (h) {
+        const wr = await h.createWritable()
+        await wr.write(text)
+        await wr.close()
+        return
+      }
       await tx("readwrite", (s) => s.put(text, name))
     },
     async deleteFile(name) {

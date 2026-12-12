@@ -7,6 +7,8 @@ import {
   isWorkbookSchema,
   jsonSchemaToWorkbook,
   parseWorkbookDataText,
+  stripExt,
+  toDataFileName,
   validateWorkbook,
   workbookToJsonSchemaText,
   type BlockData,
@@ -24,7 +26,7 @@ import { parseCsv, toCsv } from "./csv.ts"
 
 /** What the MCP server needs from whoever hosts it (the desktop app, or the stdio CLI). */
 export interface McpHost {
-  /** The workspace folder: bare *.json file names only. */
+  /** The workspace folder: bare file names only: *.schema.json for schemas, *.data.json for data (plain *.json is read as data). */
   files: { list(): Promise<string[]>; read(name: string): Promise<string>; write(name: string, text: string): Promise<void>; remove(name: string): Promise<void> }
   /** Files elsewhere on disk, by absolute path. Only used after `confirm` approves the exact path. */
   external: { read(path: string): Promise<string>; write(path: string, text: string): Promise<void> }
@@ -66,7 +68,7 @@ const portable = (n: string) => n.replace(/[^A-Za-z0-9._-]+/g, "_")
 /** Tools come in three groups, shown in their prefix: file_* (workspace files), schema_* (schema definitions) and data_* (data documents). */
 const GROUPS: Record<string, string> = { file: "Files: ", schema: "Schema: ", data: "Data: " }
 
-const fileArg = z.string().describe("Data file in the workspace, e.g. report.json")
+const fileArg = z.string().describe("Data file in the workspace, e.g. report.data.json")
 const sheetArg = z.string().describe("Sheet name")
 const strictName = z.string().trim().min(1).max(200)
 const index = z.number().int().min(0)
@@ -183,7 +185,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
   // ---------- workbooks and files ----------
   tool(
     "file_list",
-    { title: "List workbooks", description: "List the schema (*.schema.json) and data (*.json) files in the Sheet Tools workspace, each with its workbook name and an outline.", inputSchema: {} },
+    { title: "List workbooks", description: "List the schema (*.schema.json) and data (*.data.json) files in the Sheet Tools workspace, each with its workbook name and an outline.", inputSchema: {} },
     async () => {
       const files = await host.files.list()
       const out = []
@@ -213,22 +215,23 @@ export function createSheetToolsServer(host: McpHost): McpServer {
       title: "Create workbook",
       description: "Create a data file. Give schema_file to create it from a schema (headers and empty blocks), otherwise it starts with the sheet names you list (or none). Asks for confirmation before overwriting.",
       inputSchema: {
-        file: fileArg.describe("New data file name, ending .json (not .schema.json)"),
-        name: strictName.optional().describe("Workbook name. Defaults to the file name without .json."),
+        file: fileArg.describe("New data file name. Saved as *.data.json (a missing or plain .json ending is replaced)."),
+        name: strictName.optional().describe("Workbook name. Defaults to the file name without its extension."),
         sheets: z.array(strictName).optional().describe("Empty sheets to create (ignored with schema_file)"),
         schema_file: z.string().optional().describe("Schema file to create the data from"),
       },
       write: true,
     },
-    async ({ file, name, sheets, schema_file }) => {
-      if (isSchemaFile(file)) throw new ToolError("file must be a data file (not *.schema.json)")
+    async ({ file: given, name, sheets, schema_file }) => {
+      if (isSchemaFile(given)) throw new ToolError("file must be a data file (not *.schema.json)")
+      const file = toDataFileName(given)
       let data: WorkbookData
       if (schema_file) {
         const def = await loadSchemaFile(schema_file)
         data = createEmptyData(def) as WorkbookData
         if (name) data.name = name
       } else {
-        data = { "@entity": "workbook", name: name ?? file.replace(/\.json$/, ""), sheets: (sheets ?? []).map((s) => ({ "@entity": "sheet" as const, name: s, blocks: [] })) }
+        data = { "@entity": "workbook", name: name ?? stripExt(file), sheets: (sheets ?? []).map((s) => ({ "@entity": "sheet" as const, name: s, blocks: [] })) }
       }
       await writeFile(file, JSON.stringify(data, null, 2) + "\n")
       return { summary: `created ${file}`, result: { file, ...outline(data) } }
@@ -1064,7 +1067,7 @@ export function createSheetToolsServer(host: McpHost): McpServer {
       let name: string
       if (schema) name = jsonSchemaToWorkbook(json).name
       else name = parseWorkbookDataText(raw).name
-      const target = file ?? `${portable(name)}${schema ? ".schema.json" : ".json"}`
+      const target = file ?? `${portable(name)}${schema ? ".schema.json" : ".data.json"}`
       if (schema !== isSchemaFile(target)) throw new ToolError(schema ? "A schema must be saved as *.schema.json." : "Data files must not end in .schema.json.")
       await writeFile(target, JSON.stringify(json, null, 2) + "\n")
       return { summary: `imported ${basename(path)} as ${target}`, result: { file: target, kind: schema ? "schema" : "data", workbook: name } }
@@ -1104,16 +1107,17 @@ export function createSheetToolsServer(host: McpHost): McpServer {
       },
       write: true,
     },
-    async ({ path, file, sheet, table, has_header, replace }) => {
+    async ({ path, file: given, sheet, table, has_header, replace }) => {
       absolute(path)
-      if (isSchemaFile(file)) throw new ToolError("file must be a data file (not *.schema.json)")
+      if (isSchemaFile(given)) throw new ToolError("file must be a data file (not *.schema.json)")
+      const file = toDataFileName(given)
       await ask(`An MCP client wants to read ${path}`, `It will be imported as table "${table}" in ${file}.`)
       const grid = parseCsv(await host.external.read(path))
       if (!grid.length) throw new ToolError("The CSV file is empty.")
       const header = has_header ? grid[0]!.map((h, i) => h.trim() || `column_${i + 1}`) : grid[0]!.map((_, i) => `column_${i + 1}`)
       unique(header, header.find((h, i) => header.indexOf(h) !== i) ?? "\0", "column")
       const body = has_header ? grid.slice(1) : grid
-      const data: WorkbookData = (await exists(file)) ? await loadData(file) : { "@entity": "workbook", name: file.replace(/\.json$/, ""), sheets: [] }
+      const data: WorkbookData = (await exists(file)) ? await loadData(file) : { "@entity": "workbook", name: stripExt(file), sheets: [] }
       let s = data.sheets.find((x) => x.name === sheet)
       if (!s) data.sheets.push((s = { "@entity": "sheet", name: sheet, blocks: [] }))
       const old = s.blocks.findIndex((b) => b.name === table)

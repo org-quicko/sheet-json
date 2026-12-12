@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react"
 import { tinykeys } from "tinykeys"
-import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, Moon, PanelLeft, Pencil, Search, Sun, Trash2, Upload, X } from "lucide-react"
-import { useStore } from "../lib/store"
+import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, FolderCog, Moon, PanelLeft, Pencil, Search, Sun, Trash2, X } from "lucide-react"
+import { docTitle, useStore } from "../lib/store"
 import { usePlatform } from "../lib/platform"
 import { getCommands } from "../lib/commands"
 import { validateWithSchemas } from "../lib/grid"
-import { cn, fileKind, formatKeys, isMac, isTypingTarget, stripExt } from "../lib/utils"
+import { cn, DATA_EXT, extOf, fileKind, formatKeys, isMac, isTypingTarget, stripExt } from "../lib/utils"
 import { Button, Kbd } from "./ui"
 import { CommandPalette } from "./command-palette"
 import { ShortcutsDialog } from "./shortcuts-dialog"
@@ -14,6 +14,7 @@ import { SchemaEditor } from "./schema-editor"
 import { DataEditor } from "./data-editor"
 import { ProblemsPanel } from "./problems-panel"
 import { McpCard } from "./mcp-card"
+import { ResizeHandle, usePanelWidth } from "./resizable"
 import { ContextMenu, useContextMenu, type MenuItem } from "./context-menu"
 import { InlineRename } from "./inline-rename"
 
@@ -80,13 +81,13 @@ function Sidebar() {
   const renameFile = useStore((s) => s.renameFile)
   const duplicateFile = useStore((s) => s.duplicateFile)
   const deleteFile = useStore((s) => s.deleteFile)
-  const createDataFromSchema = useStore((s) => s.createDataFromSchema)
+  const newDataFromSchema = useStore((s) => s.newDataFromSchema)
   const { menu, open, close } = useContextMenu()
   const [renaming, setRenaming] = useState<string | null>(null)
   const schemas = files.filter((f) => fileKind(f) === "schema")
   const data = files.filter((f) => fileKind(f) === "data")
   const run = (id: string) => getCommands().find((c) => c.id === id)?.run()
-  const ext = (f: string) => (fileKind(f) === "schema" ? ".schema.json" : ".json")
+  const ext = (f: string) => extOf(f) || DATA_EXT
   const taken = (f: string, typed: string) => {
     const name = stripExt(typed).replace(/[^A-Za-z0-9._-]+/g, "_") + ext(f)
     return name !== f && files.includes(name) ? `${name} already exists` : null
@@ -96,7 +97,7 @@ function Sidebar() {
   }
   const fileMenu = (f: string): MenuItem[] => [
     { label: "Open", icon: <FolderOpen />, run: () => void openFile(f) },
-    ...(fileKind(f) === "schema" ? [{ label: "New data file from this schema", icon: <FilePlus2 />, run: () => void createDataFromSchema(f) } as MenuItem] : []),
+    ...(fileKind(f) === "schema" ? [{ label: "New data file from this schema", icon: <FilePlus2 />, run: () => newDataFromSchema(f) } as MenuItem] : []),
     "separator",
     { label: "Rename", icon: <Pencil />, keys: "F2", run: () => setRenaming(f) },
     { label: "Duplicate", icon: <Copy />, run: () => void duplicateFile(f) },
@@ -153,17 +154,22 @@ function Sidebar() {
       {docs[f]?.dirty && !renaming && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}
     </div>
   )
+  const panel = usePanelWidth("explorer", 240, 160, 520)
   return (
-    <aside className="group/explorer flex w-60 shrink-0 flex-col border-r border-border bg-surface" aria-label="Explorer">
+    <aside className="group/explorer relative flex shrink-0 flex-col border-r border-border bg-surface" style={{ width: panel.width }} aria-label="Explorer">
+      <ResizeHandle panel={panel} edge="right" label="Resize explorer" />
       <div className="flex items-center gap-1 px-3 py-2">
         <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
         <span className="flex opacity-50 transition-opacity group-focus-within/explorer:opacity-100 group-hover/explorer:opacity-100">
           <Button variant="ghost" size="icon" className="size-6" aria-label="New schema" title={`New schema (${formatKeys("$mod+n")})`} onClick={() => run("file.new-schema")}>
             <FilePlus2 />
           </Button>
+          <Button variant="ghost" size="icon" className="size-6" aria-label="Open file" title={`Open file (${formatKeys("$mod+o")})`} onClick={() => run("file.open")}>
+            <FolderOpen />
+          </Button>
           {platform.chooseFolder && (
-            <Button variant="ghost" size="icon" className="size-6" aria-label="Choose workspace folder" onClick={async () => (await platform.chooseFolder!()) && (await useStore.getState().init(platform))}>
-              <FolderOpen />
+            <Button variant="ghost" size="icon" className="size-6" aria-label="Choose workspace folder" title="Choose workspace folder" onClick={async () => (await platform.chooseFolder!()) && (await useStore.getState().init(platform))}>
+              <FolderCog />
             </Button>
           )}
         </span>
@@ -173,7 +179,7 @@ function Sidebar() {
         onContextMenu={(e) =>
           open(e, [
             { label: "New schema", icon: <FilePlus2 />, keys: "$mod+n", run: () => run("file.new-schema") },
-            { label: "Import file…", icon: <Upload />, keys: "$mod+o", run: () => run("file.open") },
+            { label: "Open file…", icon: <FolderOpen />, keys: "$mod+o", run: () => run("file.open") },
           ])
         }
       >
@@ -194,7 +200,7 @@ function Tabs() {
   const tabs = useStore((s) => s.tabs)
   const docs = useStore((s) => s.docs)
   const active = useStore((s) => s.active)
-  const closeTab = useStore((s) => s.closeTab)
+  const requestClose = useStore((s) => s.requestClose)
   if (!tabs.length) return null
   return (
     <div role="tablist" className="flex h-9 shrink-0 overflow-x-auto border-b border-border bg-surface">
@@ -205,11 +211,11 @@ function Tabs() {
           aria-selected={t === active}
           className={cn("group flex shrink-0 items-center gap-2 border-r border-border border-b-2 border-b-transparent px-3 text-muted-foreground", t === active && "border-b-ring bg-background text-foreground")}
         >
-          <button className="py-2" onClick={() => useStore.setState({ active: t })}>
-            {t}
+          <button className="py-2" title={t.startsWith("untitled://") ? undefined : t} onClick={() => useStore.setState({ active: t })}>
+            {docTitle(t)}
             {docs[t]?.dirty && <span className="ml-1.5 inline-block size-1.5 rounded-full bg-ring align-middle" />}
           </button>
-          <button aria-label={`Close ${t}`} className="rounded p-0.5 opacity-60 hover:bg-muted hover:opacity-100" onClick={() => closeTab(t)}>
+          <button aria-label={`Close ${docTitle(t)}`} className="rounded p-0.5 opacity-60 hover:bg-muted hover:opacity-100" onClick={() => requestClose(t)}>
             <X className="size-3.5" />
           </button>
         </div>
@@ -235,7 +241,7 @@ function Welcome() {
   const run = (id: string) => getCommands().find((c) => c.id === id)?.run()
   const rows: [string, string, string][] = [
     ["New schema", "file.new-schema", "$mod+n"],
-    ["Import a file from disk", "file.open", "$mod+o"],
+    ["Open a file from disk", "file.open", "$mod+o"],
     ["Command palette", "palette", "$mod+k"],
     ["Go to file or block", "goto", "$mod+p"],
     ["Keyboard shortcuts", "help", "?"],
@@ -263,7 +269,7 @@ function StatusBar() {
   const result = useMemo(() => (doc?.data ? validateWithSchemas(doc.data, schemas) : null), [doc?.data, schemas])
   return (
     <footer className="flex h-6.5 shrink-0 items-center gap-4 border-t border-border bg-surface px-3 text-xs text-muted-foreground">
-      <span>{active ?? "No file open"}</span>
+      <span>{active ? (active.startsWith("untitled://") ? docTitle(active) : active) : "No file open"}</span>
       {doc?.error && <span className="text-destructive">Cannot parse file</span>}
       {result && (
         <button onClick={toggleProblems} className={cn("flex items-center gap-1", result.issues.length ? "text-destructive" : "text-success")}>

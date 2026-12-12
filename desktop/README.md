@@ -31,7 +31,7 @@ Set `SHEET_TOOLS_WORKSPACE=/some/folder` to point the desktop app at a different
 
 ## Files
 
-Schemas are saved as sheet-json JSON Schema files named `<workbook>.schema.json`; every other `.json` file is a data
+Schemas are saved as sheet-json JSON Schema files named `<workbook>.schema.json`; data files are named `<name>.data.json` (a plain `.json` still opens as data). Use **Open file…** (Ctrl/Cmd+O) to open any schema or data file from disk and **Save** / **Save as…** (Ctrl/Cmd+Shift+S) to write it back; new files stay untitled until saved. Side panels resize by dragging their edge (double-click to reset). Every other `.json` file is a data
 workbook. A data file is validated against the schema whose workbook `name` matches. The JSON Schema output is the same
 shape as the existing Sheet Tools site produces, so files are interchangeable.
 

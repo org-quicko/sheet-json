@@ -1,3 +1,4 @@
+import { ResizeHandle, usePanelWidth } from "./resizable"
 import { useMemo } from "react"
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from "lucide-react"
 import { workbookToJsonSchema, workbookToJsonSchemaText, FIELD_TYPES, type BlockDef, type FieldDef, type FieldType } from "@sheet-tools/core"
@@ -86,6 +87,7 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
     else if (e.key === "Delete" || e.key === "Backspace") (e.preventDefault(), deleteField(doc.file))
     else if (e.key === "F2" || e.key === "Enter") (e.preventDefault(), document.getElementById("field-name")?.focus())
   }
+  const detailsPanel = usePanelWidth("details", 380, 280, 640)
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -165,7 +167,8 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
       </section>
 
       {/* Detail + preview */}
-      <aside className="flex w-[380px] shrink-0 flex-col border-l border-border">
+      <aside className="relative flex shrink-0 flex-col border-l border-border" style={{ width: detailsPanel.width }}>
+        <ResizeHandle panel={detailsPanel} edge="left" label="Resize field details" />
         <div className="border-b border-border px-3 py-2 font-semibold">Field details</div>
         {field ? (
           <div className="grid grid-cols-2 gap-3 border-b border-border p-3">
