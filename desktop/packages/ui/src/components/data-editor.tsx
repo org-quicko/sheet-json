@@ -220,8 +220,6 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   }
 
   const selRange = { r1: r, c1: c, r2: r, c2: c }
-  const cellErr = errs.get(`${r}:${c}`)
-  const colName = cols[c]?.name ?? ""
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -271,24 +269,6 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
       </div>
 
       <ContextMenu menu={menu} onClose={closeMenu} />
-      <div className="flex items-center gap-3 border-b border-border bg-surface px-3 py-1.5">
-        <span className="w-32 shrink-0 font-mono text-xs text-muted-foreground">{nRows ? (isList ? `Item ${r + 1} · ${c === 0 ? "key" : "value"}` : `Row ${r + 1} · ${colName}`) : "—"}</span>
-        <input
-          aria-label="Cell value"
-          className="h-7 flex-1 rounded-md border border-input bg-background px-2.5 font-mono text-xs"
-          disabled={!nRows}
-          value={editing ? editing.value : displayValue(cellValue(block, r, c))}
-          onFocus={() => nRows && !editing && startEdit()}
-          onChange={(e) => setEditing({ r, c, value: e.target.value })}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") (e.preventDefault(), commit(() => move(1, 0)))
-            else if (e.key === "Escape") (e.preventDefault(), setEditing(null), gridRef.current?.focus())
-          }}
-          onBlur={() => editing && commit()}
-        />
-        {cellErr && <span className="shrink-0 text-destructive">{cellErr}</span>}
-      </div>
-
       <div
         ref={gridRef}
         tabIndex={0}
