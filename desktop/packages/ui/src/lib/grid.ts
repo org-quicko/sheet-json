@@ -78,7 +78,10 @@ export function setCell(block: BlockData, def: BlockDef | undefined, r: number, 
   const item = block.items[r]
   if (!item) return
   const [key, value] = Object.entries(item)[0] ?? ["", null]
-  if (c === 0) block.items[r] = { [text.trim()]: value as CellValue }
+  if (c === 0) {
+    if (text.trim()) block.items[r] = { [text.trim()]: value as CellValue }
+    return
+  }
   else block.items[r] = { [key]: coerceInput(text, listRule(def, key)) }
 }
 

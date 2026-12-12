@@ -93,17 +93,6 @@ function SheetTabs({ doc }: { doc: Doc }) {
   )
 }
 
-/** Spreadsheet column label: 0 -> A, 25 -> Z, 26 -> AA. */
-function colLetter(i: number): string {
-  let n = i
-  let out = ""
-  do {
-    out = String.fromCharCode(65 + (n % 26)) + out
-    n = Math.floor(n / 26) - 1
-  } while (n >= 0)
-  return out
-}
-
 function itemType(block: BlockData, r: number, bdef: BlockDef | undefined): string | undefined {
   if (block["@entity"] !== "list" || bdef?.kind !== "list") return undefined
   const key = Object.keys(block.items[r] ?? {})[0]
@@ -283,7 +272,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
 
       <ContextMenu menu={menu} onClose={closeMenu} />
       <div className="flex items-center gap-3 border-b border-border bg-surface px-3 py-1.5">
-        <span className="w-32 shrink-0 font-mono text-xs text-muted-foreground">{nRows ? (isList ? `${colLetter(c)}${r + 2} · ${c === 0 ? "key" : "value"}` : `${colLetter(c)}${r + 2} · ${colName}`) : "—"}</span>
+        <span className="w-32 shrink-0 font-mono text-xs text-muted-foreground">{nRows ? (isList ? `Item ${r + 1} · ${c === 0 ? "key" : "value"}` : `Row ${r + 1} · ${colName}`) : "—"}</span>
         <input
           aria-label="Cell value"
           className="h-7 flex-1 rounded-md border border-input bg-background px-2.5 font-mono text-xs"
@@ -326,20 +315,12 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
           void pasteCells(doc.file, e.clipboardData.getData("text/plain"))
         }}
       >
-        <div className="grid shrink-0 border-b border-border bg-muted text-xs text-muted-foreground" style={{ gridTemplateColumns: tmpl }} role="row" aria-hidden>
-          <div className="border-r border-border" />
-          {cols.map((_, i) => (
-            <div key={i} className={cn("flex items-center justify-center border-r border-border py-0.5 font-medium", i === c && nRows > 0 && "bg-accent text-foreground")}>
-              {colLetter(i)}
-            </div>
-          ))}
-        </div>
-        <div className="grid shrink-0 border-b border-border bg-surface" style={{ gridTemplateColumns: tmpl }} role="row">
-          <div className="flex items-center justify-end border-r border-border bg-muted px-2 font-mono text-xs text-muted-foreground">1</div>
+        <div className="grid shrink-0 border-b border-border bg-muted" style={{ gridTemplateColumns: tmpl }} role="row">
+          <div className="border-r border-border bg-muted" />
           {cols.map((col, i) => (
             <div key={i} role="columnheader" className="flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold">
-              <span className="truncate">{col.name}</span>
-              {col.type && <Kbd>{col.type}</Kbd>}
+              <span className="truncate">{isList ? (i === 0 ? "Key" : "Value") : col.name}</span>
+              {!isList && col.type && <Kbd>{col.type}</Kbd>}
             </div>
           ))}
         </div>
@@ -363,7 +344,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                   >
                     <div className="group/gutter relative flex items-center justify-end border-b border-r border-border bg-muted font-mono text-xs text-muted-foreground hover:bg-accent">
                       <button tabIndex={-1} className="h-full flex-1 px-2 text-right group-hover/gutter:invisible" onClick={() => setSel(doc.file, { r: ri })} aria-label={`${isList ? "Item" : "Row"} ${ri + 1}`}>
-                        {ri + 2}
+                        {ri + 1}
                       </button>
                       <button
                         tabIndex={-1}
