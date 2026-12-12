@@ -1,6 +1,6 @@
 import { ResizeHandle, usePanelWidth } from "./resizable"
 import { useMemo } from "react"
-import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Copy, Plus, Trash2, X } from "lucide-react"
 import { workbookToJsonSchema, workbookToJsonSchemaText, FIELD_TYPES, type BlockDef, type FieldDef, type FieldType } from "@sheet-tools/core"
 import { useStore, type Doc } from "../lib/store"
 import { addField, deleteField, duplicateField, moveField } from "../lib/actions"
@@ -85,9 +85,11 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
     if (e.key === "ArrowDown") (e.preventDefault(), setSel(doc.file, { field: Math.min(fields.length - 1, fieldIdx + 1) }))
     else if (e.key === "ArrowUp") (e.preventDefault(), setSel(doc.file, { field: Math.max(0, fieldIdx - 1) }))
     else if (e.key === "Delete" || e.key === "Backspace") (e.preventDefault(), deleteField(doc.file))
-    else if (e.key === "F2" || e.key === "Enter") (e.preventDefault(), document.getElementById("field-name")?.focus())
+    else if (e.key === "F2" || e.key === "Enter") (e.preventDefault(), setDetails(true), requestAnimationFrame(() => document.getElementById("field-name")?.focus()))
   }
   const detailsPanel = usePanelWidth("details", 380, 280, 640)
+  const detailsOpen = useStore((s) => s.details)
+  const setDetails = useStore((s) => s.setDetails)
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -117,7 +119,7 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
                   role="option"
                   aria-selected={i === fieldIdx}
                   tabIndex={i === fieldIdx ? 0 : -1}
-                  onClick={() => setSel(doc.file, { field: i })}
+                  onClick={() => (setSel(doc.file, { field: i }), setDetails(true))}
                   onFocus={() => i !== fieldIdx && setSel(doc.file, { field: i })}
                   className={cn("group/row grid cursor-default grid-cols-[1.4fr_.8fr_.5fr_2fr_auto] items-center gap-3 border-b border-border px-3 py-1.5", i === fieldIdx && "bg-accent shadow-[inset_2px_0_0_var(--ring)]")}
                 >
@@ -167,9 +169,15 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
       </section>
 
       {/* Detail + preview */}
-      <aside className="relative flex shrink-0 flex-col border-l border-border" style={{ width: detailsPanel.width }}>
+      {detailsOpen && (
+      <aside className="relative flex shrink-0 flex-col border-l border-border" style={{ width: detailsPanel.width }} aria-label="Field details">
         <ResizeHandle panel={detailsPanel} edge="left" label="Resize field details" />
-        <div className="border-b border-border px-3 py-2 font-semibold">Field details</div>
+        <div className="flex items-center justify-between border-b border-border py-1.5 pl-3 pr-1.5 font-semibold">
+          Field details
+          <Button variant="ghost" size="icon" className="size-6" aria-label="Close field details" title={`Close (${formatKeys("$mod+Alt+b")})`} onClick={() => setDetails(false)}>
+            <X />
+          </Button>
+        </div>
         {field ? (
           <div className="grid grid-cols-2 gap-3 border-b border-border p-3">
             <Field label="Name">
@@ -261,6 +269,7 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
         </div>
         <pre className="m-0 flex-1 overflow-auto p-3 font-mono text-xs leading-relaxed">{highlight(preview)}</pre>
       </aside>
+      )}
     </div>
   )
 }

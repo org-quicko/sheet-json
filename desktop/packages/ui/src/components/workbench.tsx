@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { tinykeys } from "tinykeys"
-import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, FolderCog, Moon, PanelLeft, Pencil, Search, Sun, Trash2, X } from "lucide-react"
+import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, FolderCog, Moon, PanelLeft, PanelRight, Pencil, Search, Sun, Trash2, X } from "lucide-react"
 import { docTitle, useStore } from "../lib/store"
 import { usePlatform } from "../lib/platform"
 import { getCommands } from "../lib/commands"
@@ -42,6 +42,9 @@ function Titlebar() {
   const theme = useStore((s) => s.theme)
   const setTheme = useStore((s) => s.setTheme)
   const toggleSidebar = useStore((s) => s.toggleSidebar)
+  const toggleDetails = useStore((s) => s.toggleDetails)
+  const details = useStore((s) => s.details)
+  const hasSchemaOpen = useStore((s) => (s.active ? s.docs[s.active]?.kind === "schema" : false))
   const setPalette = useStore((s) => s.setPalette)
   const inset = platform.kind === "desktop" && isMac
   return (
@@ -68,6 +71,11 @@ function Titlebar() {
       <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle theme" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
         {theme === "dark" ? <Sun /> : <Moon />}
       </Button>
+      {hasSchemaOpen && (
+        <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle field details" aria-pressed={details} title={`Toggle field details (${formatKeys("$mod+Alt+b")})`} onClick={toggleDetails}>
+          <PanelRight />
+        </Button>
+      )}
     </header>
   )
 }

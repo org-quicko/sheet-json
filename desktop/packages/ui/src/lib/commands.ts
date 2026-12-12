@@ -174,6 +174,7 @@ export function getCommands(): Command[] {
         st().toast("Claude Desktop config copied")
       },
     },
+    { id: "view.details", group: "View", label: "Toggle field details panel", keys: "$mod+Alt+b", inInput: true, run: () => st().toggleDetails() },
     { id: "view.sidebar", group: "View", label: "Toggle sidebar", keys: "$mod+b", inInput: true, run: () => st().toggleSidebar() },
     { id: "view.problems", group: "View", label: "Toggle problems panel", keys: "$mod+j", inInput: true, run: () => st().toggleProblems() },
     { id: "view.next-tab", group: "View", label: "Next tab", keys: "$mod+Alt+ArrowRight", inInput: true, run: () => st().cycleTab(1) },

@@ -67,6 +67,8 @@ interface State {
   palette: PaletteMode
   help: boolean
   sidebar: boolean
+  /** The field details panel on the right (like VS Code's secondary side bar). */
+  details: boolean
   problems: boolean
   theme: "dark" | "light" | "system"
   toasts: Toast[]
@@ -106,6 +108,8 @@ interface State {
   setPalette(mode: PaletteMode): void
   setHelp(v: boolean): void
   toggleSidebar(): void
+  setDetails(open: boolean): void
+  toggleDetails(): void
   toggleProblems(): void
   setTheme(t: "dark" | "light" | "system"): void
   toast(message: string, tone?: "info" | "error"): void
@@ -193,6 +197,7 @@ export const useStore = create<State>((set, get) => {
     palette: "closed",
     help: false,
     sidebar: true,
+    details: false,
     problems: true,
     theme: loadTheme(),
     toasts: [],
@@ -530,6 +535,8 @@ export const useStore = create<State>((set, get) => {
     setPalette: (palette) => set({ palette }),
     setHelp: (help) => set({ help }),
     toggleSidebar: () => set((s) => ({ sidebar: !s.sidebar })),
+    setDetails: (details) => set({ details }),
+    toggleDetails: () => set((s) => ({ details: !s.details })),
     toggleProblems: () => set((s) => ({ problems: !s.problems })),
     setTheme(theme) {
       applyTheme(theme)
