@@ -7,7 +7,7 @@ import { blockDefOf, issueMap } from "#lib/workbook"
 import { jumpToProblem } from "#lib/problems"
 import { cn } from "#lib/utils"
 import { Badge, Button, Kbd } from "#components/ui"
-import { BlockBreadcrumb } from "#components/block-breadcrumb"
+import { BlockTitle } from "#components/block-title"
 import { ContextMenu, useContextMenu, type MenuItem } from "#components/context-menu"
 import { clearRange, copyCell, editCell, editHeader, pasteCells, promptAddBlock, selectedRect } from "../actions"
 import { changeColumnType, populateListKeys } from "../api/schema-sync"
@@ -203,7 +203,7 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         {doc.standalone ? (
           // Sheets and blocks are navigated from the Explorer.
-          <BlockBreadcrumb file={doc.file} sheet={sheet.name} block={block.name} kind={isList ? "list" : "table"} />
+          <BlockTitle name={block.name} kind={isList ? "list" : "table"} />
         ) : (
         <button
           type="button"

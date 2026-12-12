@@ -1,4 +1,4 @@
-import { BlockBreadcrumb } from "#components/block-breadcrumb"
+import { BlockTitle } from "#components/block-title"
 import { useModeler } from "#stores/modeler"
 import { blockDefOf } from "#lib/workbook"
 import { Badge } from "#components/ui"
@@ -14,7 +14,7 @@ export function SchemaView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-        <BlockBreadcrumb file={schema.file} sheet={sel.sheet} block={block.name} kind={block.kind} />
+        <BlockTitle name={block.name} kind={block.kind} />
         <Badge>{block.kind}</Badge>
         <span className="text-muted-foreground">{fields.length} {fields.length === 1 ? "field" : "fields"}</span>
       </div>
