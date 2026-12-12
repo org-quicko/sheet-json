@@ -182,4 +182,48 @@ describe("data-first sync", () => {
     const plain = text.replace('["string","null"]', '"string"')
     expect((jsonSchemaToWorkbook(JSON.parse(plain)).sheets[0]!.blocks[0] as any).items[0].required).toBeUndefined()
   })
+
+  describe("model changes carry data along", () => {
+    const def: WorkbookDef = {
+      name: "w",
+      sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [{ name: "a", type: "string" }, { name: "b", type: "string" }] }, { kind: "list", name: "l", items: [{ name: "k", type: "string" }] }] }],
+    }
+    const data = (): any => ({
+      name: "w",
+      "@entity": "workbook",
+      sheets: [{ name: "s", "@entity": "sheet", blocks: [{ name: "t", "@entity": "table", header: ["a", "b"], rows: [["1", "x"], ["oops", null]] }, { name: "l", "@entity": "list", items: [{ k: "7" }] }] }],
+    })
+
+    it("renames a field in the model and in every data file", async () => {
+      const { applyOp } = await import("../src")
+      const r = applyOp(def, [data(), data()], { t: "updateField", sheet: "s", block: "t", field: "a", patch: { name: "alpha" } })
+      expect((r.def.sheets[0]!.blocks[0] as any).columns[0].name).toBe("alpha")
+      expect(r.datas.every((d) => (d.sheets[0]!.blocks[0] as any).header[0] === "alpha")).toBe(true)
+      expect(r.impacts[0]!.carried).toBe(2)
+    })
+
+    it("converts values on a type change and counts what cannot be converted", async () => {
+      const { applyOp } = await import("../src")
+      const r = applyOp(def, [data()], { t: "updateField", sheet: "s", block: "t", field: "a", patch: { type: "integer" } })
+      expect((r.datas[0]!.sheets[0]!.blocks[0] as any).rows).toEqual([[1, "x"], ["oops", null]])
+      expect(r.impacts[0]).toEqual({ carried: 1, lost: 0, unconverted: 1 })
+    })
+
+    it("counts the values a removal deletes, and adds new fields as empty cells", async () => {
+      const { applyOp } = await import("../src")
+      const removed = applyOp(def, [data()], { t: "removeField", sheet: "s", block: "t", field: "b" })
+      expect((removed.datas[0]!.sheets[0]!.blocks[0] as any).header).toEqual(["a"])
+      expect(removed.impacts[0]!.lost).toBe(1)
+      const added = applyOp(def, [data()], { t: "addField", sheet: "s", block: "t", field: { name: "c", type: "number" } })
+      expect((added.datas[0]!.sheets[0]!.blocks[0] as any).rows[0]).toEqual(["1", "x", null])
+      const list = applyOp(def, [data()], { t: "updateField", sheet: "s", block: "l", field: "k", patch: { name: "key" } })
+      expect((list.datas[0]!.sheets[0]!.blocks[1] as any).items).toEqual([{ key: "7" }])
+    })
+
+    it("refuses an op that does not apply", async () => {
+      const { opError } = await import("../src")
+      expect(opError(def, { t: "addField", sheet: "s", block: "t", field: { name: "a", type: "string" } })).toMatch(/already exists/)
+      expect(opError(def, { t: "removeBlock", sheet: "s", block: "nope" })).toMatch(/no block/)
+    })
+  })
 })

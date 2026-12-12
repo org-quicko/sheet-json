@@ -67,38 +67,7 @@ export function listRule(def: BlockDef | undefined, key: string): FieldDef | und
   return rule && { ...rule, required: undefined }
 }
 
-/** Converts one value to a column type where that is unambiguous. Returns `ok: false` and the value unchanged when it cannot be. */
-export function convertValue(v: CellValue | undefined, type: FieldType): { value: CellValue; ok: boolean } {
-  if (v === null || v === undefined) return { value: null, ok: true }
-  const asText = typeof v === "string" ? v.trim() : undefined
-  switch (type) {
-    case "string":
-      return { value: typeof v === "string" ? v : typeof v === "object" ? JSON.stringify(v) : String(v), ok: true }
-    case "number":
-    case "integer": {
-      const n = typeof v === "number" ? v : asText !== undefined && asText !== "" ? Number(asText) : NaN
-      return Number.isFinite(n) && (type === "number" || Number.isInteger(n)) ? { value: n, ok: true } : { value: v, ok: false }
-    }
-    case "boolean":
-      if (typeof v === "boolean") return { value: v, ok: true }
-      return asText === "true" || asText === "false" ? { value: asText === "true", ok: true } : { value: v, ok: false }
-    case "object":
-    case "array": {
-      const isRight = (x: unknown) => (type === "array" ? Array.isArray(x) : typeof x === "object" && x !== null && !Array.isArray(x))
-      if (isRight(v)) return { value: v, ok: true }
-      if (asText) {
-        try {
-          const parsed = JSON.parse(asText)
-          if (isRight(parsed)) return { value: parsed as CellValue, ok: true }
-        } catch {
-          /* fall through */
-        }
-      }
-      return { value: v, ok: false }
-    }
-  }
-}
-
+export { convertValue } from "@sheet-tools/core"
 
 /** The schema type of a list item (the value in a list row), if the list is described by a schema. */
 export function itemType(block: BlockData, r: number, bdef: BlockDef | undefined): string | undefined {

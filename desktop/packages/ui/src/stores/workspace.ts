@@ -39,6 +39,8 @@ export interface Doc {
   file: string
   /** A new file that has never been saved: Save asks where to put it. */
   untitled?: boolean
+  /** An instance of a model (data modeler): the model's schema is fixed and the data is checked against it, so edits never change it. */
+  bound?: boolean
   data?: WorkbookData
   def?: WorkbookDef
   error?: string
@@ -108,6 +110,8 @@ interface State {
   importSchema(): Promise<void>
   /** Saves a copy of the data file's schema wherever the user chooses. The shared schema is never changed silently. */
   exportSchema(file: string): Promise<void>
+  /** Loads a data file as an instance of a model, without opening a tab. Its schema is the model's; missing structure is added (unsaved). */
+  loadBound(file: string, def: WorkbookDef): Promise<void>
   /** Open files from anywhere on disk and edit them in place. */
   openFromDisk(): Promise<void>
   /** Save to a new location chosen by the user; the tab follows the new file. */
@@ -275,7 +279,7 @@ export const useStore = create<State>((set, get) => {
       if (!platform) return
       await get().refreshFiles()
       for (const doc of Object.values(docs)) {
-        if (doc.dirty || doc.untitled || !isWorkspaceKey(doc.file)) continue
+        if (doc.dirty || doc.untitled || doc.bound || !isWorkspaceKey(doc.file)) continue
         if (!get().files.includes(doc.file)) {
           get().closeTab(doc.file)
           continue
@@ -309,6 +313,20 @@ export const useStore = create<State>((set, get) => {
       }
       set({ tabs: tabs.includes(file) ? tabs : [...tabs, file], active: file })
       get().requestFocus()
+    },
+
+    async loadBound(file, def) {
+      const { platform, docs } = get()
+      if (!platform) return
+      try {
+        const text = await platform.readFile(file)
+        const parsed = parseWorkbookDataText(text)
+        const data = ensureStructure(parsed, def)
+        const keep = docs[file]
+        set((st) => ({ docs: { ...st.docs, [file]: { ...(keep ?? { file, dirty: false, saved: text, schemaSaved: "", sel: emptySel(), past: [], future: [] }), data, def, bound: true, error: undefined, dirty: keep?.dirty || data !== parsed } } }))
+      } catch (e) {
+        get().toast(`Could not read ${file}: ${(e as Error).message}`, "error")
+      }
     },
 
     closeTab(file) {
@@ -361,7 +379,7 @@ export const useStore = create<State>((set, get) => {
       try {
         const text = serialize(doc)
         await platform.writeFile(doc.file, text)
-        const schemaSaved = await writeSchemaFile(platform, doc)
+        const schemaSaved = doc.bound ? doc.schemaSaved : await writeSchemaFile(platform, doc)
         patchDoc(doc.file, (d) => ({ ...d, dirty: false, saved: text, schemaSaved }))
         get().toast(`Saved ${docTitle(doc.file)}`)
       } catch (e) {
@@ -625,7 +643,7 @@ export const useStore = create<State>((set, get) => {
           ...d.data,
           sheets: d.data.sheets.map((s, si) => (si === sheet ? { ...s, blocks: s.blocks.map((b, bi) => (bi === block ? next : b)) } : s)),
         }
-        return { ...d, data, def: followData(d.def, data, defFn), dirty: true, past: [...d.past, { t: "block" as const, sheet, block, before: current, def: d.def }].slice(-MAX_HISTORY), future: [] }
+        return { ...d, data, def: d.bound ? d.def : followData(d.def, data, defFn), dirty: true, past: [...d.past, { t: "block" as const, sheet, block, before: current, def: d.def }].slice(-MAX_HISTORY), future: [] }
       })
     },
 
@@ -634,7 +652,7 @@ export const useStore = create<State>((set, get) => {
         if (!d.data || !d.def) return d
         const next = structuredClone(d.data)
         fn(next)
-        return { ...d, data: next, def: followData(d.def, next, defFn), dirty: true, past: [...d.past, { t: "data" as const, before: d.data, def: d.def }].slice(-MAX_HISTORY), future: [] }
+        return { ...d, data: next, def: d.bound ? d.def : followData(d.def, next, defFn), dirty: true, past: [...d.past, { t: "data" as const, before: d.data, def: d.def }].slice(-MAX_HISTORY), future: [] }
       })
     },
 
