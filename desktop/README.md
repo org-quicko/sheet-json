@@ -79,7 +79,7 @@ Generators (Excel/JSON to schema, schema to TypeScript), packaging with signing,
 
 There is no separate schema view. Edit the data and the schema follows: a new sheet, table, list, column or key appears in the schema, a removed one leaves it, and renames keep their rules. Undo and redo move data and schema together.
 
-- **Define a field:** double-click a column header (or a list key), or press F2 on a selected column, to open the field dialog: name, type, required, number format, description, pattern, min/max length, minimum/maximum, allowed values and examples. Save applies it all as one undo step. Fields are optional unless you switch **Required** on.
+- **Define a field:** double-click a column header (or a list key), or press F2 on a selected column, to open the field dialog: name, type, required, number format, description, pattern, min/max length, minimum/maximum, allowed values and examples. Save applies it all as one undo step. Table columns are optional unless you switch **Required** on; list values can always be null.
 - **Add blocks:** the **+** next to the block name, the block switcher, the sheet tab menu and the empty-sheet buttons add a table or list (you name it). A table starts with one column, a list with no keys. The block switcher also renames and deletes the current block. Add sheets with the **+** in the sheet bar.
 - **See the schema:** the structure panel (Ctrl/Cmd+Alt+B) shows a read-only outline and the schema JSON.
 - **Import a schema:** *New data file from schema…* (File menu, command palette) opens a schema you pick as a new, empty data file with that structure. A schema file in the Explorer that no data file owns appears as a workbook and opens the same way. Importing never changes an existing file.

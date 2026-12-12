@@ -172,4 +172,14 @@ describe("data-first sync", () => {
     schema.properties.sheets.items.oneOf[0].properties.blocks.items.oneOf[0] = { $ref: "#/definitions/t" }
     expect(jsonSchemaToWorkbook(schema)).toEqual(def)
   })
+
+  it("lets list values be null, even for a key marked required or written without null", () => {
+    const def: WorkbookDef = { name: "w", sheets: [{ name: "s", blocks: [{ kind: "list", name: "l", items: [{ name: "k", type: "string", required: true }] }] }] }
+    const data = { name: "w", "@entity": "workbook", sheets: [{ name: "s", "@entity": "sheet", blocks: [{ name: "l", "@entity": "list", items: [{ k: null }] }] }] } as any
+    expect(validateWorkbook(data, def)).toEqual([])
+    const text = JSON.stringify(workbookToJsonSchema(def))
+    expect(text).toContain('["string","null"]')
+    const plain = text.replace('["string","null"]', '"string"')
+    expect((jsonSchemaToWorkbook(JSON.parse(plain)).sheets[0]!.blocks[0] as any).items[0].required).toBeUndefined()
+  })
 })

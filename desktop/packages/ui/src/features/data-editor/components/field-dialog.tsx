@@ -88,12 +88,14 @@ export function FieldDialog({ file, target, noun, onClose }: Props) {
                 ))}
               </Select>
             </Row>
-            <Row label="Required">
-              <div className="flex h-7 items-center gap-2 font-normal">
-                <Switch checked={!!draft.required} label="Required" onChange={(v) => set({ required: v || undefined })} />
-                <span>{draft.required ? "Must be filled in" : "Optional (empty allowed)"}</span>
-              </div>
-            </Row>
+            {noun === "column" && (
+              <Row label="Required">
+                <div className="flex h-7 items-center gap-2 font-normal">
+                  <Switch checked={!!draft.required} label="Required" onChange={(v) => set({ required: v || undefined })} />
+                  <span>{draft.required ? "Must be filled in" : "Optional (empty allowed)"}</span>
+                </div>
+              </Row>
+            )}
             {(draft.type === "number" || draft.type === "integer") && (
               <Row label="Number format">
                 <Select aria-label="Number format" value={draft.format ?? ""} onChange={(e) => set({ format: (e.target.value || undefined) as FieldDef["format"] })}>

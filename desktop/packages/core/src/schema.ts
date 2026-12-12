@@ -4,10 +4,11 @@ import { SheetJsonError } from "./data"
 
 /* ---------- WorkbookDef -> JSON Schema (draft-07, same shape as Sheet Tools web output) ---------- */
 
-function fieldSchema(field: FieldDef): Record<string, unknown> {
+/** `nullable` is for list keys, whose values are always allowed to be null; table columns are nullable unless required. */
+function fieldSchema(field: FieldDef, nullable = false): Record<string, unknown> {
   const s: Record<string, unknown> = {}
   // Optional is the default, written the way sheet-json does it: the type plus "null".
-  s.type = field.required ? field.type : [field.type, "null"]
+  s.type = field.required && !nullable ? field.type : [field.type, "null"]
   if (field.format) s.format = field.format.toLowerCase()
   if (field.description) s.description = field.description
   if (field.examples?.length) s.examples = field.examples
@@ -27,7 +28,7 @@ function blockSchema(block: BlockDef): Record<string, unknown> {
   const description = block.description ? { description: block.description } : {}
   if (block.kind === "list") {
     const properties: Record<string, unknown> = {}
-    for (const item of block.items) if (item.name) properties[item.name] = fieldSchema(item)
+    for (const item of block.items) if (item.name) properties[item.name] = fieldSchema(item, true)
     return {
       type: "object",
       ...description,
@@ -55,7 +56,7 @@ function blockSchema(block: BlockDef): Record<string, unknown> {
       },
       rows: {
         type: "array",
-        items: { type: "array", items: block.columns.map(fieldSchema), additionalItems: false, minItems: n, maxItems: n },
+        items: { type: "array", items: block.columns.map((c) => fieldSchema(c)), additionalItems: false, minItems: n, maxItems: n },
       },
     },
     required: ["name", "@entity", "header", "rows"],
@@ -102,10 +103,10 @@ function enumName(node: any, what: string): string {
   return v
 }
 
-function fieldFromSchema(name: string, s: any): FieldDef {
+function fieldFromSchema(name: string, s: any, nullable = false): FieldDef {
   const rawType = s?.type
   const types: string[] = Array.isArray(rawType) ? rawType : [rawType ?? "string"]
-  const required = !types.includes("null")
+  const required = !nullable && !types.includes("null")
   const base = (types.find((t) => t !== "null") ?? "string") as string
   const type: FieldType = (FIELD_TYPES as string[]).includes(base) ? (base as FieldType) : "string"
   const field: FieldDef = { name, type }
@@ -148,7 +149,7 @@ function blockFromSchema(b: any): BlockDef {
   }
   if (entity === "list") {
     const props: Record<string, any> = b.properties.items?.items?.properties ?? {}
-    const items = Object.entries(props).map(([k, v]) => fieldFromSchema(k, v))
+    const items = Object.entries(props).map(([k, v]) => fieldFromSchema(k, v, true))
     const l: ListDef = { kind: "list", name, items }
     if (description) l.description = description
     return l

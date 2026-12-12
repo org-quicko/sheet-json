@@ -61,8 +61,10 @@ export function coerceInput(text: string, rule?: FieldDef): CellValue {
   }
 }
 
+/** The rule of a list key. List values may always be null, so the rule is never "required". */
 export function listRule(def: BlockDef | undefined, key: string): FieldDef | undefined {
-  return def?.kind === "list" ? def.items.find((i) => i.name === key) : undefined
+  const rule = def?.kind === "list" ? def.items.find((i) => i.name === key) : undefined
+  return rule && { ...rule, required: undefined }
 }
 
 /** Converts one value to a column type where that is unambiguous. Returns `ok: false` and the value unchanged when it cannot be. */

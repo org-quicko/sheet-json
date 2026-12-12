@@ -107,7 +107,8 @@ export function validateBlock(sheetName: string, data: BlockData, def: WorkbookD
           issues.push({ sheet: sheetName, block: data.name, row: i, col: 1, field: key, message: `Unknown key "${key}"`, severity: "error" })
           continue
         }
-        const message = checkValue(value, rule)
+        // List values may always be null: a key says what a value is when there is one.
+        const message = checkValue(value, { ...rule, required: false })
         if (message) issues.push({ sheet: sheetName, block: data.name, row: i, col: 1, field: key, message, severity: "error" })
       }
     })

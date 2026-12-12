@@ -48,7 +48,7 @@ describe("grid helpers", () => {
     expect(gridCols(list, ldef).map((c) => c.name)).toEqual(["key", "value"])
     expect(cellValue(list, 0, 0)).toBe("currency")
     insertRow(list, ldef, 1)
-    expect(list.items[1]).toEqual({ limit: 0 })
+    expect(list.items[1]).toEqual({ limit: null })
     setCell(list, ldef, 1, 1, "9")
     expect(list.items[1]).toEqual({ limit: 9 })
     setCell(list, ldef, 0, 0, "ccy")

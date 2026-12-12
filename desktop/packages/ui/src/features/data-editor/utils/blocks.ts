@@ -84,7 +84,7 @@ export function insertRow(block: BlockData, def: BlockDef | undefined, at: numbe
     const free = def?.kind === "list" ? def.items.find((i) => !used.has(i.name)) : undefined
     let key = free?.name ?? "key"
     for (let n = 2; !free && used.has(key); n++) key = `key_${n}`
-    block.items.splice(at, 0, { [key]: free?.required ? defaultFor(free) : null })
+    block.items.splice(at, 0, { [key]: null })
   }
 }
 
