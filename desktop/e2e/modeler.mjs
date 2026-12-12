@@ -19,7 +19,9 @@ const check = (name, got, want) => {
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sheet-tools-modeler-"))
 const table = (rows) => ({ "@entity": "workbook", name: "people", sheets: [{ "@entity": "sheet", name: "sheet_1", blocks: [{ "@entity": "table", name: "people", header: ["name", "age"], rows }] }] })
 fs.writeFileSync(path.join(dir, "people.data.json"), JSON.stringify(table([["Asha", 31], ["Ben", 27]])))
-fs.writeFileSync(path.join(dir, "people_2.data.json"), JSON.stringify(table([["Chen", 45]])))
+const second = table([["Chen", 45]])
+second.sheets.push({ "@entity": "sheet", name: "sheet_2", blocks: [{ "@entity": "table", name: "extra", header: ["a"], rows: [["x"]] }] })
+fs.writeFileSync(path.join(dir, "people_2.data.json"), JSON.stringify(second))
 
 execSync("pnpm --filter @sheet-tools/desktop build", { cwd: root, stdio: "ignore" })
 const electronPath = (await import("node:module")).createRequire(path.join(root, "apps/desktop/package.json"))("electron")
@@ -60,6 +62,7 @@ try {
   check("the workbook still has its own header", (await headers()).slice(0, 2), ["name", "age"])
   check("and its values", (await page.getByRole("gridcell").allInnerTexts()).includes("31"), true)
   await shot("2-data")
+  check("sheets are not on the canvas", await page.getByTestId("sheet-tabs").count(), 0)
   check("a workbook has no Add sheet", await page.getByRole("button", { name: "Add sheet", exact: true }).count(), 0)
   check("nor Add table or list", await page.getByRole("button", { name: "Add table or list" }).count(), 0)
 
@@ -74,6 +77,15 @@ try {
   const colMenu = (await page.locator('[role="menuitem"]').allInnerTexts()).map((t) => t.split("\n")[0])
   check("the column menu only sorts and clears", colMenu.some((t) => /Insert|Delete|Duplicate|Move|Type/.test(t)), false)
   await page.keyboard.press("Escape")
+
+  // Sheets and blocks are navigated from the Explorer.
+  await page.locator('[data-node="file:people_2.data.json"]').click()
+  await page.waitForTimeout(400)
+  await page.locator('[data-node="dblock:people_2.data.json:sheet_2/extra"]').click()
+  await page.waitForTimeout(400)
+  check("a block of another sheet opens from the Explorer", (await headers()).slice(0, 1), ["a"])
+  await page.locator('[data-node="file:people.data.json"]').click()
+  await page.waitForTimeout(400)
 
   // 5. An empty workbook from a schema: a one-time copy of its structure.
   await page.locator('[data-node="schema:people.schema.json"]').click({ button: "right" })

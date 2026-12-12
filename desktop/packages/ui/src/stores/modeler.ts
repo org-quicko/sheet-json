@@ -34,7 +34,7 @@ interface State {
   setActive(on: boolean): void
   refresh(): Promise<void>
   openSchema(file: string, sheet?: string, block?: string): Promise<void>
-  openData(file: string): Promise<void>
+  openData(file: string, sheet?: number, block?: number): Promise<void>
   newSchema(name: string): Promise<void>
   /** A new schema that describes a workbook. A copy: the two are not linked afterwards. */
   schemaFromData(dataFile: string): Promise<void>
@@ -117,9 +117,11 @@ export const useModeler = create<State>((set, get) => ({
     set({ view: "schema" })
   },
 
-  async openData(file) {
+  async openData(file, sheet, block) {
     await useStore.getState().loadStandalone(file)
-    if (useStore.getState().docs[file]?.data) set({ dataFile: file, view: "data" })
+    if (!useStore.getState().docs[file]?.data) return
+    set({ dataFile: file, view: "data" })
+    if (sheet !== undefined && block !== undefined) useStore.getState().setSel(file, { sheet, block, r: 0, c: 0 })
   },
 
   async newSchema(name) {

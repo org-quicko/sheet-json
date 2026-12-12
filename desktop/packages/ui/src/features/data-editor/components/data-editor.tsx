@@ -118,7 +118,7 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
             </div>
           )}
         </div>
-        <SheetTabs doc={doc} />
+        {!doc.standalone && <SheetTabs doc={doc} />}
       </div>
     )
 
@@ -200,6 +200,14 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+        {doc.standalone ? (
+          // Sheets and blocks are navigated from the Explorer.
+          <div className="flex min-w-0 items-center gap-2 px-2 py-1">
+            {isList ? <List className="size-4 shrink-0 text-muted-foreground" /> : <Table2 className="size-4 shrink-0 text-muted-foreground" />}
+            <span className="truncate text-muted-foreground">{sheet.name} ›</span>
+            <h2 className="truncate text-base font-semibold">{block.name}</h2>
+          </div>
+        ) : (
         <button
           type="button"
           aria-label={`Block: ${block.name}. Switch block`}
@@ -217,6 +225,7 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
           <h2 className="truncate text-base font-semibold">{block.name}</h2>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
+        )}
         {!doc.standalone && (
           <Button variant="ghost" size="icon" className="size-7" aria-label="Add table or list" title="Add a table or list" onClick={(e) => openMenu(e, newBlockItems(doc.file))}>
             <Plus />
@@ -473,7 +482,7 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
         </div>
       </div>
       <FieldDialog file={doc.file} target={fieldTarget} noun={isList ? "key" : "column"} onClose={() => setFieldTarget(null)} />
-      <SheetTabs doc={doc} />
+      {!doc.standalone && <SheetTabs doc={doc} />}
     </div>
   )
 }

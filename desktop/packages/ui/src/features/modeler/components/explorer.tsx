@@ -161,13 +161,34 @@ export function Explorer() {
         {schemas.length === 0 && <p className="px-2 py-1 text-muted-foreground">No schemas yet.</p>}
 
         {section("Data", null)}
-        {dataFiles.map((f) => (
-          <Row key={f} depth={0} node={`file:${f}`} selected={view === "data" && dataFile === f} onClick={() => void m.openData(f)} onContextMenu={(e) => open(e, dataMenu(f))}>
-            <FileSpreadsheet className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="truncate" title={f}>{f}</span>
-            {docs[f]?.dirty && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}
-          </Row>
-        ))}
+        {dataFiles.map((f) => {
+          const isOpen = view === "data" && dataFile === f
+          const doc = docs[f]
+          return (
+            <div key={f}>
+              <Row depth={0} node={`file:${f}`} expanded={isOpen ? !closed.has(`data:${f}`) : undefined} onToggle={() => toggle(`data:${f}`)} onClick={() => (isOpen ? toggle(`data:${f}`) : void m.openData(f, 0, 0))} onContextMenu={(e) => open(e, dataMenu(f))}>
+                <FileSpreadsheet className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate" title={f}>{f}</span>
+                {doc?.dirty && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}
+              </Row>
+              {isOpen && !closed.has(`data:${f}`) &&
+                doc?.data?.sheets.map((sheet, si) => (
+                  <div key={sheet.name}>
+                    <Row depth={1} node={`dsheet:${f}:${sheet.name}`} expanded={!closed.has(`ds:${f}:${sheet.name}`)} onToggle={() => toggle(`ds:${f}:${sheet.name}`)} onClick={() => toggle(`ds:${f}:${sheet.name}`)}>
+                      <span className="truncate">{sheet.name}</span>
+                    </Row>
+                    {!closed.has(`ds:${f}:${sheet.name}`) &&
+                      sheet.blocks.map((b, bi) => (
+                        <Row key={b.name} depth={2} node={`dblock:${f}:${sheet.name}/${b.name}`} selected={doc.sel.sheet === si && doc.sel.block === bi} onClick={() => void m.openData(f, si, bi)}>
+                          {b["@entity"] === "list" ? <List className="size-3.5 shrink-0 text-muted-foreground" /> : <Table2 className="size-3.5 shrink-0 text-muted-foreground" />}
+                          <span className="truncate">{b.name}</span>
+                        </Row>
+                      ))}
+                  </div>
+                ))}
+            </div>
+          )
+        })}
         {dataFiles.length === 0 && <p className="px-2 py-1 text-muted-foreground">No workbooks yet. Right-click a schema to create an empty one.</p>}
       </div>
       <ContextMenu menu={menu} onClose={close} />
