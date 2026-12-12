@@ -146,17 +146,13 @@ function registerIpc() {
 function buildMenu() {
   // No Undo/Redo roles on purpose: the app has its own document-level undo bound to the same keys.
   const edit: MenuItemConstructorOptions = { label: "Edit", submenu: [{ role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] }
-  const view: MenuItemConstructorOptions = {
-    label: "View",
-    submenu: [{ role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { type: "separator" }, { role: "togglefullscreen" }, ...(isDev ? ([{ role: "toggleDevTools" }] as MenuItemConstructorOptions[]) : [])],
+  // One menu for desktop and web: the app draws its own File menu in the title bar, so the native bar is removed.
+  // macOS keeps a minimal app menu (it cannot be removed there, and its Edit items make copy and paste work).
+  if (!isMac) {
+    Menu.setApplicationMenu(null)
+    return
   }
-  const template: MenuItemConstructorOptions[] = [
-    ...(isMac ? ([{ role: "appMenu" }] as MenuItemConstructorOptions[]) : []),
-    ...(isMac ? [] : ([{ label: "File", submenu: [{ role: "quit" }] }] as MenuItemConstructorOptions[])),
-    edit,
-    view,
-    { role: "windowMenu" },
-  ]
+  const template: MenuItemConstructorOptions[] = [{ role: "appMenu" }, edit, { role: "windowMenu" }]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 

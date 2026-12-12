@@ -49,6 +49,8 @@ try {
   check("the Schema view lists the fields", await fieldNames(), ["name", "age"])
   check("the canvas offers Add sheet, table and list", [await page.getByRole("button", { name: "Add sheet", exact: true }).isVisible(), await page.getByRole("button", { name: "Add table", exact: true }).isVisible(), await page.getByRole("button", { name: "Add list", exact: true }).isVisible()], [true, true, true])
   check("the Explorer has no add-sheet button", await page.getByRole("button", { name: "Add sheet to the open schema" }).count(), 0)
+  const optionLook = await page.locator("select option").first().evaluate((o) => ({ fg: getComputedStyle(o).color, bg: getComputedStyle(o).backgroundColor, page: getComputedStyle(document.body).backgroundColor }))
+  check("dropdown options are readable (text differs from background, background matches the page)", optionLook.fg !== optionLook.bg && optionLook.bg === optionLook.page, true)
   await shot("1-schema")
 
   // 2. Editing the schema touches no data: no dialog, no migration.
@@ -101,10 +103,10 @@ try {
   check("no Save button", await page.getByRole("button", { name: "Save", exact: true }).count(), 0)
   await page.waitForTimeout(1500)
   check("nothing saved before Save", fs.readFileSync(path.join(dir, "people.schema.json"), "utf8").includes('"years"'), false)
+  check("there is no native menu bar", await app.evaluate(({ Menu }) => Menu.getApplicationMenu() === null), true)
   await page.getByRole("button", { name: "File", exact: true }).click()
-  check("File menu offers Save", await page.getByRole("menuitem", { name: /^Save\b/ }).first().isVisible(), true)
-  await page.keyboard.press("Escape")
-  await page.keyboard.press("Control+s")
+  check("the app's File menu offers Save and Save all", [await page.getByRole("menuitem", { name: /^Save(?! all)/ }).isVisible(), await page.getByRole("menuitem", { name: /^Save all/ }).isVisible()], [true, true])
+  await page.getByRole("menuitem", { name: /^Save(?! all)/ }).click()
   await page.waitForTimeout(800)
   const read = (f) => fs.readFileSync(path.join(dir, f), "utf8")
   const schemaText = read("people.schema.json")
