@@ -163,4 +163,13 @@ describe("data-first sync", () => {
     expect((out.sheets[0]!.blocks[1] as any).items).toEqual([{ k: null }])
     expect(ensureStructure(out, def)).toBe(out)
   })
+
+  it("reads schemas that reuse a block through definitions and $ref, as the sheet-json generators write them", () => {
+    const def: WorkbookDef = { name: "w", sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [{ name: "a", type: "integer", required: true }] }] }] }
+    const schema: any = workbookToJsonSchema(def)
+    const block = schema.properties.sheets.items.oneOf[0].properties.blocks.items.oneOf[0]
+    schema.definitions = { t: block }
+    schema.properties.sheets.items.oneOf[0].properties.blocks.items.oneOf[0] = { $ref: "#/definitions/t" }
+    expect(jsonSchemaToWorkbook(schema)).toEqual(def)
+  })
 })

@@ -51,12 +51,12 @@ The desktop app runs a local MCP server over the workspace folder for as long as
 
 **Safety model.** The server only reaches the workspace folder, and the app asks you (a native dialog) before the steps that cannot be undone: overwriting a file, any `remove_*` or `delete_*`, removing table columns, and every import or export that touches a path outside the workspace (the dialog names the exact path). Declining changes nothing.
 
-**Tools** (43), in three groups named by prefix. Rows, items and indexes are zero-based.
+**Tools** (42), in three groups named by prefix. Rows, items and indexes are zero-based.
 
 | Group | What it does | Tools |
 | --- | --- | --- |
 | `file_*` (4) | Workspace files | `file_list`, `file_delete`, `file_import`, `file_export` (JSON, either kind, from or to any path) |
-| `schema_*` (16) | Edit schema definitions (a data file's own schema is `<name>.schema.json` next to it) | `schema_get` (outline or JSON Schema), `schema_create` (empty or inferred from data), `schema_update_workbook`, `schema_add_sheet` / `_update_sheet` / `_remove_sheet`, `schema_add_table` / `_update_table` / `_remove_table`, `schema_add_list` / `_update_list` / `_remove_list`, `schema_add_fields` / `_update_field` / `_remove_fields` (columns of a table, keys of a list, with type and rules), `schema_attach` (make a schema the schema of a data file) |
+| `schema_*` (15) | Edit schema definitions (a data file's own schema is `<name>.schema.json` next to it) | `schema_get` (outline or JSON Schema), `schema_create` (empty or inferred from data), `schema_update_workbook`, `schema_add_sheet` / `_update_sheet` / `_remove_sheet`, `schema_add_table` / `_update_table` / `_remove_table`, `schema_add_list` / `_update_list` / `_remove_list`, `schema_add_fields` / `_update_field` / `_remove_fields` (columns of a table, keys of a list, with type and rules) |
 | `data_*` (23) | Edit and read data | `data_get_workbook`, `data_create_workbook` (empty or from a schema), `data_update_workbook`, `data_add_sheet` / `_update_sheet` / `_remove_sheet`, `data_add_table` / `_update_table` / `_remove_table`, `data_add_rows` / `_update_rows` / `_remove_rows`, `data_add_list` / `_update_list` / `_remove_list`, `data_add_items` / `_update_items` / `_remove_items`, `data_read_block`, `data_find`, `data_validate`, `data_import_csv`, `data_export_csv` |
 
 Data tools keep the data file's own schema in step (new sheets, tables, columns and keys are added to it, removed ones dropped; rules are kept). Schema tools never change data files, so after changing a schema run `data_validate` to see what no longer fits. Edits convert values to the column type when a schema exists and return the validation problems for what they touched.
@@ -82,9 +82,9 @@ There is no separate schema view. Edit the data and the schema follows: a new sh
 - **Define a field:** double-click a column header (or a list key), or press F2 on a selected column, to open the field dialog: name, type, required, number format, description, pattern, min/max length, minimum/maximum, allowed values and examples. Save applies it all as one undo step. Fields are optional unless you switch **Required** on.
 - **Add blocks:** the **+** next to the block name, the block switcher, the sheet tab menu and the empty-sheet buttons add a table or list (you name it). A table starts with one column, a list with no keys. The block switcher also renames and deletes the current block. Add sheets with the **+** in the sheet bar.
 - **See the schema:** the structure panel (Ctrl/Cmd+Alt+B) shows a read-only outline and the schema JSON.
-- **Import a schema:** *Import schema into this file…* replaces the file's schema with one you pick; the data gains the sheets, blocks, columns and keys it describes (empty), and the original schema file is not touched. A schema file in the Explorer that no data file owns opens as a new data file with that structure (a template with zero rows); right-click it to use it as the schema of the open data file instead.
-- **Export a schema:** *Export schema…* saves a copy wherever you choose. Nothing writes to a shared schema file unless you export or MCP `schema_attach` it.
-- MCP: `data_create_workbook` with `schema_file` starts a data file from a schema, `schema_create` with `from_data_file` writes its schema, `schema_attach` copies a schema into a data file.
+- **Import a schema:** *New data file from schema…* (File menu, command palette) opens a schema you pick as a new, empty data file with that structure. A schema file in the Explorer that no data file owns appears as a workbook and opens the same way. Importing never changes an existing file.
+- **Export a schema:** *Export schema…* (command palette, the Explorer right-click menu, or the **Export** button in the structure panel) saves the schema as sheet-json JSON Schema (draft-07) wherever you choose. It is the same shape the sheet-json generators produce, and reading accepts their `definitions`/`$ref` form too.
+- MCP: `data_create_workbook` with `schema_file` starts a data file from a schema, and `schema_create` with `from_data_file` writes its schema.
 
 ## Entering data first
 

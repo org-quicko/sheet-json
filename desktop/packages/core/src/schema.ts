@@ -125,6 +125,15 @@ function fieldFromSchema(name: string, s: any): FieldDef {
   return field
 }
 
+/** Follows a `{ "$ref": "#/definitions/x" }` pointer, which the sheet-json generators use for blocks that repeat. */
+function deref(root: any, node: any): any {
+  const ref = typeof node?.$ref === "string" ? node.$ref : undefined
+  if (!ref?.startsWith("#/")) return node
+  const target = ref.slice(2).split("/").reduce((n: any, k: string) => n?.[decodeURIComponent(k)], root)
+  if (!target) throw new SheetJsonError(`Unresolved schema reference ${ref}.`)
+  return target
+}
+
 function blockFromSchema(b: any): BlockDef {
   const name = enumName(b, "Block")
   const entity = b?.properties?.["@entity"]?.enum?.[0]
@@ -164,10 +173,11 @@ export function jsonSchemaToWorkbook(schema: any): WorkbookDef {
   }
   if (!isWorkbookSchema(schema)) throw new SheetJsonError("Invalid workbook schema structure.")
   const name = enumName(schema, "Workbook")
-  const sheets: SheetDef[] = (schema.properties.sheets.items.oneOf as any[]).map((s) => {
+  const sheets: SheetDef[] = (schema.properties.sheets.items.oneOf as any[]).map((raw) => {
+    const s = deref(schema, raw)
     const sheet: SheetDef = {
       name: enumName(s, "Sheet"),
-      blocks: ((s.properties?.blocks?.items?.oneOf ?? []) as any[]).map(blockFromSchema),
+      blocks: ((s.properties?.blocks?.items?.oneOf ?? []) as any[]).map((b) => blockFromSchema(deref(schema, b))),
     }
     if (typeof s.description === "string") sheet.description = s.description
     return sheet

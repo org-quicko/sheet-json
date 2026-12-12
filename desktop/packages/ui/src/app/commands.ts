@@ -39,10 +39,9 @@ export function getCommands(): Command[] {
     {
       id: "file.import-schema",
       group: "File",
-      label: "Import schema into this file…",
+      label: "New data file from schema…",
       inInput: true,
-      enabled: isData,
-      run: () => st().importSchema(st().active!),
+      run: () => st().importSchema(),
     },
     {
       id: "file.export-schema",

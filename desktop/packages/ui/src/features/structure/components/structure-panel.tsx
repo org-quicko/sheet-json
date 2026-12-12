@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Copy, FileJson, List, Table2, X } from "lucide-react"
+import { Copy, Download, FileJson, List, Table2, X } from "lucide-react"
 import { workbookToJsonSchemaText, type BlockDef } from "@sheet-tools/core"
 import { useStore, type Doc } from "#stores/workspace"
 import { cn, formatKeys } from "#lib/utils"
@@ -18,6 +18,7 @@ export function StructurePanel({ doc }: { doc: Doc }) {
   const setStructure = useStore((s) => s.setStructure)
   const setSel = useStore((s) => s.setSel)
   const toast = useStore((s) => s.toast)
+  const exportSchema = useStore((s) => s.exportSchema)
   const def = doc.def
   if (!def) return null
   const json = workbookToJsonSchemaText(def)
@@ -80,6 +81,9 @@ export function StructurePanel({ doc }: { doc: Doc }) {
         <>
           <div className="flex items-center border-b border-border px-3 py-1.5">
             <span className="flex-1 text-xs text-muted-foreground">Saved next to the data as {doc.file.split(/[\\/]/).pop()?.replace(/(\.data)?\.json$/, "")}.schema.json</span>
+            <Button size="sm" variant="ghost" className="mr-1" onClick={() => void exportSchema(doc.file)}>
+              <Download /> Export
+            </Button>
             <Button
               size="sm"
               onClick={async () => {

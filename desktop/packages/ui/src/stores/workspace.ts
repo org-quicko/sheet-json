@@ -105,7 +105,7 @@ interface State {
   /** New untitled data file shaped by a schema file: its tables and lists, with no rows. */
   newDataFromSchema(schemaFile: string): Promise<void>
   /** Replaces the schema of a data file with one picked from disk (or from the workspace); the data gains whatever it describes. */
-  importSchema(file: string, schemaFile?: string): Promise<void>
+  importSchema(): Promise<void>
   /** Saves a copy of the data file's schema wherever the user chooses. The shared schema is never changed silently. */
   exportSchema(file: string): Promise<void>
   /** Open files from anywhere on disk and edit them in place. */
@@ -463,27 +463,14 @@ export const useStore = create<State>((set, get) => {
       get().requestFocus()
     },
 
-    async importSchema(file, schemaFile) {
-      const { platform, docs } = get()
-      if (!platform || !docs[file]?.data) return
+    async importSchema() {
+      const { platform } = get()
+      if (!platform) return
       try {
-        const text = schemaFile ? await platform.readFile(schemaFile) : (await platform.openFileDialog())?.text
-        if (text === undefined) return
-        const imported = jsonSchemaToWorkbook(JSON.parse(text))
-        patchDoc(file, (d) => {
-          if (!d.data || !d.def) return d
-          const def = { ...imported, name: d.data.name }
-          const data = ensureStructure(d.data, def)
-          return {
-            ...d,
-            data,
-            def: reconcileDef(def, data),
-            dirty: true,
-            past: [...d.past, { t: "data" as const, before: d.data, def: d.def }].slice(-MAX_HISTORY),
-            future: [],
-          }
-        })
-        get().toast("Schema imported. It is saved with the data file; the original schema file is not touched.")
+        const picked = await platform.openFileDialog()
+        if (!picked) return
+        const n = ++untitledCount
+        get().openUntitled(`untitled://${n}/${stripExt(stripExt(picked.name))}${DATA_EXT}`, jsonSchemaToWorkbook(JSON.parse(picked.text)))
       } catch (e) {
         get().toast(`Could not import that schema: ${(e as Error).message}`, "error")
       }
