@@ -41,7 +41,7 @@ interface State {
   openData(file: string, sheet?: number, block?: number): Promise<void>
   newSchema(name: string): Promise<void>
   /** Pick a .json file from disk, work out whether it is a schema or a workbook, copy it into the workspace and open it. */
-  importFile(): Promise<void>
+  importFile(expect?: "schema" | "workbook"): Promise<void>
   /** A new schema that describes a workbook. A copy: the two are not linked afterwards. */
   /** A new, empty workbook with the structure of a schema. A copy: the two are not linked afterwards. */
   dataFromSchema(schemaFile: string): Promise<void>
@@ -144,7 +144,7 @@ export const useModeler = create<State>((set, get) => ({
     await get().openSchema(file)
   },
 
-  async importFile() {
+  async importFile(expect) {
     const p = platform()!
     const picked = await p.openFileDialog()
     if (!picked) return
@@ -156,6 +156,7 @@ export const useModeler = create<State>((set, get) => ({
       // A file named .schema.json or .data.json says what it is; otherwise a JSON Schema has "$schema" or "properties".
       const looksLikeSchema = picked.name.endsWith(SCHEMA_EXT) || (!picked.name.endsWith(DATA_EXT) && json !== null && typeof json === "object" && ("$schema" in json || "properties" in json))
       kind = looksLikeSchema ? "schema" : "workbook"
+      if (expect && kind !== expect) return toast(`${picked.name} looks like a ${kind}, not a ${expect}.`, "error")
       if (kind === "schema") jsonSchemaToWorkbook(json)
       else parseWorkbookDataText(picked.text)
     } catch (e) {

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ChevronDown, ChevronRight, Copy, FilePlus2, FileJson, FileSpreadsheet, List, Pencil, Table2, Trash2 } from "lucide-react"
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FilePlus2, FileJson, FileSpreadsheet, FolderOpen, List, Pencil, Table2, Trash2 } from "lucide-react"
 import { useModeler } from "#stores/modeler"
 import { useStore } from "#stores/workspace"
 import { cn, fileKind, stripExt } from "#lib/utils"
@@ -62,6 +62,11 @@ export function Explorer() {
   const m = useModeler.getState()
   const dataFiles = files.filter((f) => fileKind(f) === "data").sort((a, b) => a.localeCompare(b))
 
+  const collapseAll = () => {
+    const keys = [...schemas.map((f) => `schema:${f}`), ...(schema?.def.sheets.map((x) => `s:${x.name}`) ?? []), ...dataFiles.map((f) => `data:${f}`)]
+    if (dataFile) for (const sheet of docs[dataFile]?.data?.sheets ?? []) keys.push(`ds:${dataFile}:${sheet.name}`)
+    setClosed(new Set(keys))
+  }
   const newSchema = () => ask("New schema", "Name (saved as <name>.schema.json)", "schema_1", "Create", (n) => void m.newSchema(n))
   const sheetMenu = (sheet: string): MenuItem[] => [
     { label: "New table…", icon: <Table2 />, run: () => addBlock(sheet, "table") },
@@ -82,12 +87,6 @@ export function Explorer() {
   const dataMenu = (f: string): MenuItem[] => fileOps(f)
   const schemaMenu = (f: string): MenuItem[] => [{ label: "New empty workbook from this schema", icon: <FilePlus2 />, run: () => void m.dataFromSchema(f) }, "separator", ...fileOps(f)]
 
-  const section = (label: string, actions: React.ReactNode) => (
-    <div className="flex items-center gap-1 px-2 pb-1 pt-3">
-      <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
-      {actions}
-    </div>
-  )
   const iconBtn = (label: string, icon: React.ReactNode, onClick: (e: React.MouseEvent) => void, disabled?: boolean) => (
     <Button variant="ghost" size="icon" className="size-6" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
       {icon}
@@ -116,12 +115,15 @@ export function Explorer() {
   return (
     <aside className="group/tree relative flex shrink-0 flex-col border-r border-border bg-surface" style={{ width: panel.width }} aria-label="Explorer">
       <ResizeHandle panel={panel} edge="right" label="Resize explorer" />
-      <div className="px-3 py-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
+      <div className="flex items-center gap-1 px-3 py-1.5">
+        <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
+        {nav === "schema" && iconBtn("New schema", <FilePlus2 />, newSchema)}
+        {nav === "schema" ? iconBtn("Open schema…", <FolderOpen />, () => void m.importFile("schema")) : iconBtn("Open workbook…", <FolderOpen />, () => void m.importFile("workbook"))}
+        {iconBtn("Collapse all", <ChevronsDownUp />, collapseAll)}
+        {iconBtn("Expand all", <ChevronsUpDown />, () => setClosed(new Set()))}
       </div>
-      <div role="tree" aria-label="Explorer" className="flex-1 overflow-auto px-2 pb-2">
-        {nav === "schema" && section("Schemas", <>{iconBtn("New schema", <FilePlus2 />, newSchema)}</>)}
-        {nav === "schema" && schemas.map((f) => {
+      <div role="tree" aria-label="Explorer" className="flex-1 overflow-auto px-2 pb-2 pt-1">
+                {nav === "schema" && schemas.map((f) => {
           const isOpen = schema?.file === f
           return (
             <div key={f}>
@@ -136,8 +138,7 @@ export function Explorer() {
         })}
         {nav === "schema" && schemas.length === 0 && <p className="px-2 py-1 text-muted-foreground">No schemas yet.</p>}
 
-        {nav === "data" && section("Workbooks", null)}
-        {nav === "data" && dataFiles.map((f) => {
+                {nav === "data" && dataFiles.map((f) => {
           const isOpen = view === "data" && dataFile === f
           const doc = docs[f]
           return (
