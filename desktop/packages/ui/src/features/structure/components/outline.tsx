@@ -60,6 +60,8 @@ function onTreeKey(e: React.KeyboardEvent<HTMLElement>, collapsed: Collapsed) {
 export function Outline({ doc, def, collapsed }: { doc: Doc; def: WorkbookDef; collapsed: Collapsed }) {
   const setSel = useStore((s) => s.setSel)
   const isOpen = (id: string) => !collapsed.collapsed.has(id)
+  const ids = outlineNodeIds(def)
+  const anyOpen = ids.some(isOpen)
   const chevron = (id: string) => (
     <button
       tabIndex={-1}
@@ -88,11 +90,15 @@ export function Outline({ doc, def, collapsed }: { doc: Doc; def: WorkbookDef; c
           <Button variant="ghost" size="icon" className="size-6" aria-label="Rename workbook" title="Rename workbook" onClick={() => renameWorkbook(doc.file, def.name)}>
             <Pencil />
           </Button>
-          <Button variant="ghost" size="icon" className="size-6" aria-label="Expand all" title="Expand all" onClick={collapsed.expandAll}>
-            <ChevronsUpDown />
-          </Button>
-          <Button variant="ghost" size="icon" className="size-6" aria-label="Collapse all" title="Collapse all" onClick={() => collapsed.collapseAll(outlineNodeIds(def))}>
-            <ChevronsDownUp />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-6"
+            aria-label={anyOpen ? "Collapse all" : "Expand all"}
+            title={anyOpen ? "Collapse all" : "Expand all"}
+            onClick={() => (anyOpen ? collapsed.collapseAll(ids) : collapsed.expandAll())}
+          >
+            {anyOpen ? <ChevronsDownUp /> : <ChevronsUpDown />}
           </Button>
         </span>
       </div>
