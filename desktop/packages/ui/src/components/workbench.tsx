@@ -161,9 +161,6 @@ function Sidebar() {
           <Button variant="ghost" size="icon" className="size-6" aria-label="New schema" title={`New schema (${formatKeys("$mod+n")})`} onClick={() => run("file.new-schema")}>
             <FilePlus2 />
           </Button>
-          <Button variant="ghost" size="icon" className="size-6" aria-label="Import file" title={`Import file (${formatKeys("$mod+o")})`} onClick={() => run("file.open")}>
-            <Upload />
-          </Button>
           {platform.chooseFolder && (
             <Button variant="ghost" size="icon" className="size-6" aria-label="Choose workspace folder" onClick={async () => (await platform.chooseFolder!()) && (await useStore.getState().init(platform))}>
               <FolderOpen />
