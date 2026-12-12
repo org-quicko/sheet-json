@@ -54,7 +54,6 @@ export function getCommands(): Command[] {
     },
     { id: "file.open", group: "File", label: "Open file…", keys: "$mod+o", inInput: true, run: () => st().openFromDisk() },
     { id: "file.save", group: "File", label: "Save", keys: "$mod+s", inInput: true, enabled: () => useModeler.getState().active || !!activeDoc(), run: () => commitThen(() => (useModeler.getState().active ? useModeler.getState().saveAll() : st().save())) },
-    { id: "view.modeler", group: "View", label: "Switch between Editor and Modeler", run: () => useModeler.getState().setActive(!useModeler.getState().active) },
     { id: "file.save-as", group: "File", label: "Save as…", keys: "$mod+Shift+s", inInput: true, enabled: () => !!activeDoc(), run: () => commitThen(async () => void (await st().saveAs())) },
     { id: "file.save-all", group: "File", label: "Save all", keys: "$mod+Alt+s", inInput: true, run: () => commitThen(() => st().saveAll()) },
     { id: "file.export", group: "File", label: "Export a copy…", keys: "$mod+Shift+e", inInput: true, enabled: () => !!activeDoc(), run: () => st().exportActive() },

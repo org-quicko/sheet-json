@@ -58,7 +58,7 @@ const HEAD = ["#", "Name", "Type", "Required", "Allowed values", "Pattern", "Min
  * The fields of one block as a table, one row per field, edited in place, like the columns view of a database tool. Every change is
  * a model change: it is carried through to the bound data files, after a preview when it would touch values.
  */
-export function StructureTable({ sheet, block }: { sheet: string; block: BlockDef }) {
+export function SchemaTable({ sheet, block }: { sheet: string; block: BlockDef }) {
   const requestOp = useModeler((s) => s.requestOp)
   const focusField = useModeler((s) => s.focusField)
   const fields: FieldDef[] = block.kind === "table" ? block.columns : block.items

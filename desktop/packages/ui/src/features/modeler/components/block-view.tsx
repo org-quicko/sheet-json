@@ -4,15 +4,15 @@ import { blockDefOf } from "#lib/workbook"
 import { cn, formatKeys } from "#lib/utils"
 import { Badge, Button, Kbd } from "#components/ui"
 import type { RenderGrid } from "#lib/model-bindings"
-import { StructureTable } from "./structure-table"
+import { SchemaTable } from "./schema-table"
 import { DataTab } from "./data-tab"
 
 const TABS: { id: BlockTab; label: string }[] = [
-  { id: "structure", label: "Structure" },
+  { id: "schema", label: "Schema" },
   { id: "data", label: "Data" },
 ]
 
-/** One block of the model with its two faces: the Structure of its fields, and the Data of a bound file. */
+/** One block of the model with its two faces: the Schema of its fields, and the Data of a bound file. */
 export function BlockView({ renderGrid }: { renderGrid: RenderGrid }) {
   const model = useModeler((s) => s.model)!
   const sel = useModeler((s) => s.sel)
@@ -21,7 +21,7 @@ export function BlockView({ renderGrid }: { renderGrid: RenderGrid }) {
   const saveAll = useModeler((s) => s.saveAll)
   const block = sel ? blockDefOf(model.def, sel.sheet, sel.block) : undefined
   if (!sel || !block)
-    return <p className="m-auto text-muted-foreground">Select a table or list in the model to see its structure and data.</p>
+    return <p className="m-auto text-muted-foreground">Select a table or list in the model to see its schema and data.</p>
   const fields = block.kind === "table" ? block.columns : block.items
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -53,7 +53,7 @@ export function BlockView({ renderGrid }: { renderGrid: RenderGrid }) {
           <Save /> Save all <Kbd>{formatKeys("$mod+s")}</Kbd>
         </Button>
       </div>
-      {tab === "structure" ? <StructureTable key={`${sel.sheet}/${block.name}`} sheet={sel.sheet} block={block} /> : <DataTab sheet={sel.sheet} block={block.name} renderGrid={renderGrid} />}
+      {tab === "schema" ? <SchemaTable key={`${sel.sheet}/${block.name}`} sheet={sel.sheet} block={block} /> : <DataTab sheet={sel.sheet} block={block.name} renderGrid={renderGrid} />}
     </div>
   )
 }

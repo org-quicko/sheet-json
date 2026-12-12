@@ -5,7 +5,7 @@ import { BlockView } from "./block-view"
 import { ChangePreviewDialog } from "./change-preview-dialog"
 import { ModelTree } from "./model-tree"
 
-/** The data modeler workbench: the model tree on the left, the selected block with its Structure and Data tabs beside it. */
+/** The data modeler workbench: the model tree on the left, the selected block with its Schema and Data tabs beside it. */
 export function ModelerView({ renderGrid }: { renderGrid: RenderGrid }) {
   useEffect(() => void useModeler.getState().refresh(), [])
   return (

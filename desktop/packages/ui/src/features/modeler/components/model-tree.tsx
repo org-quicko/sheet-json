@@ -156,7 +156,7 @@ export function ModelTree() {
               ))}
             <Row depth={0} node="data" expanded={!closed.has("data")} onToggle={() => toggle("data")} onClick={() => toggle("data")} onContextMenu={(e) => open(e, [{ label: "New workbook…", icon: <FilePlus2 />, run: () => ask("New workbook", "Workbook name (saved as <name>.data.json)", "data_1", "Create", (n) => void m.createInstance(n)) }])}>
               <FileSpreadsheet className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="font-semibold">Data</span>
+              <span className="font-semibold">Workbooks</span>
               <span className="ml-auto text-[11px] text-muted-foreground">{instances.length}</span>
             </Row>
             {!closed.has("data") &&

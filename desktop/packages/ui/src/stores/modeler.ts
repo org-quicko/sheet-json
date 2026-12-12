@@ -35,7 +35,7 @@ export interface Preview {
   files: { file: string; impact: Impact }[]
 }
 
-export type BlockTab = "structure" | "data"
+export type BlockTab = "schema" | "data"
 
 interface ModelerState {
   /** Whether the app shows the modeler instead of the file editor. */
@@ -60,7 +60,7 @@ interface ModelerState {
   generateFromData(dataFile: string): Promise<void>
   select(sheet: string, block: string): void
   setTab(tab: BlockTab): void
-  /** Shows a field in the Structure tab. */
+  /** Shows a field in the Schema tab. */
   openField(name: string): void
   setDataFile(file: string | null): Promise<void>
   createInstance(name: string): Promise<void>
@@ -119,7 +119,7 @@ export const useModeler = create<ModelerState>((set, get) => {
     models: [],
     instances: [],
     sel: null,
-    tab: "structure",
+    tab: "schema",
     dataFile: null,
     preview: null,
     focusField: null,
@@ -162,7 +162,7 @@ export const useModeler = create<ModelerState>((set, get) => {
       try {
         const { def, text } = await loadDef(file)
         const first = def.sheets.find((s) => s.blocks.length)
-        set({ model: { file, def, saved: text, dirty: false }, sel: first ? { sheet: first.name, block: first.blocks[0]!.name } : null, tab: "structure", dataFile: null, preview: null })
+        set({ model: { file, def, saved: text, dirty: false }, sel: first ? { sheet: first.name, block: first.blocks[0]!.name } : null, tab: "schema", dataFile: null, preview: null })
         await get().refresh()
       } catch (e) {
         toast(`Could not open ${file}: ${(e as Error).message}`, "error")
@@ -204,7 +204,7 @@ export const useModeler = create<ModelerState>((set, get) => {
       if (tab === "data" && !dataFile && instances[0]) void get().setDataFile(instances[0])
     },
     openField(name) {
-      set({ tab: "structure", focusField: name })
+      set({ tab: "schema", focusField: name })
     },
 
     async setDataFile(file) {

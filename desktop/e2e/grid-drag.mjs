@@ -39,7 +39,11 @@ async function open() {
   }
   await page.waitForLoadState()
   await page.waitForTimeout(1200)
-  await page.getByRole("button", { name: "Editor", exact: true }).click() // the app opens in the Modeler
+  // The app opens in the modeler; this check drives the file editor, which is still in the code behind a flag.
+  await page.evaluate(() => localStorage.setItem("sheet-tools:modeler", "off"))
+  await page.reload()
+  await page.waitForLoadState()
+  await page.waitForTimeout(1200)
 }
 
 try {

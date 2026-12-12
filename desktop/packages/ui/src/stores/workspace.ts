@@ -657,7 +657,7 @@ export const useStore = create<State>((set, get) => {
         fn(next)
         // An instance of a model cannot change the model's structure from the grid: fields are added and changed in the model.
         if (d.bound && structureKey(next) !== structureKey(current)) {
-          queueMicrotask(() => get().toast("The model defines the fields. Add or change them in the Structure tab, or type a new header to add a field.", "error"))
+          queueMicrotask(() => get().toast("The model defines the fields. Add or change them in the Schema tab, or type a new header to add a field.", "error"))
           return d
         }
         const data: WorkbookData = {

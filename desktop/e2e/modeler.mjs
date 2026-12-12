@@ -44,8 +44,8 @@ try {
   check("the model is in the tree", await page.getByRole("treeitem", { name: /people\b/ }).first().isVisible(), true)
   check("both data files with the same workbook name are bound", await page.getByRole("treeitem", { name: /people_2\.data\.json/ }).isVisible(), true)
   await page.locator('[data-node="block:sheet_1/people"]').click()
-  check("Structure lists the fields", await fieldNames(), ["name", "age"])
-  await shot("1-structure")
+  check("Schema lists the fields", await fieldNames(), ["name", "age"])
+  await shot("1-schema")
 
   // 2. A rename carries the values to every data file, after a preview.
   await page.getByLabel("Name of age").fill("years")
@@ -79,8 +79,8 @@ try {
 
   // 5. The grid cannot change the model's fields behind its back.
   await page.getByRole("gridcell").nth(3).click()
-  await page.getByRole("tab", { name: "Structure" }).click()
-  check("Structure has the new field", await fieldNames(), ["name", "years", "email"])
+  await page.getByRole("tab", { name: "Schema" }).click()
+  check("Schema has the new field", await fieldNames(), ["name", "years", "email"])
   await page.getByLabel("Required: name").check()
 
   // 6. Save writes the model and every bound data file.

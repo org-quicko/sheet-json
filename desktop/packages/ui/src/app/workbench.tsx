@@ -52,7 +52,6 @@ function Titlebar() {
   const setPalette = useStore((s) => s.setPalette)
   const inset = platform.kind === "desktop" && isMac
   const modeler = useModeler((s) => s.active)
-  const setModeler = useModeler((s) => s.setActive)
   return (
     <header className={cn("drag-region flex h-10 shrink-0 items-center gap-3 border-b border-border bg-surface px-3", inset && "pl-20")}>
       <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle sidebar" onClick={toggleSidebar}>
@@ -70,13 +69,6 @@ function Titlebar() {
           </span>
           <Kbd>{formatKeys("$mod+k")}</Kbd>
         </button>
-      </div>
-      <div role="group" aria-label="Mode" className="no-drag flex rounded-md border border-input p-0.5 text-xs">
-        {([[false, "Editor"], [true, "Modeler"]] as const).map(([on, label]) => (
-          <button key={label} aria-pressed={modeler === on} onClick={() => setModeler(on)} className={cn("rounded px-2.5 py-0.5 text-muted-foreground", modeler === on && "bg-muted font-medium text-foreground")}>
-            {label}
-          </button>
-        ))}
       </div>
       <span className="hidden max-w-48 truncate text-muted-foreground lg:block" title={location}>
         {location}
