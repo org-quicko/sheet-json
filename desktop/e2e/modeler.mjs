@@ -35,6 +35,10 @@ await page.setViewportSize({ width: 1360, height: 780 })
 await page.waitForLoadState()
 await page.waitForTimeout(1500)
 const shot = (n) => shots && page.screenshot({ path: path.join(shots, `${n}.png`) })
+const rail = async (name) => {
+  const b = page.getByRole("button", { name, exact: true })
+  if ((await b.getAttribute("aria-pressed")) !== "true") await b.click()
+}
 const fieldNames = async () => (await page.locator('[role=row][data-field]').evaluateAll((rs) => rs.map((r) => r.dataset.field)))
 const headers = async () => (await page.getByRole("columnheader").allInnerTexts()).map((t) => t.split("\n")[0]).filter(Boolean)
 
@@ -52,7 +56,10 @@ try {
   }
   await page.waitForTimeout(500)
   check("the schema is under Schemas", await page.getByRole("treeitem", { name: /people\.schema\.json/ }).isVisible(), true)
+  await rail("Workbooks")
+  check("the Explorer shows one list at a time", [await page.locator('[data-node="schema:people.schema.json"]').count(), await page.locator('[data-node="file:people.data.json"]').count()], [0, 1])
   check("both workbooks are under Workbooks", [await page.getByRole("treeitem", { name: /^people\.data\.json/ }).isVisible(), await page.getByRole("treeitem", { name: /people_2\.data\.json/ }).isVisible()], [true, true])
+  await rail("Schemas")
   await page.locator('[data-node="block:sheet_1/people"]').click()
   check("the Schema view lists the fields", await fieldNames(), ["name", "age"])
   check("the canvas offers Add sheet, table and list", [await page.getByRole("button", { name: "Add sheet", exact: true }).isVisible(), await page.getByRole("button", { name: "Add table", exact: true }).isVisible(), await page.getByRole("button", { name: "Add list", exact: true }).isVisible()], [true, true, true])
@@ -69,6 +76,7 @@ try {
   check("no dialog got in the way", await page.getByRole("dialog").count(), 0)
 
   // 3. The workbook is unaffected by it.
+  await rail("Workbooks")
   await page.locator('[data-node="file:people.data.json"]').click()
   await page.waitForTimeout(500)
   check("the workbook still has its own header", (await headers()).slice(0, 2), ["name", "age"])
@@ -100,6 +108,7 @@ try {
   await page.waitForTimeout(400)
 
   // 5. An empty workbook from a schema: a one-time copy of its structure.
+  await rail("Schemas")
   await page.locator('[data-node="schema:people.schema.json"]').click({ button: "right" })
   await page.getByRole("menuitem", { name: "New empty workbook from this schema" }).click()
   await page.waitForTimeout(800)

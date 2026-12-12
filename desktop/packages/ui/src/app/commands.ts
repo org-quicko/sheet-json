@@ -135,7 +135,7 @@ export function getCommands(): Command[] {
       },
     },
     { id: "view.structure", group: "View", label: "Toggle structure panel", keys: "$mod+Alt+b", inInput: true, run: () => st().toggleStructure() },
-    { id: "view.sidebar", group: "View", label: "Toggle sidebar", keys: "$mod+b", inInput: true, run: () => st().toggleSidebar() },
+    { id: "view.sidebar", group: "View", label: "Toggle sidebar", keys: "$mod+b", inInput: true, run: () => (useModeler.getState().active ? useModeler.getState().showNav(useModeler.getState().nav) : st().toggleSidebar()) },
     { id: "view.problems", group: "View", label: "Toggle problems panel", keys: "$mod+j", inInput: true, run: () => st().toggleProblems() },
     { id: "view.next-tab", group: "View", label: "Next tab", keys: "$mod+Alt+ArrowRight", inInput: true, run: () => st().cycleTab(1) },
     { id: "view.prev-tab", group: "View", label: "Previous tab", keys: "$mod+Alt+ArrowLeft", inInput: true, run: () => st().cycleTab(-1) },

@@ -29,6 +29,11 @@ interface State {
   /** The workbook open in the Data view. */
   dataFile: string | null
   view: View
+  /** The first level of the side nav: which list the Explorer shows, and whether it is open. */
+  nav: View
+  navOpen: boolean
+  /** Click on a rail icon: show that list, or hide the Explorer when it is already showing. */
+  showNav(nav: View): void
 
   setActive(on: boolean): void
   refresh(): Promise<void>
@@ -79,6 +84,11 @@ export const useModeler = create<State>((set, get) => ({
   sel: null,
   dataFile: null,
   view: "schema",
+  nav: "schema",
+  navOpen: true,
+  showNav(nav) {
+    set((s) => (s.nav === nav && s.navOpen ? { navOpen: false } : { nav, navOpen: true }))
+  },
 
   setActive(on) {
     set({ active: on })
@@ -114,13 +124,13 @@ export const useModeler = create<State>((set, get) => ({
       }
     }
     if (sheet && block) set({ sel: { sheet, block } })
-    set({ view: "schema" })
+    set({ view: "schema", nav: "schema" })
   },
 
   async openData(file, sheet, block) {
     await useStore.getState().loadStandalone(file)
     if (!useStore.getState().docs[file]?.data) return
-    set({ dataFile: file, view: "data" })
+    set({ dataFile: file, view: "data", nav: "data" })
     if (sheet !== undefined && block !== undefined) useStore.getState().setSel(file, { sheet, block, r: 0, c: 0 })
   },
 

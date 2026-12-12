@@ -51,6 +51,7 @@ export function Explorer() {
   const schemas = useModeler((s) => s.schemas)
   const sel = useModeler((s) => s.sel)
   const view = useModeler((s) => s.view)
+  const nav = useModeler((s) => s.nav)
   const dataFile = useModeler((s) => s.dataFile)
   const docs = useStore((s) => s.docs)
   const files = useStore((s) => s.files)
@@ -119,8 +120,8 @@ export function Explorer() {
         <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
       </div>
       <div role="tree" aria-label="Explorer" className="flex-1 overflow-auto px-2 pb-2">
-        {section("Schemas", <>{iconBtn("New schema", <FilePlus2 />, newSchema)}</>)}
-        {schemas.map((f) => {
+        {nav === "schema" && section("Schemas", <>{iconBtn("New schema", <FilePlus2 />, newSchema)}</>)}
+        {nav === "schema" && schemas.map((f) => {
           const isOpen = schema?.file === f
           return (
             <div key={f}>
@@ -133,10 +134,10 @@ export function Explorer() {
             </div>
           )
         })}
-        {schemas.length === 0 && <p className="px-2 py-1 text-muted-foreground">No schemas yet.</p>}
+        {nav === "schema" && schemas.length === 0 && <p className="px-2 py-1 text-muted-foreground">No schemas yet.</p>}
 
-        {section("Workbooks", null)}
-        {dataFiles.map((f) => {
+        {nav === "data" && section("Workbooks", null)}
+        {nav === "data" && dataFiles.map((f) => {
           const isOpen = view === "data" && dataFile === f
           const doc = docs[f]
           return (
@@ -164,7 +165,7 @@ export function Explorer() {
             </div>
           )
         })}
-        {dataFiles.length === 0 && <p className="px-2 py-1 text-muted-foreground">No workbooks yet. Right-click a schema to create an empty one.</p>}
+        {nav === "data" && dataFiles.length === 0 && <p className="px-2 py-1 text-muted-foreground">No workbooks yet. Right-click a schema to create an empty one.</p>}
       </div>
       <ContextMenu menu={menu} onClose={close} />
     </aside>

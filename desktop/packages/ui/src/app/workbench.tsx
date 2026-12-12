@@ -86,7 +86,7 @@ function Titlebar() {
   }, [overlay, platform, theme])
   return (
     <header className={cn("drag-region flex h-10 shrink-0 items-center gap-3 border-b border-border bg-surface px-3", inset && "pl-20", overlay && "pr-36")}>
-      <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle sidebar" onClick={toggleSidebar}>
+      <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle sidebar" onClick={() => (modeler ? useModeler.getState().showNav(useModeler.getState().nav) : toggleSidebar())}>
         <PanelLeft />
       </Button>
       <span className="w-28 font-semibold tracking-tight">Sheet Tools</span>
