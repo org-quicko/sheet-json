@@ -108,6 +108,13 @@ interface State {
    * show up as validation problems), and updates the linked schema's column too when there is one.
    */
   changeColumnType(file: string, sheet: number, block: number, col: number, type: FieldType): Promise<void>
+  /**
+   * Keeps the linked schema in step with a data block: columns (tables) or keys (lists) that exist in the data but not in the schema are added
+   * to it (unsaved). `rename` carries a column or key rename, so the schema entry is renamed instead of a second one being added.
+   */
+  syncSchema(file: string, sheet: number, block: number, rename?: { from: string; to: string }): Promise<void>
+  /** Adds the schema's keys that a list block lacks, with empty values, without marking the file as changed. */
+  populateListKeys(file: string, sheet: number, block: number): void
   mutateSchema(file: string, fn: (def: WorkbookDef) => void): void
   mutateBlock(file: string, sheet: number, block: number, fn: (b: BlockData) => void): void
   /** Structural edits to a data workbook (add, rename, remove sheets). One undo step restores the whole workbook. */
@@ -559,6 +566,75 @@ export const useStore = create<State>((set, get) => {
         }
       }
       get().toast(`“${name}” is now ${type}.${changed ? ` ${changed} value${changed === 1 ? "" : "s"} converted.` : ""}${failed ? ` ${failed} could not be converted and ${failed === 1 ? "is" : "are"} flagged.` : ""}${note}`, failed ? "error" : "info")
+    },
+
+    async syncSchema(file, sheet, block, rename) {
+      const data = get().docs[file]?.data
+      const sheetName = data?.sheets[sheet]?.name
+      const b = data?.sheets[sheet]?.blocks[block]
+      if (!data || !sheetName || !b) return
+      const found = findDef(get().schemas, data)
+      if (!found) return
+      const names = b["@entity"] === "table" ? b.header : b.items.map((i) => Object.keys(i)[0] ?? "")
+      const typeOf = (i: number): FieldType => {
+        const vals = b["@entity"] === "table" ? b.rows.map((r) => r[i]) : [Object.values(b.items[i] ?? {})[0]]
+        const v = vals.find((x) => x !== null && x !== undefined && x !== "")
+        if (typeof v === "number") return Number.isInteger(v) ? "integer" : "number"
+        if (typeof v === "boolean") return "boolean"
+        if (Array.isArray(v)) return "array"
+        if (v && typeof v === "object") return "object"
+        return "string"
+      }
+      const missing = (fields: { name: string }[] | undefined) => !!fields && names.some((n) => n && !fields.some((f) => f.name === n))
+      const renamed = (fields: { name: string }[] | undefined) =>
+        !!rename && !!fields && fields.some((f) => f.name === rename.from) && !fields.some((f) => f.name === rename.to) && !names.includes(rename.from)
+      const known = get().docs[found.file]?.def ?? get().schemas[found.file]
+      const kb = known?.sheets.find((x) => x.name === sheetName)?.blocks.find((x) => x.name === b.name)
+      const kfields = kb && (kb.kind === "table" ? kb.columns : kb.items)
+      if (!kfields || (!missing(kfields) && !renamed(kfields))) return
+      if (!get().docs[found.file]) {
+        try {
+          const sdoc = parseDoc(found.file, await get().platform!.readFile(found.file))
+          set((s) => ({ docs: { ...s.docs, [found.file]: sdoc } }))
+        } catch {
+          return
+        }
+      }
+      if (!get().docs[found.file]?.def) return
+      const added: string[] = []
+      get().mutateSchema(found.file, (def) => {
+        const bd = def.sheets.find((x) => x.name === sheetName)?.blocks.find((x) => x.name === b.name)
+        if (!bd) return
+        const fields = bd.kind === "table" ? bd.columns : bd.items
+        if (rename && renamed(fields)) fields.find((f) => f.name === rename.from)!.name = rename.to
+        names.forEach((n, i) => {
+          if (n && !fields.some((f) => f.name === n)) {
+            fields.push({ name: n, type: typeOf(i) })
+            added.push(n)
+          }
+        })
+      })
+      set((s) => ({ schemas: { ...s.schemas, [found.file]: get().docs[found.file]!.def! } }))
+      if (added.length) get().toast(`Added ${added.map((n) => `“${n}”`).join(", ")} to ${docTitle(found.file)} (unsaved)`, "info")
+    },
+
+    populateListKeys(file, sheet, block) {
+      const data = get().docs[file]?.data
+      const sheetName = data?.sheets[sheet]?.name
+      const b = data?.sheets[sheet]?.blocks[block]
+      if (!data || !sheetName || !b || b["@entity"] !== "list") return
+      const found = findDef(get().schemas, data)
+      const bd = found?.def.sheets.find((x) => x.name === sheetName)?.blocks.find((x) => x.name === b.name)
+      if (!bd || bd.kind !== "list") return
+      const used = new Set(b.items.map((i) => Object.keys(i)[0]))
+      const missing = bd.items.filter((f) => f.name && !used.has(f.name))
+      if (!missing.length) return
+      patchDoc(file, (d) => {
+        const cur = d.data?.sheets[sheet]?.blocks[block]
+        if (!d.data || !cur || cur["@entity"] !== "list") return d
+        const next = { ...cur, items: [...cur.items, ...missing.map((f) => ({ [f.name]: null }))] }
+        return { ...d, data: { ...d.data, sheets: d.data.sheets.map((sh, si) => (si === sheet ? { ...sh, blocks: sh.blocks.map((x, bi) => (bi === block ? next : x)) } : sh)) } }
+      })
     },
 
     mutateSchema(file, fn) {

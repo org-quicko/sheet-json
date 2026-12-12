@@ -140,6 +140,12 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   const maxR = nRows + GHOST_ROWS - 1
   const maxC = allCols - 1
   const isList = block?.["@entity"] === "list"
+  // A list opens pre-filled with the schema's keys (empty values), so there is only the values left to fill in.
+  const populate = useStore((s) => s.populateListKeys)
+  const listSig = bdef?.kind === "list" ? bdef.items.map((i) => i.name).join("\u0000") : ""
+  useEffect(() => {
+    if (isList && listSig) populate(doc.file, doc.sel.sheet, doc.sel.block)
+  }, [isList, listSig, doc.file, doc.sel.sheet, doc.sel.block, block, populate])
   // Column widths the user dragged, remembered per file, sheet and block. Columns never resized stay flexible.
   const colKey = `sheet-tools:cols:${doc.file}:${sheet?.name}:${block?.name}`
   const [widths, setWidths] = useState<number[]>([])

@@ -200,10 +200,18 @@ function dataContext(file: string) {
   return { s, doc, sheet, block, bdef: blockDefOf(def, sheet.name, block.name) }
 }
 
+/** After a data edit: new columns or list keys are added to the linked schema (unsaved). */
+function syncSchema(file: string, rename?: { from: string; to: string }) {
+  const doc = useStore.getState().docs[file]
+  if (doc) void useStore.getState().syncSchema(file, doc.sel.sheet, doc.sel.block, rename)
+}
+
 export function editCell(file: string, r: number, c: number, text: string) {
   const ctx = dataContext(file)
   if (!ctx) return
+  const oldKey = ctx.block["@entity"] === "list" && c === 0 ? Object.keys(ctx.block.items[r] ?? {})[0] : undefined
   useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => setCell(b, ctx.bdef, r, c, text))
+  syncSchema(file, oldKey !== undefined && text.trim() ? { from: oldKey, to: text.trim() } : undefined)
 }
 
 /** Renames a column of a data table, or adds a new column when `c` is past the last one. */
@@ -214,6 +222,8 @@ export function editHeader(file: string, c: number, name: string) {
   if (!n) return
   if (ctx.block.header.some((h, i) => i !== c && h === n)) return useStore.getState().toast(`A column named “${n}” already exists`, "error")
   useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => void setHeader(b, c, n))
+  const old = ctx.block.header[c]
+  syncSchema(file, old !== undefined ? { from: old, to: n } : undefined)
 }
 
 /** Inserts an empty row at index `at` (clamped to the end) and selects it. */
@@ -223,6 +233,7 @@ export function insertRowAt(file: string, at: number) {
   const i = Math.max(0, Math.min(rowCount(ctx.block), at))
   useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => insertRow(b, ctx.bdef, i))
   useStore.getState().setSel(file, { r: i })
+  syncSchema(file)
 }
 
 export function duplicateRow(file: string, r: number) {
@@ -233,6 +244,7 @@ export function duplicateRow(file: string, r: number) {
     else b.items.splice(r + 1, 0, structuredClone(b.items[r]!))
   })
   useStore.getState().setSel(file, { r: r + 1 })
+  syncSchema(file)
 }
 
 /** Empties every cell of a row (table) or the value of an item (list). */
@@ -260,6 +272,7 @@ export function insertColumnAt(file: string, at: number) {
   const i = Math.max(0, Math.min(ctx.block.header.length, at))
   useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => insertColumn(b, i))
   useStore.getState().setSel(file, { c: i })
+  syncSchema(file)
 }
 
 export function duplicateColumn(file: string, c: number) {
@@ -270,6 +283,7 @@ export function duplicateColumn(file: string, c: number) {
     insertColumn(b, c + 1, copyColumnName(b.header, b.header[c]!), b.rows.map((row) => structuredClone(row[c] ?? null)))
   })
   useStore.getState().setSel(file, { c: c + 1 })
+  syncSchema(file)
 }
 
 export function removeColumn(file: string, c: number) {
@@ -286,6 +300,7 @@ export function addRow(file: string, below = true) {
   const at = Math.min(rowCount(ctx.block), ctx.doc.sel.r + (below ? 1 : 0))
   useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => insertRow(b, ctx.bdef, at))
   useStore.getState().setSel(file, { r: at })
+  syncSchema(file)
 }
 
 export function removeRows(file: string, from: number, to: number) {
@@ -326,6 +341,7 @@ export async function pasteCells(file: string, text?: string) {
       })
     })
   })
+  syncSchema(file)
 }
 
 /** Selects the next (or previous) validation problem, wrapping around. */
