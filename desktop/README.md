@@ -1,12 +1,12 @@
 # Sheet Tools: desktop and web
 
-A keyboard-first workbench for sheet-json: design workbook schemas, then open, validate and edit data against them.
+A keyboard-first workbench for sheet-json. You work on the data, like in a spreadsheet; the schema is kept for you in the background and can be imported and exported.
 One codebase, two shells:
 
 ```
 packages/core     pure TypeScript: schema model, JSON Schema import/export, validation (no DOM, no Electron)
 packages/mcp      MCP server (tools), localhost HTTP transport and a stdio CLI, plus the workspace file layer
-packages/ui       React + Tailwind + shadcn-style components: workbench, schema builder, data grid, command palette
+packages/ui       React + Tailwind + shadcn-style components: workbench, data grid, field dialog, structure panel, command palette
 apps/web          Vite SPA. Files live in browser storage (IndexedDB)
 apps/desktop      Electron shell. Files live in a workspace folder (default ~/Documents/Sheet Tools)
 ```
@@ -31,14 +31,14 @@ Set `SHEET_TOOLS_WORKSPACE=/some/folder` to point the desktop app at a different
 
 ## Files
 
-Schemas are saved as sheet-json JSON Schema files named `<workbook>.schema.json`; data files are named `<name>.data.json` (a plain `.json` still opens as data). Use **Open file…** (Ctrl/Cmd+O) to open any schema or data file from disk and **Save** / **Save as…** (Ctrl/Cmd+Shift+S) to write it back; new files stay untitled until saved. Side panels resize by dragging their edge (double-click to reset). Every other `.json` file is a data
-workbook. A data file is validated against the schema whose workbook `name` matches. The JSON Schema output is the same
-shape as the existing Sheet Tools site produces, so files are interchangeable.
+Data files are named `<name>.data.json` (a plain `.json` still opens as data). Use **Open file…** (Ctrl/Cmd+O) to open one from disk and **Save** / **Save as…** (Ctrl/Cmd+Shift+S) to write it back; new files stay untitled until saved. Side panels resize by dragging their edge (double-click to reset).
+
+**Each data file owns its schema.** It is saved next to the data as `<name>.schema.json` (report.data.json and report.schema.json), in the same JSON Schema shape the existing Sheet Tools site produces, so it is a normal file other tools can read. The Explorer shows one entry for the pair. Why a sidecar file: the data format stays exactly sheet-json (nothing embedded in it), the schema is a standalone artifact you can version, diff and hand to other tools, and the MCP tools find it by name with no lookup. Rename, duplicate and delete move the pair together. Where a host cannot write beside a file (a file opened in a browser without folder access) the data is saved and the schema stays an explicit **Export schema…**.
 
 ## Keyboard
 
 Press `?` in the app for the full list. Highlights: `Cmd/Ctrl+K` command palette, `Cmd/Ctrl+P` go to file or block,
-`F8` next problem, `Cmd/Ctrl+Enter` insert row, `Alt+N` add field, `Cmd/Ctrl+S` save, `Cmd/Ctrl+Z` undo.
+`F8` next problem, `Cmd/Ctrl+Enter` insert row, `Cmd/Ctrl+S` save, `Cmd/Ctrl+Z` undo.
 
 ## Security model (desktop)
 
@@ -55,15 +55,15 @@ bearer token, and rejects browser origins.
 On top of that the app asks you (a native dialog) before: overwriting a file, any `remove_*` or `delete_*`, removing table
 columns, and every import or export that touches a path outside the workspace (the dialog names the exact path).
 
-**Tools** (42), in three groups named by prefix. Rows, items and indexes are zero-based.
+**Tools** (43), in three groups named by prefix. Rows, items and indexes are zero-based.
 
 | Group | What it does | Tools |
 | --- | --- | --- |
 | `file_*` (4) | Workspace files | `file_list`, `file_delete`, `file_import`, `file_export` (JSON, either kind, from or to any path) |
-| `schema_*` (15) | Edit schema definitions | `schema_get` (outline or JSON Schema), `schema_create` (empty or inferred from data), `schema_update_workbook`, `schema_add_sheet` / `_update_sheet` / `_remove_sheet`, `schema_add_table` / `_update_table` / `_remove_table`, `schema_add_list` / `_update_list` / `_remove_list`, `schema_add_fields` / `_update_field` / `_remove_fields` (columns of a table, keys of a list, with type and rules) |
+| `schema_*` (16) | Edit schema definitions (a data file's own schema is `<name>.schema.json` next to it) | `schema_get` (outline or JSON Schema), `schema_create` (empty or inferred from data), `schema_update_workbook`, `schema_add_sheet` / `_update_sheet` / `_remove_sheet`, `schema_add_table` / `_update_table` / `_remove_table`, `schema_add_list` / `_update_list` / `_remove_list`, `schema_add_fields` / `_update_field` / `_remove_fields` (columns of a table, keys of a list, with type and rules), `schema_attach` (make a schema the schema of a data file) |
 | `data_*` (23) | Edit and read data | `data_get_workbook`, `data_create_workbook` (empty or from a schema), `data_update_workbook`, `data_add_sheet` / `_update_sheet` / `_remove_sheet`, `data_add_table` / `_update_table` / `_remove_table`, `data_add_rows` / `_update_rows` / `_remove_rows`, `data_add_list` / `_update_list` / `_remove_list`, `data_add_items` / `_update_items` / `_remove_items`, `data_read_block`, `data_find`, `data_validate`, `data_import_csv`, `data_export_csv` |
 
-Schema tools never change data files and data tools never change schemas, so after changing a schema run `data_validate` to see what no longer fits. Edits convert values to the column type when a schema exists and return the validation problems for what they touched.
+Data tools keep the data file's own schema in step (new sheets, tables, columns and keys are added to it, removed ones dropped; rules are kept). Schema tools never change data files, so after changing a schema run `data_validate` to see what no longer fits. Edits convert values to the column type when a schema exists and return the validation problems for what they touched.
 The sidebar card copies the connect command for Claude Code and a config snippet for Claude Desktop, and shows recent tool
 calls. Files edited through MCP appear live in the app.
 
@@ -79,17 +79,22 @@ There is no human in a stdio session to click Allow, so confirmations are refuse
 
 Generators (Excel/JSON to schema, schema to TypeScript), packaging with signing, and auto-update.
 
-## Schema ⇄ data, in both directions
+## The data view is the only editor
 
-- **Schema → data:** "New data file from schema" (Ctrl/Cmd+Shift+N, the button in the schema editor, or right-click a schema in the Explorer) creates an untitled data file with the schema's sheets and blocks, empty, with headers in place. MCP: `data_create_workbook` with `schema_file`.
-- **Data → schema:** "New schema from data file" (command palette, right-click a data file in the Explorer, or the **Generate schema from this data** button shown when a data file has no schema) infers sheets, blocks, column types and nullability from the data and opens it as an untitled schema to review and save. MCP: `schema_create` with `from_data_file`.
-- A data file finds its schema by workbook name, so a generated schema validates the data it came from straight away.
+There is no separate schema view. Edit the data and the schema follows: a new sheet, table, list, column or key appears in the schema, a removed one leaves it, and renames keep their rules. Undo and redo move data and schema together.
+
+- **Define a field:** double-click a column header (or a list key), or press F2 on a selected column, to open the field dialog: name, type, required, number format, description, pattern, min/max length, minimum/maximum, allowed values and examples. Save applies it all as one undo step. Fields are optional unless you switch **Required** on.
+- **Add blocks:** the **+** next to the block name, the block switcher, the sheet tab menu and the empty-sheet buttons add a table or list (you name it). A table starts with one column, a list with no keys. The block switcher also renames and deletes the current block. Add sheets with the **+** in the sheet bar.
+- **See the schema:** the structure panel (Ctrl/Cmd+Alt+B) shows a read-only outline and the schema JSON.
+- **Import a schema:** *Import schema into this file…* replaces the file's schema with one you pick; the data gains the sheets, blocks, columns and keys it describes (empty), and the original schema file is not touched. A schema file in the Explorer that no data file owns opens as a new data file with that structure (a template with zero rows); right-click it to use it as the schema of the open data file instead.
+- **Export a schema:** *Export schema…* saves a copy wherever you choose. Nothing writes to a shared schema file unless you export or MCP `schema_attach` it.
+- MCP: `data_create_workbook` with `schema_file` starts a data file from a schema, `schema_create` with `from_data_file` writes its schema, `schema_attach` copies a schema into a data file.
 
 ## Entering data first
 
-The data grid works like a spreadsheet: empty rows and columns continue past your data. Type into an empty row to add it (rows above it are added too), type a name in an empty column header, or type into an empty column cell, to add a column (double-click any header to rename it). Nothing past the data is saved. Once a table looks right, use **Generate schema from this data** to get its schema.
+The data grid works like a spreadsheet: empty rows and columns continue past your data. Type into an empty row to add it (rows above it are added too), type a name in an empty column header, or type into an empty column cell, to add a column (double-click an existing header for the field dialog). Nothing past the data is saved. The schema is inferred from what you type (column types from the values) and refined in the field dialog.
 
-Click a column header to select the whole column and change its type from the dropdown that appears in the header. Values that convert cleanly are converted (text to numbers, `"true"` to booleans, JSON text to objects or arrays); any that cannot stay as they are and are flagged. If the data has a schema, its column is changed too (unsaved until you save the schema); without one the header shows the type inferred from the values.
+Click a column header to select the whole column and change its type from the dropdown that appears in the header. Values that convert cleanly are converted (text to numbers, `"true"` to booleans, JSON text to objects or arrays); any that cannot stay as they are and are flagged. The schema column changes with it, in the same undo step.
 
 Selection works like Excel: click a column header or a row number to select the whole column or row, Shift+click (or drag across headers or row numbers) to extend it, drag across cells or Shift+arrows for a range, Ctrl/Cmd+A for everything. Copy, cut, Delete and the right-click menu act on the whole selection.
 
@@ -97,7 +102,7 @@ The corner cell above the row numbers selects the whole block. Press a row numbe
 
 Right-click a row number, a column header or a cell for insert, duplicate, clear and delete (columns also rename and change type). There are no Add row / Delete row buttons; Ctrl/Cmd+Enter and Ctrl/Cmd+Shift+Backspace still work.
 
-A list opens pre-filled with its schema's keys, ready for values. When you add a column to a table or a key to a list in the data, the linked schema gets it too (unsaved until you save the schema); renaming a column or key renames it in the schema.
+A list opens pre-filled with its schema's keys, ready for values.
 
 ## End-to-end checks
 

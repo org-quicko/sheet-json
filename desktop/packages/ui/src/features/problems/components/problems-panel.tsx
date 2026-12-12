@@ -3,7 +3,7 @@ import type { CellIssue, WorkbookData } from "@sheet-tools/core"
 import { useStore } from "#stores/workspace"
 import { Badge } from "#components/ui"
 
-export function ProblemsPanel({ file, data, issues, schemaFile }: { file: string; data: WorkbookData; issues: CellIssue[]; schemaFile?: string }) {
+export function ProblemsPanel({ file, data, issues }: { file: string; data: WorkbookData; issues: CellIssue[] }) {
   const setSel = useStore((s) => s.setSel)
   const requestFocus = useStore((s) => s.requestFocus)
   return (
@@ -11,13 +11,13 @@ export function ProblemsPanel({ file, data, issues, schemaFile }: { file: string
       <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 font-semibold">
         Problems <Badge tone={issues.length ? "destructive" : "success"}>{issues.length}</Badge>
         <span className="flex-1" />
-        <span className="font-normal text-muted-foreground">{schemaFile ? `Validated against ${schemaFile}` : "No matching schema in this workspace"}</span>
+        <span className="font-normal text-muted-foreground">Checked against this file’s schema</span>
       </div>
       <div className="flex-1 overflow-auto" role="list" aria-label="Problems">
         {issues.length === 0 && (
           <div className="flex items-center gap-2 p-3 text-success">
             <CheckCircle2 className="size-4" />
-            {schemaFile ? "No problems found." : "Create or import a schema named “" + data.name + "” to validate this data."}
+            No problems found.
           </div>
         )}
         {issues.map((i, n) => (

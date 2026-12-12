@@ -1,7 +1,7 @@
 import { deleteRows, insertRow, moveRows } from "../utils/blocks"
 import { rowCount } from "../utils/values"
 import { useStore } from "#stores/workspace"
-import { dataContext, syncLinkedSchema } from "./context"
+import { dataContext } from "./context"
 
 /** Inserts an empty row at index `at` (clamped to the end) and selects it. */
 export function insertRowAt(file: string, at: number) {
@@ -10,7 +10,6 @@ export function insertRowAt(file: string, at: number) {
   const i = Math.max(0, Math.min(rowCount(ctx.block), at))
   ctx.edit((b) => insertRow(b, ctx.bdef, i))
   ctx.select({ r: i })
-  syncLinkedSchema(file)
 }
 
 export function duplicateRow(file: string, r: number) {
@@ -21,7 +20,6 @@ export function duplicateRow(file: string, r: number) {
     else b.items.splice(r + 1, 0, structuredClone(b.items[r]!))
   })
   ctx.select({ r: r + 1 })
-  syncLinkedSchema(file)
 }
 
 
@@ -55,7 +53,6 @@ export function addRow(file: string, below = true) {
   const at = Math.min(rowCount(ctx.block), ctx.doc.sel.r + (below ? 1 : 0))
   ctx.edit((b) => insertRow(b, ctx.bdef, at))
   ctx.select({ r: at })
-  syncLinkedSchema(file)
 }
 
 export function removeRows(file: string, from: number, to: number) {

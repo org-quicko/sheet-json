@@ -1,9 +1,9 @@
-import { ArrowDownAZ, ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, ArrowUpZA, Check, Copy, Eraser, Pencil, Trash2 } from "lucide-react"
-import { FIELD_TYPES } from "@sheet-tools/core"
+import { Check, List, Plus, Table2, ArrowDownAZ, ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, ArrowUpZA, Copy, Eraser, Pencil, Trash2 } from "lucide-react"
+import { FIELD_TYPES, type SheetData } from "@sheet-tools/core"
 import { useStore } from "#stores/workspace"
 import type { MenuItem } from "#components/context-menu"
 import { changeColumnType } from "../api/schema-sync"
-import { clearRange, duplicateColumn, duplicateRow, insertColumnAt, insertRowAt, moveColumnTo, moveRowsTo, removeColumns, removeRows, sortByColumn } from "../actions"
+import { deleteDataBlock, promptAddBlock, promptRenameBlock, clearRange, duplicateColumn, duplicateRow, insertColumnAt, insertRowAt, moveColumnTo, moveRowsTo, removeColumns, removeRows, sortByColumn } from "../actions"
 import type { GridCol } from "../utils/values"
 import type { Rect } from "../utils/selection"
 
@@ -20,7 +20,8 @@ export interface GridMenuContext {
   inferred: { type?: string }[]
   sheetIdx: number
   blockIdx: number
-  renameColumn: (col: number, name: string) => void
+  /** Opens the field dialog for a column. */
+  editField: (col: number) => void
 }
 
 /** Right-click menu of a row (or item): insert, duplicate, move, clear, delete. */
@@ -67,15 +68,39 @@ export function columnMenuItems(q: Rect, g: GridMenuContext): MenuItem[] {
     { label: "Duplicate column", icon: <Copy />, disabled: nSelCols > 1, run: () => duplicateColumn(file, q.c1) },
     { label: "Move column left", icon: <ArrowLeftToLine />, disabled: nSelCols > 1 || q.c1 === 0, run: () => moveColumnTo(file, q.c1, q.c1 - 1) },
     { label: "Move column right", icon: <ArrowRightToLine />, disabled: nSelCols > 1 || q.c1 >= nCols - 1, run: () => moveColumnTo(file, q.c1, q.c1 + 2) },
-    { label: "Rename…", icon: <Pencil />, keys: "F2", disabled: nSelCols > 1, run: () => g.renameColumn(q.c1, first.name) },
+    { label: "Edit field…", icon: <Pencil />, keys: "F2", disabled: nSelCols > 1, run: () => g.editField(q.c1) },
     "separator",
     ...FIELD_TYPES.map((t): MenuItem => ({
       label: `Type: ${t}`,
       icon: t === current ? <Check /> : <span className="size-3.5" />,
-      run: () => void (async () => { for (let i = q.c1; i <= q.c2; i++) await changeColumnType(file, sheetIdx, blockIdx, i, t) })(),
+      run: () => void (async () => { for (let i = q.c1; i <= q.c2; i++) changeColumnType(file, sheetIdx, blockIdx, i, t) })(),
     })),
     "separator",
     { label: "Clear contents", icon: <Eraser />, run: () => clearRange(file) },
     { label: nSelCols > 1 ? `Delete ${nSelCols} columns` : "Delete column", icon: <Trash2 />, danger: true, run: () => removeColumns(file, q.c1, q.c2) },
+  ]
+}
+
+/** "New table" / "New list" entries, shared by the block switcher and the + button. */
+export function newBlockItems(file: string): MenuItem[] {
+  return [
+    { label: "New table…", icon: <Table2 />, run: () => promptAddBlock(file, "table") },
+    { label: "New list…", icon: <List />, run: () => promptAddBlock(file, "list") },
+  ]
+}
+
+/** The block switcher: every block of the sheet, then new, rename and delete. */
+export function blockMenuItems(file: string, sheet: SheetData, current: number): MenuItem[] {
+  return [
+    ...sheet.blocks.map((b, i): MenuItem => ({
+      label: `${b.name}  ·  ${b["@entity"]}`,
+      icon: i === current ? <Check /> : b["@entity"] === "list" ? <List /> : <Table2 />,
+      run: () => useStore.getState().setSel(file, { block: i, r: 0, c: 0 }),
+    })),
+    "separator",
+    ...newBlockItems(file).map((item) => (typeof item === "string" ? item : { ...item, icon: <Plus /> })),
+    "separator",
+    { label: "Rename current block…", icon: <Pencil />, run: () => promptRenameBlock(file, current) },
+    { label: "Delete current block", icon: <Trash2 />, danger: true, run: () => deleteDataBlock(file, current) },
   ]
 }

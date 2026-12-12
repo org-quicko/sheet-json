@@ -136,3 +136,31 @@ describe("inference", () => {
     expect((def.sheets[0]!.blocks[1] as any).items).toEqual([{ name: "k", type: "integer" }])
   })
 })
+
+describe("data-first sync", () => {
+  const data = parseWorkbookDataText(
+    JSON.stringify({ "@entity": "workbook", name: "w", sheets: [{ "@entity": "sheet", name: "s", blocks: [{ "@entity": "table", name: "t", header: ["a", "b"], rows: [[1, "x"]] }] }] }),
+  )
+
+  it("follows the data's structure and keeps the rules of fields it already knows", async () => {
+    const { reconcileDef } = await import("../src")
+    const def = { name: "w", sheets: [{ name: "s", blocks: [{ kind: "table" as const, name: "t", columns: [{ name: "b", type: "string" as const, required: true }, { name: "gone", type: "string" as const }] }] }] }
+    const out = reconcileDef(def, data)
+    const cols = (out.sheets[0]!.blocks[0] as any).columns
+    expect(cols.map((c: any) => c.name)).toEqual(["a", "b"])
+    expect(cols[1].required).toBe(true)
+    expect(cols[0].type).toBe("integer")
+    expect(reconcileDef(out, data)).toBe(out)
+  })
+
+  it("adds what a schema describes to data, without touching rows", async () => {
+    const { ensureStructure } = await import("../src")
+    const def = { name: "w", sheets: [{ name: "s", blocks: [{ kind: "table" as const, name: "t", columns: [{ name: "a", type: "integer" as const }, { name: "c", type: "string" as const }] }, { kind: "list" as const, name: "l", items: [{ name: "k", type: "string" as const }] }] }] }
+    const out = ensureStructure(data, def)
+    const t = out.sheets[0]!.blocks[0] as any
+    expect(t.header).toEqual(["a", "b", "c"])
+    expect(t.rows).toEqual([[1, "x", null]])
+    expect((out.sheets[0]!.blocks[1] as any).items).toEqual([{ k: null }])
+    expect(ensureStructure(out, def)).toBe(out)
+  })
+})

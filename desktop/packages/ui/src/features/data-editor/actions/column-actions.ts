@@ -1,7 +1,7 @@
 import { copyColumnName, deleteColumn, insertColumn, moveColumn, sortRows } from "../utils/blocks"
 import { useStore } from "#stores/workspace"
 import { rowCount } from "../utils/values"
-import { dataContext, syncLinkedSchema } from "./context"
+import { dataContext } from "./context"
 
 /** Inserts an empty column at index `at` and selects it. */
 export function insertColumnAt(file: string, at: number) {
@@ -10,7 +10,6 @@ export function insertColumnAt(file: string, at: number) {
   const i = Math.max(0, Math.min(ctx.block.header.length, at))
   ctx.edit((b) => insertColumn(b, i))
   ctx.select({ c: i })
-  syncLinkedSchema(file)
 }
 
 export function duplicateColumn(file: string, c: number) {
@@ -21,7 +20,6 @@ export function duplicateColumn(file: string, c: number) {
     insertColumn(b, c + 1, copyColumnName(b.header, b.header[c]!), b.rows.map((row) => structuredClone(row[c] ?? null)))
   })
   ctx.select({ c: c + 1 })
-  syncLinkedSchema(file)
 }
 
 

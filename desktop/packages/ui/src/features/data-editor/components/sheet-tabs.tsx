@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react"
-import { ChevronLeft, ChevronRight, Copy, Pencil, Plus, Trash2 } from "lucide-react"
+import { ChevronLeft, ChevronRight, Copy, List, Pencil, Plus, Table2, Trash2 } from "lucide-react"
 import { useStore, type Doc } from "#stores/workspace"
 import { cn } from "#lib/utils"
 import { ContextMenu, useContextMenu } from "#components/context-menu"
 import { InlineRename } from "#components/inline-rename"
-import { addDataSheet, dataSheetNameError, deleteDataSheet, duplicateDataSheet, renameDataSheet } from "../actions"
+import { promptAddBlock, addDataSheet, dataSheetNameError, deleteDataSheet, duplicateDataSheet, renameDataSheet } from "../actions"
 
 /** Sheets as tabs along the bottom of the canvas, like Excel or Google Sheets. */
 export function SheetTabs({ doc }: { doc: Doc }) {
@@ -24,6 +24,9 @@ export function SheetTabs({ doc }: { doc: Doc }) {
   const items = (i: number) => [
     { label: "Rename", icon: <Pencil className="size-3.5" />, keys: "F2", run: () => setRenaming(i) },
     { label: "Duplicate", icon: <Copy className="size-3.5" />, run: () => duplicateDataSheet(doc.file, i) },
+    "separator" as const,
+    { label: "New table…", icon: <Table2 className="size-3.5" />, run: () => (setSel(doc.file, { sheet: i, block: 0, r: 0, c: 0 }), promptAddBlock(doc.file, "table")) },
+    { label: "New list…", icon: <List className="size-3.5" />, run: () => (setSel(doc.file, { sheet: i, block: 0, r: 0, c: 0 }), promptAddBlock(doc.file, "list")) },
     "separator" as const,
     { label: "Delete", icon: <Trash2 className="size-3.5" />, danger: true, disabled: data.sheets.length < 2, run: () => deleteDataSheet(doc.file, i) },
   ]

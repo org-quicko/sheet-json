@@ -45,7 +45,8 @@ try {
   await open()
   await page.keyboard.press("Control+n")
   await page.waitForTimeout(300)
-  await page.getByRole("button", { name: /New data file from schema/ }).click()
+  await page.getByRole("button", { name: "Add table" }).click()
+  await page.getByRole("button", { name: "Create" }).click()
   await page.waitForTimeout(300)
   await page.getByRole("gridcell").first().click()
   for (const row of [["pear", "10"], ["apple", "9"], ["fig", "100"]]) {
@@ -97,7 +98,8 @@ try {
   // An empty block, as in a fresh file: every visible row is empty, and must still behave like a row.
   await page.keyboard.press("Control+n")
   await page.waitForTimeout(300)
-  await page.getByRole("button", { name: /New data file from schema/ }).click()
+  await page.getByRole("button", { name: "Add table" }).click()
+  await page.getByRole("button", { name: "Create" }).click()
   await page.waitForTimeout(300)
   const rowsLabel = async () => (await page.locator("text=/\\d+ rows?/").first().innerText()).trim()
   const menu = async () => (await page.locator('[role="menuitem"]').allInnerTexts()).map((t) => t.split("\n")[0])
@@ -125,6 +127,61 @@ try {
   check("an empty row dragged into the data inserts one", await rowsLabel(), "3 rows")
   await drag(num(7), num(9)) // empty rows moved around below the data change nothing
   check("empty rows moved among themselves create nothing", await rowsLabel(), "3 rows")
+
+  // Data-first: the schema is edited from the data view, through the field dialog, and follows the data.
+  await page.getByRole("columnheader").nth(0).dblclick()
+  await page.getByRole("dialog").getByLabel("Column name").fill("item")
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click()
+  check("field dialog renames the column", (await page.getByRole("columnheader").nth(0).innerText()).includes("item"), true)
+  // a second column, typed into its empty header, with three numbers (10, 9, 100)
+  await page.getByRole("columnheader").nth(1).click()
+  await page.keyboard.type("qty")
+  await page.keyboard.press("Enter")
+  await page.getByRole("gridcell").nth(1).click()
+  for (const v of ["10", "9", "100"]) (await page.keyboard.type(v), await page.keyboard.press("Enter"))
+  await page.getByRole("columnheader").nth(1).dblclick()
+  await page.getByRole("dialog").getByLabel("Type", { exact: true }).selectOption("integer")
+  await page.getByRole("dialog").getByLabel("Minimum").fill("20")
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click()
+  await page.waitForTimeout(200)
+  check("a rule from the dialog flags the data", await page.getByRole("contentinfo").innerText().then((t) => /2 problems/.test(t)), true)
+  await page.keyboard.press("Control+Alt+b")
+  await page.getByRole("tab", { name: "Schema JSON" }).click()
+  const json = await page.locator("aside[aria-label='Structure'] pre").innerText()
+  check("schema JSON has the new name", json.includes('"item"'), true)
+  check("schema JSON has the rule", json.includes('"minimum": 20'), true)
+  await page.getByRole("grid").focus()
+  await page.keyboard.press("Control+z")
+  await page.waitForTimeout(200)
+  check("undo takes the rule back out", (await page.locator("aside[aria-label='Structure'] pre").innerText()).includes('"minimum"'), false)
+  await page.getByRole("button", { name: "Add table or list" }).click()
+  await page.getByRole("menuitem", { name: /New list/ }).click()
+  await page.getByRole("dialog").getByRole("textbox").fill("settings")
+  await page.getByRole("button", { name: "Create" }).click()
+  await page.waitForTimeout(200)
+  check("a list is added from the data view", await page.getByRole("heading", { name: "settings" }).count(), 1)
+  check("…and the schema lists it", (await page.locator("aside[aria-label='Structure'] pre").innerText()).includes('"settings"'), true)
+  // Saving writes the schema next to the data, and the explorer shows one file for the pair.
+  await page.keyboard.press("Control+s")
+  await page.getByRole("dialog").getByRole("textbox").fill("demo")
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click()
+  await page.waitForTimeout(500)
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
+  const explorer = await page.locator("aside[aria-label=Explorer]").innerText()
+  check("the saved data file is listed", explorer.includes("demo.data.json"), true)
+  check("its schema file is not listed on its own", explorer.includes("demo.schema.json"), false)
+  // web storage is IndexedDB: list the saved file names
+  const names = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const open = indexedDB.open("sheet-tools-web", 1)
+        open.onsuccess = () => {
+          const req = open.result.transaction("files").objectStore("files").getAllKeys()
+          req.onsuccess = () => resolve(req.result)
+        }
+      }),
+  )
+  check("the schema was written next to the data", names.includes("demo.schema.json") && names.includes("demo.data.json"), true)
 } catch (e) {
   failures++
   console.error("FAIL", e.message)

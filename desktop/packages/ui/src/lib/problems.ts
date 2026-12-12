@@ -1,13 +1,13 @@
 import { useStore } from "#stores/workspace"
 import { activeDoc } from "#stores/workspace"
-import { validateWithSchemas } from "./workbook"
+import { validateDoc } from "./workbook"
 
 /** Selects the next (or previous) validation problem, wrapping around. */
 export function jumpToProblem(dir: 1 | -1 = 1) {
   const s = useStore.getState()
   const doc = activeDoc()
   if (!doc?.data) return
-  const { issues } = validateWithSchemas(doc.data, s.schemas)
+  const issues = validateDoc(doc)
   const cells = issues.filter((i) => i.row >= 0)
   if (!cells.length) {
     s.toast("No problems found")

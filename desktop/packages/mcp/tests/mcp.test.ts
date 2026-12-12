@@ -83,7 +83,7 @@ describe("tools", () => {
         "schema_add_sheet", "schema_update_sheet", "schema_remove_sheet",
         "schema_add_table", "schema_update_table", "schema_remove_table",
         "schema_add_list", "schema_update_list", "schema_remove_list",
-        "schema_add_fields", "schema_update_field", "schema_remove_fields",
+        "schema_add_fields", "schema_update_field", "schema_remove_fields", "schema_attach",
       ].sort(),
     )
     const all = (await client.listTools()).tools
@@ -217,6 +217,21 @@ describe("tools", () => {
     expect((await read("legacy.schema.json")).properties).toBeDefined()
     expect((await read("legacy.data.json")).name).toBe("legacy")
     expect(activity).toContain("data_create_workbook:true")
+  })
+
+  it("keeps a data file's own schema next to it and in step with the data", async () => {
+    writes = true
+    confirm = true
+    const client = await connect()
+    await call(client, "data_create_workbook", { file: "own.data.json", name: "own", sheets: ["s"] })
+    expect((await call(client, "schema_attach", { file: "own.data.json", schema_file: "wb.schema.json" })).isError).toBe(false)
+    // the schema is copied beside the data, the original is untouched, and the data gains what the schema describes
+    expect((await read("own.schema.json")).properties.name.enum).toEqual(["own"])
+    expect((await read("own.data.json")).sheets.some((s: any) => s.blocks.some((b: any) => b.name === "t"))).toBe(true)
+    // a structural change to the data reaches that schema (and only that one)
+    await call(client, "data_add_table", { file: "own.data.json", sheet: "s", name: "extra", columns: ["a"], rows: [] })
+    expect(JSON.stringify(await read("own.schema.json"))).toContain("extra")
+    expect(JSON.stringify(await read("wb.schema.json"))).not.toContain("extra")
   })
 
   it("imports and exports through the file system, always asking", async () => {
@@ -353,7 +368,7 @@ describe("http transport", () => {
   it("serves tools to a real MCP client", async () => {
     const client = new Client({ name: "t", version: "0" })
     await client.connect(new StreamableHTTPClientTransport(new URL(http.url), { requestInit: { headers: { authorization: "Bearer secret-token" } } }))
-    expect((await client.listTools()).tools.length).toBe(42)
+    expect((await client.listTools()).tools.length).toBe(43)
     const list = await call(client, "file_list")
     expect(list.isError).toBe(false)
     await client.close()

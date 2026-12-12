@@ -2,7 +2,7 @@ import { Command } from "cmdk"
 import { FileJson, Table2, List } from "lucide-react"
 import { docTitle, useStore } from "#stores/workspace"
 import { enabledCommands } from "./commands"
-import { formatKeys, fileKind } from "#lib/utils"
+import { formatKeys } from "#lib/utils"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, Kbd } from "#components/ui"
 
 export function CommandPalette() {
@@ -10,7 +10,6 @@ export function CommandPalette() {
   const setPalette = useStore((s) => s.setPalette)
   const files = useStore((s) => s.files)
   const docs = useStore((s) => s.docs)
-  const schemas = useStore((s) => s.schemas)
   const open = mode !== "closed"
   const close = () => {
     setPalette("closed")
@@ -21,9 +20,7 @@ export function CommandPalette() {
   const blocks: { file: string; sheet: number; block: number; label: string; kind: "table" | "list" }[] = []
   if (mode === "goto") {
     for (const f of [...files, ...Object.keys(docs).filter((k) => !files.includes(k))]) {
-      const def = fileKind(f) === "schema" ? (docs[f]?.def ?? schemas[f]) : undefined
       const data = docs[f]?.data
-      if (def) def.sheets.forEach((s, si) => s.blocks.forEach((b, bi) => blocks.push({ file: f, sheet: si, block: bi, label: `${s.name} › ${b.name}`, kind: b.kind })))
       if (data) data.sheets.forEach((s, si) => s.blocks.forEach((b, bi) => blocks.push({ file: f, sheet: si, block: bi, label: `${s.name} › ${b.name}`, kind: b["@entity"] })))
     }
   }

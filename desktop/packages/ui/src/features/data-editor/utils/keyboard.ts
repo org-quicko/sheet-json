@@ -27,18 +27,18 @@ export interface GridKeyContext {
   sel: { fr?: number; fc?: number }
   move: (dr: number, dc: number) => void
   startEdit: (initial?: string) => void
-  renameColumn: (col: number, name: string) => void
+  editField: (col: number) => void
   scrollToRow: (row: number) => void
 }
 
 /** Spreadsheet keyboard model: arrows, Shift+arrows, Home/End, Tab, Enter, F2, Delete, Ctrl+A and typing to edit. */
 export function handleGridKey(e: React.KeyboardEvent, g: GridKeyContext) {
-const { file, editing, isList, cols, colSel, mode, multi, r, c, nRows, nCols, maxR, maxC, sel, move, startEdit, renameColumn, scrollToRow } = g
+const { file, editing, isList, cols, colSel, mode, multi, r, c, nRows, nCols, maxR, maxC, sel, move, startEdit, editField, scrollToRow } = g
 const setSel = useStore.getState().setSel
   if (editing) return
   if (e.key === "F2" && colSel !== null && !isList && cols[colSel]) {
     e.preventDefault()
-    return renameColumn(colSel, cols[colSel]?.name ?? "")
+    return editField(colSel)
   }
   const mod = e.metaKey || e.ctrlKey
   if (e.altKey) return

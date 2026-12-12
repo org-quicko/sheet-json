@@ -61,7 +61,7 @@ export function McpCard() {
             </Button>
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground">
-            42 tools: <code>schema_*</code> (15) edit schemas, <code>data_*</code> (23) edit data, <code>file_*</code> (4) manage files.
+            43 tools: <code>schema_*</code> (16) edit schemas, <code>data_*</code> (23) edit data, <code>file_*</code> (4) manage files.
           </p>
           <div className="mt-2 max-h-24 overflow-auto text-[11px] text-muted-foreground" aria-label="MCP activity">
             {status.activity.length === 0 && <p>No tool calls yet.</p>}

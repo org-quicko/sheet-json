@@ -2,7 +2,7 @@ import { setCell } from "../utils/blocks"
 import { insertRow } from "../utils/blocks"
 import { selRect, toTsv } from "../utils/selection"
 import { rowCount } from "../utils/values"
-import { dataContext, syncLinkedSchema } from "./context"
+import { dataContext } from "./context"
 
 /** The selected cells, limited to the data (the empty rows and columns past it are left out). */
 export function selectedRect(file: string) {
@@ -52,6 +52,5 @@ export async function pasteCells(file: string, text?: string) {
       })
     })
   })
-  syncLinkedSchema(file)
 }
 

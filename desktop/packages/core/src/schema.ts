@@ -206,7 +206,7 @@ export function createEmptyData(wb: WorkbookDef) {
 
 /* ---------- data -> WorkbookDef (inference) ---------- */
 
-function inferFieldType(values: unknown[]): Pick<FieldDef, "type" | "required"> {
+export function inferFieldType(values: unknown[]): Pick<FieldDef, "type" | "required"> {
   const nonNull = values.filter((v) => v !== null && v !== undefined && v !== "")
   const out: Pick<FieldDef, "type" | "required"> = { type: "string" }
   if (nonNull.length === 0) return out

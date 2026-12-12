@@ -1,4 +1,4 @@
-import { validateWorkbook, type BlockDef, type CellIssue, type WorkbookData, type WorkbookDef } from "@sheet-tools/core"
+import { fileKind, toSchemaFileName, validateWorkbook, type BlockDef, type CellIssue, type WorkbookData, type WorkbookDef } from "@sheet-tools/core"
 
 /** Cell problems of one block, keyed "row:col" (a row of -1 is a problem with the block itself and is left out). */
 export function issueMap(issues: CellIssue[], sheet: string, block: string): Map<string, string> {
@@ -7,18 +7,27 @@ export function issueMap(issues: CellIssue[], sheet: string, block: string): Map
   return m
 }
 
-/** The schema definition that describes a data workbook, matched by workbook name. */
-export function findDef(schemas: Record<string, WorkbookDef>, data: WorkbookData): { file: string; def: WorkbookDef } | undefined {
-  for (const [file, def] of Object.entries(schemas)) if (def.name === data.name) return { file, def }
-  return undefined
+/** Problems with the data of a file, judged by the schema the file owns. */
+export function validateDoc(doc: { data?: WorkbookData; def?: WorkbookDef }): CellIssue[] {
+  return doc.data && doc.def ? validateWorkbook(doc.data, doc.def) : []
 }
 
-export function validateWithSchemas(data: WorkbookData, schemas: Record<string, WorkbookDef>) {
-  const found = findDef(schemas, data)
-  return { schemaFile: found?.file, def: found?.def, issues: found ? validateWorkbook(data, found.def) : [] }
+/** The explorer lists data files; a schema file shows on its own only when no data file owns it. */
+export function splitFiles(files: string[]): { data: string[]; schemas: string[] } {
+  const data = files.filter((f) => fileKind(f) === "data")
+  const owned = new Set(data.map(toSchemaFileName))
+  return { data, schemas: files.filter((f) => fileKind(f) === "schema" && !owned.has(f)) }
 }
 
 export function blockDefOf(def: WorkbookDef | undefined, sheet: string, block: string): BlockDef | undefined {
   return def?.sheets.find((s) => s.name === sheet)?.blocks.find((b) => b.name === block)
 }
 
+
+/** Renames a column or list key in the schema, keeping its rules. Does nothing if the name is unknown or already taken. */
+export function renameFieldDef(def: WorkbookDef, sheet: string, block: string, from: string, to: string) {
+  const bd = blockDefOf(def, sheet, block)
+  const fields = bd && (bd.kind === "table" ? bd.columns : bd.items)
+  const f = fields?.find((x) => x.name === from)
+  if (f && !fields!.some((x) => x.name === to)) f.name = to
+}

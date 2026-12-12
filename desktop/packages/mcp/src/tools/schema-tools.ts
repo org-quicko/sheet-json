@@ -1,6 +1,9 @@
 import { z } from "zod"
 import {
+  ensureStructure,
   inferWorkbookDef,
+  reconcileDef,
+  toSchemaFileName,
   stripExt,
   workbookToJsonSchemaText,
   type BlockDef,
@@ -11,7 +14,7 @@ import { isSchemaFile, ToolError, sheetArg, strictName, index } from "./context.
 import type { ToolContext } from "./context.ts"
 
 /** Schema tools: create and edit schema definitions. */
-export function registerSchemaTools({ host, loadData, loadSchemaFile, unique, ask, writeFile, tool }: ToolContext) {
+export function registerSchemaTools({ host, loadData, loadSchemaFile, unique, ask, writeFile, save, tool }: ToolContext) {
   const requireSchemaName = (file: string) => {
     if (!isSchemaFile(file)) throw new ToolError("Use a schema file name ending in .schema.json.")
   }
@@ -137,6 +140,28 @@ export function registerSchemaTools({ host, loadData, loadSchemaFile, unique, as
       requireSchemaName(target)
       await writeFile(target, workbookToJsonSchemaText(def) + "\n")
       return { summary: `wrote ${target}`, result: { file: target, ...schemaOutline(def) } }
+    },
+  )
+
+  tool(
+    "schema_attach",
+    {
+      title: "Attach schema to data file",
+      description:
+        "Make a schema the schema of a data file: it is copied next to the data file (report.data.json gets report.schema.json), and the data gains any sheets, blocks, columns or keys the schema describes. The original schema file is not changed. Asks for confirmation before overwriting an existing schema of that data file.",
+      inputSchema: {
+        file: z.string().describe("Data file, e.g. report.data.json"),
+        schema_file: z.string().describe("Schema file to copy, e.g. standard.schema.json"),
+      },
+      write: true,
+    },
+    async ({ file, schema_file }) => {
+      const data = await loadData(file)
+      const def = { ...(await loadSchemaFile(schema_file)), name: data.name }
+      const merged = ensureStructure(data, def)
+      await writeFile(toSchemaFileName(file), workbookToJsonSchemaText(reconcileDef(def, merged)) + "\n")
+      if (merged !== data) await save(file, merged)
+      return { summary: `attached ${schema_file} to ${file}`, result: { file, schema: toSchemaFileName(file), addedStructure: merged !== data } }
     },
   )
 

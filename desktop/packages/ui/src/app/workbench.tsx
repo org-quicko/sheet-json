@@ -4,13 +4,13 @@ import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, 
 import { docTitle, useStore } from "#stores/workspace"
 import { usePlatform } from "#lib/platform"
 import { getCommands } from "./commands"
-import { validateWithSchemas } from "#lib/workbook"
+import { splitFiles, validateDoc } from "#lib/workbook"
 import { cn, DATA_EXT, extOf, fileKind, formatKeys, isMac, isTypingTarget, stripExt } from "#lib/utils"
 import { Button, Kbd } from "#components/ui"
 import { CommandPalette } from "./command-palette"
 import { ShortcutsDialog } from "./shortcuts-dialog"
 import { PromptDialog } from "#components/prompt-dialog"
-import { SchemaEditor } from "#features/schema-editor"
+import { StructurePanel } from "#features/structure"
 import { DataEditor } from "#features/data-editor"
 import { ProblemsPanel } from "#features/problems"
 import { McpCard } from "#features/mcp"
@@ -42,9 +42,9 @@ function Titlebar() {
   const theme = useStore((s) => s.theme)
   const setTheme = useStore((s) => s.setTheme)
   const toggleSidebar = useStore((s) => s.toggleSidebar)
-  const toggleDetails = useStore((s) => s.toggleDetails)
-  const details = useStore((s) => s.details)
-  const hasSchemaOpen = useStore((s) => (s.active ? s.docs[s.active]?.kind === "schema" : false))
+  const toggleStructure = useStore((s) => s.toggleStructure)
+  const structure = useStore((s) => s.structure)
+  const hasDataOpen = useStore((s) => (s.active ? !!s.docs[s.active]?.data : false))
   const setPalette = useStore((s) => s.setPalette)
   const inset = platform.kind === "desktop" && isMac
   return (
@@ -71,8 +71,8 @@ function Titlebar() {
       <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle theme" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
         {theme === "dark" ? <Sun /> : <Moon />}
       </Button>
-      {hasSchemaOpen && (
-        <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle field details" aria-pressed={details} title={`Toggle field details (${formatKeys("$mod+Alt+b")})`} onClick={toggleDetails}>
+      {hasDataOpen && (
+        <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle structure panel" aria-pressed={structure} title={`Toggle structure and schema (${formatKeys("$mod+Alt+b")})`} onClick={toggleStructure}>
           <PanelRight />
         </Button>
       )}
@@ -90,11 +90,11 @@ function Sidebar() {
   const duplicateFile = useStore((s) => s.duplicateFile)
   const deleteFile = useStore((s) => s.deleteFile)
   const newDataFromSchema = useStore((s) => s.newDataFromSchema)
-  const newSchemaFromData = useStore((s) => s.newSchemaFromData)
+  const importSchema = useStore((s) => s.importSchema)
+  const exportSchema = useStore((s) => s.exportSchema)
   const { menu, open, close } = useContextMenu()
   const [renaming, setRenaming] = useState<string | null>(null)
-  const schemas = files.filter((f) => fileKind(f) === "schema")
-  const data = files.filter((f) => fileKind(f) === "data")
+  const { data, schemas } = useMemo(() => splitFiles(files), [files])
   const run = (id: string) => getCommands().find((c) => c.id === id)?.run()
   const ext = (f: string) => extOf(f) || DATA_EXT
   const taken = (f: string, typed: string) => {
@@ -107,8 +107,9 @@ function Sidebar() {
   const fileMenu = (f: string): MenuItem[] => [
     { label: "Open", icon: <FolderOpen />, run: () => void openFile(f) },
     fileKind(f) === "schema"
-      ? ({ label: "New data file from this schema", icon: <FilePlus2 />, run: () => newDataFromSchema(f) } as MenuItem)
-      : ({ label: "New schema from this data file", icon: <FileJson />, run: () => void newSchemaFromData(f) } as MenuItem),
+      ? ({ label: "New data file from this schema", icon: <FilePlus2 />, run: () => void newDataFromSchema(f) } as MenuItem)
+      : ({ label: "Export schema…", icon: <FileJson />, run: () => void openFile(f).then(() => exportSchema(f)) } as MenuItem),
+    ...(fileKind(f) === "schema" && active && docs[active]?.data ? ([{ label: `Use as schema of ${active}`, icon: <FileJson />, run: () => void importSchema(active, f) }] as MenuItem[]) : []),
     "separator",
     { label: "Rename", icon: <Pencil />, keys: "F2", run: () => setRenaming(f) },
     { label: "Duplicate", icon: <Copy />, run: () => void duplicateFile(f) },
@@ -172,7 +173,7 @@ function Sidebar() {
       <div className="flex items-center gap-1 px-3 py-2">
         <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
         <span className="flex opacity-50 transition-opacity group-focus-within/explorer:opacity-100 group-hover/explorer:opacity-100">
-          <Button variant="ghost" size="icon" className="size-6" aria-label="New schema" title={`New schema (${formatKeys("$mod+n")})`} onClick={() => run("file.new-schema")}>
+          <Button variant="ghost" size="icon" className="size-6" aria-label="New data file" title={`New data file (${formatKeys("$mod+n")})`} onClick={() => run("file.new")}>
             <FilePlus2 />
           </Button>
           <Button variant="ghost" size="icon" className="size-6" aria-label="Open file" title={`Open file (${formatKeys("$mod+o")})`} onClick={() => run("file.open")}>
@@ -189,17 +190,22 @@ function Sidebar() {
         className="flex-1 overflow-auto px-2 pb-2"
         onContextMenu={(e) =>
           open(e, [
-            { label: "New schema", icon: <FilePlus2 />, keys: "$mod+n", run: () => run("file.new-schema") },
+            { label: "New data file", icon: <FilePlus2 />, keys: "$mod+n", run: () => run("file.new") },
             { label: "Open file…", icon: <FolderOpen />, keys: "$mod+o", run: () => run("file.open") },
           ])
         }
       >
-        <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground">SCHEMAS</div>
-        {schemas.map(row)}
-        {schemas.length === 0 && <p className="px-2 py-1 text-muted-foreground">No schemas yet.</p>}
-        <div className="px-2 pb-1 pt-3 text-[11px] font-semibold text-muted-foreground">DATA</div>
+        <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground">DATA FILES</div>
         {data.map(row)}
         {data.length === 0 && <p className="px-2 py-1 text-muted-foreground">No data files yet.</p>}
+        {schemas.length > 0 && (
+          <>
+            <div className="px-2 pb-1 pt-3 text-[11px] font-semibold text-muted-foreground" title="Schema files not owned by a data file. Open one to start a data file from it.">
+              SCHEMA FILES
+            </div>
+            {schemas.map(row)}
+          </>
+        )}
       </div>
       <McpCard />
       <ContextMenu menu={menu} onClose={close} />
@@ -237,21 +243,24 @@ function Tabs() {
 
 function DataDoc({ file }: { file: string }) {
   const doc = useStore((s) => s.docs[file])!
-  const schemas = useStore((s) => s.schemas)
   const problems = useStore((s) => s.problems)
-  const result = useMemo(() => validateWithSchemas(doc.data!, schemas), [doc.data, schemas])
+  const structure = useStore((s) => s.structure)
+  const issues = useMemo(() => validateDoc(doc), [doc.data, doc.def])
   return (
-    <>
-      <DataEditor doc={doc} issues={result.issues} schemaFile={result.schemaFile} />
-      {problems && <ProblemsPanel file={file} data={doc.data!} issues={result.issues} schemaFile={result.schemaFile} />}
-    </>
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <DataEditor doc={doc} issues={issues} />
+        {problems && <ProblemsPanel file={file} data={doc.data!} issues={issues} />}
+      </div>
+      {structure && <StructurePanel doc={doc} />}
+    </div>
   )
 }
 
 function Welcome() {
   const run = (id: string) => getCommands().find((c) => c.id === id)?.run()
   const rows: [string, string, string][] = [
-    ["New schema", "file.new-schema", "$mod+n"],
+    ["New data file", "file.new", "$mod+n"],
     ["Open a file from disk", "file.open", "$mod+o"],
     ["Command palette", "palette", "$mod+k"],
     ["Go to file or block", "goto", "$mod+p"],
@@ -274,18 +283,17 @@ function StatusBar() {
   const platform = usePlatform()
   const active = useStore((s) => s.active)
   const doc = useStore((s) => (s.active ? s.docs[s.active] : undefined))
-  const schemas = useStore((s) => s.schemas)
   const toggleProblems = useStore((s) => s.toggleProblems)
   const setHelp = useStore((s) => s.setHelp)
-  const result = useMemo(() => (doc?.data ? validateWithSchemas(doc.data, schemas) : null), [doc?.data, schemas])
+  const issues = useMemo(() => validateDoc(doc ?? {}), [doc?.data, doc?.def])
   return (
     <footer className="flex h-6.5 shrink-0 items-center gap-4 border-t border-border bg-surface px-3 text-xs text-muted-foreground">
       <span>{active ? (active.startsWith("untitled://") ? docTitle(active) : active) : "No file open"}</span>
       {doc?.error && <span className="text-destructive">Cannot parse file</span>}
-      {result && (
-        <button onClick={toggleProblems} className={cn("flex items-center gap-1", result.issues.length ? "text-destructive" : "text-success")}>
-          {result.issues.length ? <AlertTriangle className="size-3" /> : null}
-          {result.issues.length ? `${result.issues.length} problems` : result.schemaFile ? "Valid" : "No schema"}
+      {doc?.data && (
+        <button onClick={toggleProblems} className={cn("flex items-center gap-1", issues.length ? "text-destructive" : "text-success")}>
+          {issues.length ? <AlertTriangle className="size-3" /> : null}
+          {issues.length ? `${issues.length} problems` : "Valid"}
         </button>
       )}
       <span className="flex-1" />
@@ -330,8 +338,6 @@ export function Workbench() {
               <p className="mb-2 font-semibold text-destructive">{active} could not be opened</p>
               <p className="text-muted-foreground">{doc.error}</p>
             </div>
-          ) : doc.kind === "schema" ? (
-            <SchemaEditor key={active} doc={doc} />
           ) : (
             <DataDoc key={active} file={active} />
           )}

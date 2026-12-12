@@ -3,6 +3,9 @@ import { z } from "zod"
 import {
   jsonSchemaToWorkbook,
   parseWorkbookDataText,
+  reconcileDef,
+  toSchemaFileName,
+  workbookToJsonSchemaText,
   validateWorkbook,
   type BlockData,
   type BlockDef,
@@ -70,11 +73,25 @@ export function createToolContext(server: McpServer, host: McpHost) {
   // ---------- helpers ----------
   const loadData = async (file: string): Promise<WorkbookData> => {
     if (isSchemaFile(file)) throw new ToolError(`${file} is a schema, not a data file. Use schema_get.`)
-    return parseWorkbookDataText(await host.files.read(file))
+    const data = parseWorkbookDataText(await host.files.read(file))
+    sourceOf.set(data, file)
+    return data
   }
+  /** Which file a loaded workbook came from, so its own schema (the one saved next to it) can be found. */
+  const sourceOf = new WeakMap<WorkbookData, string>()
   const loadSchemaFile = async (file: string): Promise<WorkbookDef> => jsonSchemaToWorkbook(JSON.parse(await host.files.read(file)))
   const findSchemaFor = async (data: WorkbookData, schemaFile?: string): Promise<{ file: string; def: WorkbookDef } | undefined> => {
-    const candidates = schemaFile ? [schemaFile] : (await host.files.list()).filter(isSchemaFile)
+    const files = await host.files.list()
+    // A data file owns the schema saved next to it (report.data.json and report.schema.json); other schemas are matched by workbook name.
+    const own = sourceOf.has(data) ? toSchemaFileName(sourceOf.get(data)!) : undefined
+    if (!schemaFile && own && files.includes(own)) {
+      try {
+        return { file: own, def: await loadSchemaFile(own) }
+      } catch {
+        /* unreadable: fall back to matching by name */
+      }
+    }
+    const candidates = schemaFile ? [schemaFile] : files.filter(isSchemaFile)
     for (const f of candidates) {
       try {
         const def = await loadSchemaFile(f)
@@ -123,7 +140,19 @@ export function createToolContext(server: McpServer, host: McpHost) {
     if (!overwrite && (await exists(file))) await ask(`An MCP client wants to overwrite ${file}`, "The existing file will be replaced.")
     await host.files.write(file, content)
   }
-  const save = (file: string, data: WorkbookData) => host.files.write(file, JSON.stringify(data, null, 2) + "\n")
+  /** Saves a data file. Its own schema, when it has one, follows the data: new sheets, blocks and columns are added, removed ones dropped. */
+  const save = async (file: string, data: WorkbookData) => {
+    await host.files.write(file, JSON.stringify(data, null, 2) + "\n")
+    const own = toSchemaFileName(file)
+    if (!(await exists(own))) return
+    try {
+      const def = await loadSchemaFile(own)
+      const next = reconcileDef(def, data)
+      if (next !== def) await host.files.write(own, workbookToJsonSchemaText(next) + "\n")
+    } catch {
+      /* an unreadable schema is left alone */
+    }
+  }
   const issuesOut = (issues: CellIssue[], limit = 100) => ({
     problemCount: issues.length,
     problems: issues.slice(0, limit).map((i) => ({ sheet: i.sheet, block: i.block, row: i.row, column: i.field ?? i.col, message: i.message })),

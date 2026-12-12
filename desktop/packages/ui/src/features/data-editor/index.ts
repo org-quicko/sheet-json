@@ -1,2 +1,2 @@
 export { DataEditor } from "./components/data-editor"
-export { addRow, copyCell, fillCellDown, pasteCells, removeRows, selectedRect } from "./actions"
+export { addDataSheet, addRow, copyCell, deleteDataBlock, fillCellDown, pasteCells, promptAddBlock, promptRenameBlock, removeRows, selectedRect } from "./actions"

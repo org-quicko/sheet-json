@@ -1,9 +1,8 @@
 import { useStore } from "#stores/workspace"
-import { fileKind, stripExt } from "#lib/utils"
+import { stripExt } from "#lib/utils"
 import { activeDoc } from "#stores/workspace"
 import { jumpToProblem } from "#lib/problems"
-import { addBlock, addField, addSheet, deleteBlock, deleteField, duplicateField, moveField } from "#features/schema-editor"
-import { addRow, copyCell, fillCellDown, pasteCells, removeRows, selectedRect } from "#features/data-editor"
+import { addDataSheet, addRow, copyCell, deleteDataBlock, fillCellDown, pasteCells, promptAddBlock, promptRenameBlock, removeRows, selectedRect } from "#features/data-editor"
 
 export interface Command {
   id: string
@@ -28,8 +27,7 @@ function commitThen(fn: () => void | Promise<void>) {
   ;(document.activeElement as HTMLElement | null)?.blur?.()
   return new Promise<void>((resolve) => setTimeout(() => resolve(fn()), 0))
 }
-const isSchema = () => activeDoc()?.kind === "schema" && !!activeDoc()?.def
-const isData = () => activeDoc()?.kind === "data" && !!activeDoc()?.data
+const isData = () => !!activeDoc()?.data
 
 export function getCommands(): Command[] {
   return [
@@ -37,38 +35,22 @@ export function getCommands(): Command[] {
     { id: "goto", group: "General", label: "Go to file or block…", keys: "$mod+p", inInput: true, run: () => st().setPalette("goto") },
     { id: "help", group: "General", label: "Keyboard shortcuts", keys: "?", alt: ["Shift+?"], run: () => st().setHelp(true) },
 
+    { id: "file.new", group: "File", label: "New data file", keys: "$mod+n", inInput: true, run: () => st().newData() },
     {
-      id: "file.new-schema",
+      id: "file.import-schema",
       group: "File",
-      label: "New schema",
-      keys: "$mod+n",
+      label: "Import schema into this file…",
       inInput: true,
-      run: () => st().newSchema(),
+      enabled: isData,
+      run: () => st().importSchema(st().active!),
     },
     {
-      id: "file.new-data",
+      id: "file.export-schema",
       group: "File",
-      label: "New data file from schema",
-      keys: "$mod+Shift+n",
+      label: "Export schema…",
       inInput: true,
-      run: () => {
-        const doc = activeDoc()
-        const schemaFile = doc && doc.kind === "schema" ? doc.file : Object.keys(st().schemas)[0]
-        if (!schemaFile) return st().toast("Create or open a schema first", "error")
-        st().newDataFromSchema(schemaFile)
-      },
-    },
-    {
-      id: "file.schema-from-data",
-      group: "File",
-      label: "New schema from data file",
-      inInput: true,
-      run: () => {
-        const doc = activeDoc()
-        const dataFile = doc && doc.kind === "data" ? doc.file : st().files.find((f) => fileKind(f) === "data")
-        if (!dataFile) return st().toast("Open or create a data file first", "error")
-        void st().newSchemaFromData(dataFile)
-      },
+      enabled: isData,
+      run: () => st().exportSchema(st().active!),
     },
     { id: "file.open", group: "File", label: "Open file…", keys: "$mod+o", inInput: true, run: () => st().openFromDisk() },
     { id: "file.save", group: "File", label: "Save", keys: "$mod+s", inInput: true, enabled: () => !!activeDoc(), run: () => commitThen(() => st().save()) },
@@ -174,7 +156,7 @@ export function getCommands(): Command[] {
         st().toast("Claude Desktop config copied")
       },
     },
-    { id: "view.details", group: "View", label: "Toggle field details panel", keys: "$mod+Alt+b", inInput: true, run: () => st().toggleDetails() },
+    { id: "view.structure", group: "View", label: "Toggle structure panel", keys: "$mod+Alt+b", inInput: true, run: () => st().toggleStructure() },
     { id: "view.sidebar", group: "View", label: "Toggle sidebar", keys: "$mod+b", inInput: true, run: () => st().toggleSidebar() },
     { id: "view.problems", group: "View", label: "Toggle problems panel", keys: "$mod+j", inInput: true, run: () => st().toggleProblems() },
     { id: "view.next-tab", group: "View", label: "Next tab", keys: "$mod+Alt+ArrowRight", inInput: true, run: () => st().cycleTab(1) },
@@ -183,21 +165,11 @@ export function getCommands(): Command[] {
     { id: "view.theme-light", group: "View", label: "Theme: light", run: () => st().setTheme("light") },
     { id: "view.theme-system", group: "View", label: "Theme: follow system", run: () => st().setTheme("system") },
 
-    { id: "schema.add-field", group: "Schema", label: "Add field", keys: "Alt+n", inInput: true, enabled: isSchema, run: () => addField(st().active!) },
-    {
-      id: "schema.duplicate-field",
-      group: "Schema",
-      label: "Duplicate field",
-      enabled: isSchema,
-      run: () => duplicateField(st().active!),
-    },
-    { id: "schema.move-up", group: "Schema", label: "Move field up", keys: "Alt+ArrowUp", enabled: isSchema, inInput: true, run: () => moveField(st().active!, -1) },
-    { id: "schema.move-down", group: "Schema", label: "Move field down", keys: "Alt+ArrowDown", enabled: isSchema, inInput: true, run: () => moveField(st().active!, 1) },
-    { id: "schema.delete-field", group: "Schema", label: "Delete field", enabled: isSchema, run: () => deleteField(st().active!) },
-    { id: "schema.add-sheet", group: "Schema", label: "Add sheet", enabled: isSchema, run: () => addSheet(st().active!) },
-    { id: "schema.add-table", group: "Schema", label: "Add table block", enabled: isSchema, run: () => addBlock(st().active!, "table") },
-    { id: "schema.add-list", group: "Schema", label: "Add list block", enabled: isSchema, run: () => addBlock(st().active!, "list") },
-    { id: "schema.delete-block", group: "Schema", label: "Delete block", enabled: isSchema, run: () => deleteBlock(st().active!) },
+    { id: "data.add-sheet", group: "Data", label: "Add sheet", enabled: isData, run: () => void addDataSheet(st().active!) },
+    { id: "data.add-table", group: "Data", label: "Add table", enabled: isData, run: () => promptAddBlock(st().active!, "table") },
+    { id: "data.add-list", group: "Data", label: "Add list", enabled: isData, run: () => promptAddBlock(st().active!, "list") },
+    { id: "data.rename-block", group: "Data", label: "Rename current block…", enabled: isData, run: () => promptRenameBlock(st().active!, activeDoc()!.sel.block) },
+    { id: "data.delete-block", group: "Data", label: "Delete current block", enabled: isData, run: () => deleteDataBlock(st().active!, activeDoc()!.sel.block) },
 
     { id: "data.next-problem", group: "Data", label: "Next problem", keys: "F8", inInput: true, enabled: isData, run: () => jumpToProblem(1) },
     { id: "data.prev-problem", group: "Data", label: "Previous problem", keys: "Shift+F8", inInput: true, enabled: isData, run: () => jumpToProblem(-1) },
@@ -223,13 +195,11 @@ export function getCommands(): Command[] {
     {
       id: "edit.duplicate",
       group: "Edit",
-      label: "Duplicate field / fill down",
+      label: "Fill down",
       keys: "$mod+d",
       hidden: true,
-      run: () => {
-        if (isSchema()) duplicateField(st().active!)
-        else if (isData()) fillCellDown(st().active!)
-      },
+      enabled: isData,
+      run: () => fillCellDown(st().active!),
     },
   ]
 }

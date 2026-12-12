@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronsDown, Check, ClipboardPaste, Copy, Eraser, FileJson, List, Scissors, Table2 } from "lucide-react"
+import { AlertCircle, CheckCircle2, Plus, ChevronDown, ChevronsDown, ClipboardPaste, Copy, Eraser, List, Scissors, Table2 } from "lucide-react"
 import { FIELD_TYPES, inferWorkbookDef, type CellIssue, type FieldType } from "@sheet-tools/core"
 import { useStore, type Doc } from "#stores/workspace"
-import { blockDefOf, issueMap, validateWithSchemas } from "#lib/workbook"
+import { blockDefOf, issueMap } from "#lib/workbook"
 import { jumpToProblem } from "#lib/problems"
 import { cn } from "#lib/utils"
 import { Badge, Button, Kbd } from "#components/ui"
 import { ContextMenu, useContextMenu, type MenuItem } from "#components/context-menu"
-import { clearRange, copyCell, editCell, editHeader, pasteCells, selectedRect } from "../actions"
+import { clearRange, copyCell, editCell, editHeader, pasteCells, promptAddBlock, selectedRect } from "../actions"
 import { changeColumnType, populateListKeys } from "../api/schema-sync"
 import { useColumnWidths } from "../hooks/use-column-widths"
 import { useLineMove } from "../hooks/use-line-move"
@@ -17,22 +17,21 @@ import { handleGridKey } from "../utils/keyboard"
 import { GHOST_COLS, GHOST_ROWS, ROW_H } from "../utils/layout"
 import { selRect, toTsv } from "../utils/selection"
 import { cellValue, displayValue, gridCols, itemType, rowCount } from "../utils/values"
-import { columnMenuItems, rowMenuItems, type GridMenuContext } from "./grid-menu-items"
+import { blockMenuItems, columnMenuItems, newBlockItems, rowMenuItems, type GridMenuContext } from "./grid-menu-items"
+import { FieldDialog } from "./field-dialog"
+import type { FieldTarget } from "../api/field-edit"
 import { SheetTabs } from "./sheet-tabs"
 
 
-export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: CellIssue[]; schemaFile?: string }) {
+export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
   const data = doc.data!
-  const schemas = useStore((s) => s.schemas)
   const setSel = useStore((s) => s.setSel)
   const focusTick = useStore((s) => s.focusTick)
-  const newSchemaFromData = useStore((s) => s.newSchemaFromData)
   const sheetIdx = Math.min(doc.sel.sheet, data.sheets.length - 1)
   const sheet = data.sheets[sheetIdx]
   const blockIdx = Math.min(doc.sel.block, (sheet?.blocks.length ?? 1) - 1)
   const block = sheet?.blocks[blockIdx]
-  const def = useMemo(() => validateWithSchemas(data, schemas).def, [data, schemas])
-  const bdef = block && sheet ? blockDefOf(def, sheet.name, block.name) : undefined
+  const bdef = block && sheet ? blockDefOf(doc.def, sheet.name, block.name) : undefined
   const cols = useMemo(() => (block ? gridCols(block, bdef) : []), [block, bdef])
   // Without a schema the header shows the type inferred from the values.
   const inferred = useMemo(() => {
@@ -81,6 +80,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     window.addEventListener("mouseup", up)
     return () => window.removeEventListener("mouseup", up)
   }, [])
+  const [fieldTarget, setFieldTarget] = useState<FieldTarget | null>(null)
   const [headEdit, setHeadEdit] = useState<{ c: number; value: string } | null>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -94,6 +94,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   useEffect(() => {
     setEditing(null)
     setHeadEdit(null)
+    setFieldTarget(null)
   }, [doc.file, sheetIdx, blockIdx])
   useEffect(() => {
     virtualizer.scrollToIndex(r, { align: "auto" })
@@ -102,7 +103,19 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   if (!sheet || !block)
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex-1 p-8 text-muted-foreground">{sheet ? `Sheet “${sheet.name}” has no blocks yet. Add tables or lists to the schema, then add rows here.` : "This workbook has no sheets. Use + to add one."}</div>
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-muted-foreground">
+          <p>{sheet ? `Sheet “${sheet.name}” has no tables or lists yet.` : "This workbook has no sheets. Use + below to add one."}</p>
+          {sheet && (
+            <div className="flex gap-2">
+              <Button variant="default" onClick={() => promptAddBlock(doc.file, "table")}>
+                <Table2 /> Add table
+              </Button>
+              <Button onClick={() => promptAddBlock(doc.file, "list")}>
+                <List /> Add list
+              </Button>
+            </div>
+          )}
+        </div>
         <SheetTabs doc={doc} />
       </div>
     )
@@ -113,7 +126,12 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     if (h && h.value.trim() && h.value.trim() !== cols[h.c]?.name) editHeader(doc.file, h.c, h.value)
     gridRef.current?.focus({ preventScroll: true })
   }
-  const menuCtx: GridMenuContext = { file: doc.file, isList, nRows, nCols, maxR, cols, inferred, sheetIdx, blockIdx, renameColumn: (col, name) => setHeadEdit({ c: col, value: name }) }
+  /** Opens the field dialog for a column (tables) or the key of an item (lists). */
+  const editField = (index: number) => {
+    const name = isList ? Object.keys(block.items[index] ?? {})[0] : cols[index]?.name
+    if (name) setFieldTarget({ sheet: sheetIdx, block: blockIdx, name })
+  }
+  const menuCtx: GridMenuContext = { file: doc.file, isList, nRows, nCols, maxR, cols, inferred, sheetIdx, blockIdx, editField }
   /** Selects a whole row or column (extending from the anchor with Shift, or while dragging). */
   const selectLine = (kind: "row" | "col", i: number, extend: boolean) => {
     if (kind === "row") {
@@ -187,11 +205,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
             const rect = e.currentTarget.getBoundingClientRect()
             openMenu(
               { preventDefault() {}, stopPropagation() {}, clientX: rect.left, clientY: rect.bottom + 4 } as unknown as React.MouseEvent,
-              sheet.blocks.map((b, i) => ({
-                label: `${b.name}  ·  ${b["@entity"] === "list" ? "list" : "table"}`,
-                icon: i === blockIdx ? <Check className="size-3.5" /> : b["@entity"] === "list" ? <List className="size-3.5" /> : <Table2 className="size-3.5" />,
-                run: () => setSel(doc.file, { block: i, r: 0, c: 0 }),
-              })),
+              blockMenuItems(doc.file, sheet, blockIdx),
             )
           }}
         >
@@ -199,18 +213,15 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
           <h2 className="truncate text-base font-semibold">{block.name}</h2>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
+        <Button variant="ghost" size="icon" className="size-7" aria-label="Add table or list" title="Add a table or list" onClick={(e) => openMenu(e, newBlockItems(doc.file))}>
+          <Plus />
+        </Button>
         <span className="text-muted-foreground">{isList ? `${nRows} ${nRows === 1 ? "item" : "items"}` : `${nRows} ${nRows === 1 ? "row" : "rows"}`}</span>
         <div className="flex-1" />
-        {schemaFile ? (
-          <Badge tone={issues.length ? "destructive" : "success"}>
-            {issues.length ? <AlertCircle className="mr-1 size-3" /> : <CheckCircle2 className="mr-1 size-3" />}
-            {schemaFile}
-          </Badge>
-        ) : (
-          <Button variant="outline" onClick={() => void newSchemaFromData(doc.file)} title={`No schema found for “${data.name}”`}>
-            <FileJson /> Generate schema from this data
-          </Button>
-        )}
+        <Badge tone={issues.length ? "destructive" : "success"}>
+          {issues.length ? <AlertCircle className="mr-1 size-3" /> : <CheckCircle2 className="mr-1 size-3" />}
+          {issues.length ? `${issues.length} ${issues.length === 1 ? "problem" : "problems"}` : "Matches its schema"}
+        </Badge>
         <Button onClick={() => jumpToProblem(1)} disabled={!issues.length}>
           <ChevronsDown /> Next problem <Kbd>F8</Kbd>
         </Button>
@@ -225,7 +236,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
         aria-rowcount={nRows + GHOST_ROWS}
         aria-colcount={allCols}
         className="flex min-h-0 flex-1 select-none flex-col outline-none"
-        onKeyDown={(e) => !editing && handleGridKey(e, { file: doc.file, editing: !!editing, isList, cols, colSel, mode, multi, r, c, nRows, nCols, maxR, maxC, sel: doc.sel, move, startEdit, renameColumn: (col, name) => setHeadEdit({ c: col, value: name }), scrollToRow: (row) => virtualizer.scrollToIndex(row, { align: "auto" }) })}
+        onKeyDown={(e) => !editing && handleGridKey(e, { file: doc.file, editing: !!editing, isList, cols, colSel, mode, multi, r, c, nRows, nCols, maxR, maxC, sel: doc.sel, move, startEdit, editField, scrollToRow: (row) => virtualizer.scrollToIndex(row, { align: "auto" }) })}
         onCopy={(e) => {
           const q = selectedRect(doc.file)
           if (editing || !q) return
@@ -266,9 +277,9 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
               <div
                 key={i}
                 role="columnheader"
-                title={isList ? undefined : col ? (mode === "col" && i >= rect.c1 && i <= rect.c2 ? "Drag to move the column · double-click to rename" : "Click to select the column · double-click to rename") : "Type a name to add a column"}
+                title={isList ? undefined : col ? (mode === "col" && i >= rect.c1 && i <= rect.c2 ? "Drag to move the column · double-click to edit the field" : "Click to select the column · double-click to edit the field") : "Type a name to add a column"}
                 className={cn("relative flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold", !col && "text-muted-foreground", col && i >= rect.c1 && i <= rect.c2 && multiOrSel && "bg-accent/60", mode === "col" && i >= rect.c1 && i <= rect.c2 && "cursor-grab bg-ring text-white active:cursor-grabbing")}
-                onDoubleClick={() => !isList && setHeadEdit({ c: i, value: col?.name ?? "" })}
+                onDoubleClick={() => !isList && col && editField(i)}
                 onClick={() => !isList && !col && setHeadEdit({ c: i, value: "" })}
                 onPointerDown={(e) => {
                   if (!col || headEdit || (isList && i > 1)) return
@@ -406,6 +417,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                           onMouseEnter={() => dragRef.current === "cell" && setSel(doc.file, { mode: "cell", fr: ri, fc: ci })}
                           onContextMenu={(e) => cellMenu(e, ri, ci)}
                           onDoubleClick={() => {
+                            if (isList && ci === 0 && !ghost) return editField(ri)
                             setSel(doc.file, { r: ri, c: ci })
                             setEditing({ r: ri, c: ci, value: ghost ? "" : displayValue(v) })
                           }}
@@ -449,6 +461,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
           )}
         </div>
       </div>
+      <FieldDialog file={doc.file} target={fieldTarget} noun={isList ? "key" : "column"} onClose={() => setFieldTarget(null)} />
       <SheetTabs doc={doc} />
     </div>
   )
