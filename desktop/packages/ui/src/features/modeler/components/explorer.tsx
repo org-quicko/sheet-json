@@ -62,11 +62,10 @@ export function Explorer() {
   const m = useModeler.getState()
   const dataFiles = files.filter((f) => fileKind(f) === "data").sort((a, b) => a.localeCompare(b))
 
-  const collapseAll = () => {
-    const keys = [...schemas.map((f) => `schema:${f}`), ...(schema?.def.sheets.map((x) => `s:${x.name}`) ?? []), ...dataFiles.map((f) => `data:${f}`)]
-    if (dataFile) for (const sheet of docs[dataFile]?.data?.sheets ?? []) keys.push(`ds:${dataFile}:${sheet.name}`)
-    setClosed(new Set(keys))
-  }
+  // Every folder that can be folded; one button folds them all, or unfolds them when they already are.
+  const foldKeys = [...schemas.map((f) => `schema:${f}`), ...(schema?.def.sheets.map((x) => `s:${x.name}`) ?? []), ...dataFiles.map((f) => `data:${f}`), ...(dataFile ? (docs[dataFile]?.data?.sheets ?? []).map((x) => `ds:${dataFile}:${x.name}`) : [])]
+  const allFolded = foldKeys.length > 0 && foldKeys.every((k) => closed.has(k))
+  const toggleAll = () => setClosed(allFolded ? new Set() : new Set(foldKeys))
   const newSchema = () => ask("New schema", "Name (saved as <name>.schema.json)", "schema_1", "Create", (n) => void m.newSchema(n))
   const sheetMenu = (sheet: string): MenuItem[] => [
     { label: "New table…", icon: <Table2 />, run: () => addBlock(sheet, "table") },
@@ -119,8 +118,7 @@ export function Explorer() {
         <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
         {nav === "schema" && iconBtn("New schema", <FilePlus2 />, newSchema)}
         {nav === "schema" ? iconBtn("Open schema…", <FolderOpen />, () => void m.importFile("schema")) : iconBtn("Open workbook…", <FolderOpen />, () => void m.importFile("workbook"))}
-        {iconBtn("Collapse all", <ChevronsDownUp />, collapseAll)}
-        {iconBtn("Expand all", <ChevronsUpDown />, () => setClosed(new Set()))}
+        {allFolded ? iconBtn("Expand all", <ChevronsUpDown />, toggleAll) : iconBtn("Collapse all", <ChevronsDownUp />, toggleAll)}
       </div>
       <div role="tree" aria-label="Explorer" className="flex-1 overflow-auto px-2 pb-2 pt-1">
                 {nav === "schema" && schemas.map((f) => {
