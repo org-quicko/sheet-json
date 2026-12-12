@@ -40,7 +40,7 @@ export function AddFieldDialog({ name, sheet, block, onClose }: Props) {
           }}
         >
           <DialogTitle className="text-sm font-semibold">Add field “{name}” to the model?</DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground">The model defines which fields exist. Every data file bound to it gets an empty column for this field.</DialogDescription>
+          <DialogDescription className="text-xs text-muted-foreground">The model defines which fields exist. Every workbook bound to it gets an empty column for this field.</DialogDescription>
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">
               Type

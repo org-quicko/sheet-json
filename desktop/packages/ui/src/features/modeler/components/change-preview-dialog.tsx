@@ -14,7 +14,7 @@ export function ChangePreviewDialog() {
           <div className="flex flex-col gap-3 p-5">
             <DialogTitle className="text-sm font-semibold">{describeOp(preview.op)}</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">This changes the model and brings every bound data file along. Nothing is written to disk until you save.</DialogDescription>
-            <ul className="flex flex-col divide-y divide-border rounded-md border border-border" aria-label="Effect on data files">
+            <ul className="flex flex-col divide-y divide-border rounded-md border border-border" aria-label="Effect on workbooks">
               {preview.files.map(({ file, impact }) => (
                 <li key={file} className="flex items-center justify-between gap-3 px-3 py-2">
                   <span className="truncate font-mono text-xs">{file}</span>

@@ -38,7 +38,7 @@ const headers = async () => (await page.getByRole("columnheader").allInnerTexts(
 
 try {
   // 1. Reverse engineering: a model generated from a data file.
-  await page.getByRole("button", { name: "Generate from a data file" }).click()
+  await page.getByRole("button", { name: "Generate from a workbook" }).click()
   await page.getByRole("menuitem", { name: "people.data.json" }).click()
   await page.waitForTimeout(800)
   check("the model is in the tree", await page.getByRole("treeitem", { name: /people\b/ }).first().isVisible(), true)
@@ -62,7 +62,7 @@ try {
   check("the grid header follows the model", (await headers()).slice(0, 2), ["name", "years"])
   check("values were carried over", (await page.getByRole("gridcell").allInnerTexts()).includes("31"), true)
   await shot("3-data")
-  await page.getByLabel("Data file").selectOption("people_2.data.json")
+  await page.getByLabel("Workbook", { exact: true }).selectOption("people_2.data.json")
   await page.waitForTimeout(400)
   check("the other bound file was migrated too", (await headers()).slice(0, 2), ["name", "years"])
 

@@ -73,7 +73,7 @@ export function ModelTree() {
   const newModel = () => ask("New model", "Name (saved as <name>.schema.json)", "model_1", "Create", (n) => void m.newModel(n))
   const generate = (e: React.MouseEvent) => {
     const dataFiles = files.filter((f) => fileKind(f) === "data")
-    open(e, dataFiles.length ? dataFiles.map((f): MenuItem => ({ label: f, icon: <FileSpreadsheet />, run: () => void m.generateFromData(f) })) : [{ label: "No data files in the workspace", disabled: true, run: () => {} }])
+    open(e, dataFiles.length ? dataFiles.map((f): MenuItem => ({ label: f, icon: <FileSpreadsheet />, run: () => void m.generateFromData(f) })) : [{ label: "No workbooks in the workspace", disabled: true, run: () => {} }])
   }
   const addSheet = () => ask("Add sheet", "Sheet name", nextName("sheet", model?.def.sheets.map((s) => s.name) ?? []), "Add", (name) => run({ t: "addSheet", name }))
   const addBlock = (sheet: string, kind: "table" | "list") => {
@@ -102,7 +102,7 @@ export function ModelTree() {
         <Button variant="ghost" size="icon" className="size-6" aria-label="New model" title="New model" onClick={newModel}>
           <FolderPlus />
         </Button>
-        <Button variant="ghost" size="icon" className="size-6" aria-label="Generate model from data" title="Generate a model from an existing data file" onClick={generate}>
+        <Button variant="ghost" size="icon" className="size-6" aria-label="Generate model from workbook" title="Generate a model from an existing workbook" onClick={generate}>
           <Sparkles />
         </Button>
         <Button variant="ghost" size="icon" className="size-6" aria-label="Add sheet" title="Add sheet" disabled={!model} onClick={addSheet}>
@@ -126,7 +126,7 @@ export function ModelTree() {
               <FileUp /> New model
             </Button>
             <Button onClick={generate}>
-              <Sparkles /> Generate from a data file
+              <Sparkles /> Generate from a workbook
             </Button>
           </div>
         )}
@@ -154,7 +154,7 @@ export function ModelTree() {
                   {!closed.has(`s:${s.name}`) && s.blocks.length === 0 && <p className="py-1 text-muted-foreground" style={{ paddingLeft: 8 + 2 * 14 + 20 }}>No tables or lists</p>}
                 </div>
               ))}
-            <Row depth={0} node="data" expanded={!closed.has("data")} onToggle={() => toggle("data")} onClick={() => toggle("data")} onContextMenu={(e) => open(e, [{ label: "New data file…", icon: <FilePlus2 />, run: () => ask("New data file", "Name (saved as <name>.data.json)", "data_1", "Create", (n) => void m.createInstance(n)) }])}>
+            <Row depth={0} node="data" expanded={!closed.has("data")} onToggle={() => toggle("data")} onClick={() => toggle("data")} onContextMenu={(e) => open(e, [{ label: "New workbook…", icon: <FilePlus2 />, run: () => ask("New workbook", "Workbook name (saved as <name>.data.json)", "data_1", "Create", (n) => void m.createInstance(n)) }])}>
               <FileSpreadsheet className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="font-semibold">Data</span>
               <span className="ml-auto text-[11px] text-muted-foreground">{instances.length}</span>
@@ -168,8 +168,8 @@ export function ModelTree() {
                 </Row>
               ))}
             {!closed.has("data") && (
-              <button className="flex w-full items-center gap-1.5 rounded py-1 text-left text-muted-foreground hover:bg-muted" style={{ paddingLeft: 8 + 14 + 20 }} onClick={() => ask("New data file", "Name (saved as <name>.data.json)", nextName("data", instances.map((f) => f.replace(/\.data\.json$/, ""))), "Create", (n) => void m.createInstance(n))}>
-                <Plus className="size-3.5" /> New data file
+              <button className="flex w-full items-center gap-1.5 rounded py-1 text-left text-muted-foreground hover:bg-muted" style={{ paddingLeft: 8 + 14 + 20 }} onClick={() => ask("New workbook", "Workbook name (saved as <name>.data.json)", nextName("data", instances.map((f) => f.replace(/\.data\.json$/, ""))), "Create", (n) => void m.createInstance(n))}>
+                <Plus className="size-3.5" /> New workbook
               </button>
             )}
           </>

@@ -9,8 +9,8 @@ import { AddFieldDialog } from "./add-field-dialog"
 
 const newInstance = () =>
   useStore.getState().askPrompt({
-    title: "New data file",
-    label: "Name (saved as <name>.data.json, bound to this model)",
+    title: "New workbook",
+    label: "Workbook name (saved as <name>.data.json, bound to this model)",
     initial: "data_1",
     confirmLabel: "Create",
     onSubmit: (name) => void useModeler.getState().createInstance(name),
@@ -43,9 +43,9 @@ export function DataTab({ sheet, block, renderGrid }: { sheet: string; block: st
   if (instances.length === 0)
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-muted-foreground">
-        <p>No data files are bound to this model yet.</p>
+        <p>No workbooks are bound to this model yet.</p>
         <Button variant="default" onClick={newInstance}>
-          <FilePlus2 /> New data file
+          <FilePlus2 /> New workbook
         </Button>
       </div>
     )
@@ -53,10 +53,10 @@ export function DataTab({ sheet, block, renderGrid }: { sheet: string; block: st
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 border-b border-border px-3 py-1.5">
-        <span className="text-xs text-muted-foreground">Data file</span>
-        <Select aria-label="Data file" value={dataFile ?? ""} onChange={(e) => void setDataFile(e.target.value || null)}>
+        <span className="text-xs text-muted-foreground">Workbook</span>
+        <Select aria-label="Workbook" value={dataFile ?? ""} onChange={(e) => void setDataFile(e.target.value || null)}>
           <option value="" disabled>
-            Choose a data file…
+            Choose a workbook…
           </option>
           {instances.map((f) => (
             <option key={f} value={f}>
@@ -71,7 +71,7 @@ export function DataTab({ sheet, block, renderGrid }: { sheet: string; block: st
       {doc?.data && inSync ? (
         <div key={doc.file} className="flex min-h-0 flex-1 flex-col">{renderGrid({ doc, issues, bound: bindings })}</div>
       ) : (
-        <p className="m-auto text-muted-foreground">{doc ? (bi < 0 ? "This data file has no data for this block yet." : "Loading…") : "Choose a data file."}</p>
+        <p className="m-auto text-muted-foreground">{doc ? (bi < 0 ? "This workbook has no data for this block yet." : "Loading…") : "Choose a workbook."}</p>
       )}
       <AddFieldDialog name={adding} sheet={sheet} block={block} onClose={() => setAdding(null)} />
     </div>

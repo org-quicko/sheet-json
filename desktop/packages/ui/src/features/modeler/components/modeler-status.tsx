@@ -15,8 +15,8 @@ export function ModelerStatus() {
   return (
     <>
       <span>{model ? model.file : "No model open"}</span>
-      <span>{instances.length} data {instances.length === 1 ? "file" : "files"} bound</span>
-      {problems > 0 && <span className="text-destructive">{problems} problems across data files</span>}
+      <span>{instances.length} {instances.length === 1 ? "workbook" : "workbooks"} bound</span>
+      {problems > 0 && <span className="text-destructive">{problems} problems across workbooks</span>}
       <span className="flex-1" />
       {unsaved > 0 && <span>{unsaved} unsaved · {formatKeys("$mod+s")} to save all</span>}
     </>

@@ -49,7 +49,7 @@ export function BlockView({ renderGrid }: { renderGrid: RenderGrid }) {
           ))}
         </div>
         <div className="flex-1" />
-        <Button className="mb-2" onClick={() => void saveAll()} title="Save the model and its data files">
+        <Button className="mb-2" onClick={() => void saveAll()} title="Save the model and its workbooks">
           <Save /> Save all <Kbd>{formatKeys("$mod+s")}</Kbd>
         </Button>
       </div>
