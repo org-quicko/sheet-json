@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
-import { useStore } from "../lib/store"
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Input } from "./ui"
+import { useStore } from "#stores/workspace"
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Input } from "#components/ui"
 
 export function PromptDialog() {
   const prompt = useStore((s) => s.prompt)

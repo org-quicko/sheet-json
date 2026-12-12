@@ -1,101 +1,6 @@
-import { validateWorkbook, type FieldType, type BlockData, type BlockDef, type CellIssue, type CellValue, type FieldDef, type WorkbookDef, type WorkbookData } from "@sheet-tools/core"
-
-export interface GridCol {
-  name: string
-  type?: string
-  rule?: FieldDef
-}
-
-export function gridCols(block: BlockData, def?: BlockDef): GridCol[] {
-  if (block["@entity"] === "list") return [{ name: "key" }, { name: "value" }]
-  const defCols = def?.kind === "table" ? def.columns : []
-  return block.header.map((name, i) => {
-    const rule = defCols[i]?.name === name ? defCols[i] : defCols.find((c) => c.name === name)
-    return { name, type: rule?.type, rule }
-  })
-}
-
-export function rowCount(block: BlockData): number {
-  return block["@entity"] === "table" ? block.rows.length : block.items.length
-}
-
-export function cellValue(block: BlockData, r: number, c: number): unknown {
-  if (block["@entity"] === "table") return block.rows[r]?.[c]
-  const entry = Object.entries(block.items[r] ?? {})[0]
-  return entry ? (c === 0 ? entry[0] : entry[1]) : undefined
-}
-
-export function displayValue(v: unknown): string {
-  if (v === null || v === undefined) return ""
-  if (typeof v === "object") return JSON.stringify(v)
-  return String(v)
-}
-
-/** Parses typed text into the cell value that fits the column rule. */
-export function coerceInput(text: string, rule?: FieldDef): CellValue {
-  const trimmed = text.trim()
-  if (!rule) {
-    if (trimmed === "") return null
-    if (/^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed)
-    if (trimmed === "true") return true
-    if (trimmed === "false") return false
-    if (trimmed === "null") return null
-    return text
-  }
-  if (trimmed === "") return rule.required ? "" : null
-  switch (rule.type) {
-    case "number":
-    case "integer":
-      return Number.isFinite(Number(trimmed)) ? Number(trimmed) : text
-    case "boolean":
-      return trimmed === "true" ? true : trimmed === "false" ? false : text
-    case "object":
-    case "array":
-      try {
-        return JSON.parse(trimmed)
-      } catch {
-        return text
-      }
-    default:
-      return text
-  }
-}
-
-function listRule(def: BlockDef | undefined, key: string): FieldDef | undefined {
-  return def?.kind === "list" ? def.items.find((i) => i.name === key) : undefined
-}
-
-/** Converts one value to a column type where that is unambiguous. Returns `ok: false` and the value unchanged when it cannot be. */
-export function convertValue(v: CellValue | undefined, type: FieldType): { value: CellValue; ok: boolean } {
-  if (v === null || v === undefined) return { value: null, ok: true }
-  const asText = typeof v === "string" ? v.trim() : undefined
-  switch (type) {
-    case "string":
-      return { value: typeof v === "string" ? v : typeof v === "object" ? JSON.stringify(v) : String(v), ok: true }
-    case "number":
-    case "integer": {
-      const n = typeof v === "number" ? v : asText !== undefined && asText !== "" ? Number(asText) : NaN
-      return Number.isFinite(n) && (type === "number" || Number.isInteger(n)) ? { value: n, ok: true } : { value: v, ok: false }
-    }
-    case "boolean":
-      if (typeof v === "boolean") return { value: v, ok: true }
-      return asText === "true" || asText === "false" ? { value: asText === "true", ok: true } : { value: v, ok: false }
-    case "object":
-    case "array": {
-      const isRight = (x: unknown) => (type === "array" ? Array.isArray(x) : typeof x === "object" && x !== null && !Array.isArray(x))
-      if (isRight(v)) return { value: v, ok: true }
-      if (asText) {
-        try {
-          const parsed = JSON.parse(asText)
-          if (isRight(parsed)) return { value: parsed as CellValue, ok: true }
-        } catch {
-          /* fall through */
-        }
-      }
-      return { value: v, ok: false }
-    }
-  }
-}
+import { displayValue, cellValue } from "./values"
+import type { BlockData, BlockDef, CellValue, FieldDef } from "@sheet-tools/core"
+import { coerceInput, gridCols, listRule, rowCount } from "./values"
 
 /** Name for a column added by typing into the empty area: column_1, column_2 … */
 function nextColumnName(header: string[]): string {
@@ -212,50 +117,6 @@ export function fillDown(block: BlockData, def: BlockDef | undefined, r: number,
   setCell(block, def, r, c, text)
 }
 
-export function issueMap(issues: CellIssue[], sheet: string, block: string): Map<string, string> {
-  const m = new Map<string, string>()
-  for (const i of issues) if (i.sheet === sheet && i.block === block && i.row >= 0) m.set(`${i.row}:${i.col}`, i.message)
-  return m
-}
-
-/** The schema definition that describes a data workbook, matched by workbook name. */
-export function findDef(schemas: Record<string, WorkbookDef>, data: WorkbookData): { file: string; def: WorkbookDef } | undefined {
-  for (const [file, def] of Object.entries(schemas)) if (def.name === data.name) return { file, def }
-  return undefined
-}
-
-export function validateWithSchemas(data: WorkbookData, schemas: Record<string, WorkbookDef>) {
-  const found = findDef(schemas, data)
-  return { schemaFile: found?.file, def: found?.def, issues: found ? validateWorkbook(data, found.def) : [] }
-}
-
-export function blockDefOf(def: WorkbookDef | undefined, sheet: string, block: string): BlockDef | undefined {
-  return def?.sheets.find((s) => s.name === sheet)?.blocks.find((b) => b.name === block)
-}
-
-/** Tab separated text for a rectangular selection. */
-export function toTsv(block: BlockData, r1: number, c1: number, r2: number, c2: number): string {
-  const lines: string[] = []
-  for (let r = r1; r <= r2; r++) {
-    const cells: string[] = []
-    for (let c = c1; c <= c2; c++) cells.push(displayValue(cellValue(block, r, c)).replace(/[\t\r\n]+/g, " "))
-    lines.push(cells.join("\t"))
-  }
-  return lines.join("\n")
-}
-
-/** The rectangle a selection covers, clamped to the data. Whole-row and whole-column selections span the block. */
-export function selRect(sel: { r: number; c: number; fr?: number; fc?: number; mode?: "cell" | "row" | "col" }, nRows: number, nCols: number) {
-  const fr = sel.fr ?? sel.r
-  const fc = sel.fc ?? sel.c
-  let r1 = Math.min(sel.r, fr)
-  let r2 = Math.max(sel.r, fr)
-  let c1 = Math.min(sel.c, fc)
-  let c2 = Math.max(sel.c, fc)
-  if (sel.mode === "row") ((c1 = 0), (c2 = Math.max(0, nCols - 1)))
-  if (sel.mode === "col") ((r1 = 0), (r2 = Math.max(0, nRows - 1)))
-  return { r1, c1, r2, c2 }
-}
 
 /** Moves rows from..to (inclusive) so they sit before row `dest` (an index in the current order). Returns the new index of the first moved row. */
 export function moveRows(block: BlockData, from: number, to: number, dest: number): number {
@@ -300,7 +161,3 @@ export function sortRows(block: BlockData, c: number, dir: 1 | -1) {
   arr.sort(cmp)
 }
 
-/** Grows a block to at least n rows (new rows get default values), so the empty rows past the data can be acted on like any other. */
-export function padRows(block: BlockData, def: BlockDef | undefined, n: number) {
-  while (rowCount(block) < n) insertRow(block, def, rowCount(block))
-}

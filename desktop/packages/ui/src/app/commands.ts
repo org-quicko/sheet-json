@@ -1,22 +1,9 @@
-import { useStore } from "./store"
-import { fileKind, stripExt } from "./utils"
-import {
-  activeDoc,
-  addBlock,
-  addField,
-  addRow,
-  addSheet,
-  copyCell,
-  selectedRect,
-  deleteBlock,
-  deleteField,
-  duplicateField,
-  fillCellDown,
-  jumpToProblem,
-  moveField,
-  pasteCells,
-  removeRows,
-} from "./actions"
+import { useStore } from "#stores/workspace"
+import { fileKind, stripExt } from "#lib/utils"
+import { activeDoc } from "#stores/workspace"
+import { jumpToProblem } from "#lib/problems"
+import { addBlock, addField, addSheet, deleteBlock, deleteField, duplicateField, moveField } from "#features/schema-editor"
+import { addRow, copyCell, fillCellDown, pasteCells, removeRows, selectedRect } from "#features/data-editor"
 
 export interface Command {
   id: string

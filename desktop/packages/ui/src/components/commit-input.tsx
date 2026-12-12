@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
-import { Input } from "./ui"
-import { cn } from "../lib/utils"
+import { Input } from "#components/ui"
+import { cn } from "#lib/utils"
 
 interface Props {
   value: string

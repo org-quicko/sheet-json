@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
-import { PlatformContext, type Platform } from "./lib/platform"
-import { useStore } from "./lib/store"
-import { Workbench } from "./components/workbench"
+import { PlatformContext, type Platform } from "#lib/platform"
+import { useStore } from "#stores/workspace"
+import { Workbench } from "./workbench"
 
 export function App({ platform }: { platform: Platform }) {
   const [ready, setReady] = useState(false)

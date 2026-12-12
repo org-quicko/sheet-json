@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import type { BlockDef, ListData, TableData } from "@sheet-tools/core"
-import { cellValue, coerceInput, deleteRows, fillDown, gridCols, insertRow, rowCount, setCell, toTsv } from "../src/lib/grid"
+import { coerceInput, gridCols, cellValue, rowCount } from "./values"
+import { deleteRows, fillDown, insertRow, setCell } from "./blocks"
+import { toTsv } from "./selection"
 
 const def: BlockDef = {
   kind: "table",

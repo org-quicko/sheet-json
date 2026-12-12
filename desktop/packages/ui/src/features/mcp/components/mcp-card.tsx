@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react"
 import { Check, Copy, Plug } from "lucide-react"
-import type { McpStatus } from "../lib/platform"
-import { usePlatform } from "../lib/platform"
-import { useStore } from "../lib/store"
-import { Button, Switch } from "./ui"
+import type { McpStatus } from "#lib/platform"
+import { usePlatform } from "#lib/platform"
+import { useStore } from "#stores/workspace"
+import { Button, Switch } from "#components/ui"
 
 export function useMcpStatus() {
   const platform = usePlatform()

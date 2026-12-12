@@ -1,7 +1,7 @@
 import { CheckCircle2, XCircle } from "lucide-react"
 import type { CellIssue, WorkbookData } from "@sheet-tools/core"
-import { useStore } from "../lib/store"
-import { Badge } from "./ui"
+import { useStore } from "#stores/workspace"
+import { Badge } from "#components/ui"
 
 export function ProblemsPanel({ file, data, issues, schemaFile }: { file: string; data: WorkbookData; issues: CellIssue[]; schemaFile?: string }) {
   const setSel = useStore((s) => s.setSel)

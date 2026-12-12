@@ -1,9 +1,9 @@
 import { Command } from "cmdk"
 import { FileJson, Table2, List } from "lucide-react"
-import { docTitle, useStore } from "../lib/store"
-import { enabledCommands } from "../lib/commands"
-import { formatKeys, fileKind } from "../lib/utils"
-import { Dialog, DialogContent, DialogDescription, DialogTitle, Kbd } from "./ui"
+import { docTitle, useStore } from "#stores/workspace"
+import { enabledCommands } from "./commands"
+import { formatKeys, fileKind } from "#lib/utils"
+import { Dialog, DialogContent, DialogDescription, DialogTitle, Kbd } from "#components/ui"
 
 export function CommandPalette() {
   const mode = useStore((s) => s.palette)

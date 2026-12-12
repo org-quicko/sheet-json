@@ -2,13 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { AlertCircle, ArrowDownAZ, ArrowDownToLine, ArrowDownUp, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, ArrowUpZA, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronsDown, Check, ClipboardPaste, Copy, Eraser, FileJson, List, Pencil, Plus, Scissors, Table2, Trash2 } from "lucide-react"
 import { FIELD_TYPES, inferWorkbookDef, type BlockData, type BlockDef, type CellIssue, type FieldType } from "@sheet-tools/core"
-import { useStore, type Doc } from "../lib/store"
-import { addDataSheet, clearRange, moveColumnTo, moveRowsTo, sortByColumn, copyCell, removeColumns, selectedRect, dataSheetNameError, deleteDataSheet, duplicateColumn, duplicateDataSheet, duplicateRow, insertColumnAt, insertRowAt, renameDataSheet, editCell, editHeader, jumpToProblem, pasteCells, removeRows } from "../lib/actions"
-import { blockDefOf, cellValue, displayValue, gridCols, issueMap, rowCount, selRect, toTsv, validateWithSchemas } from "../lib/grid"
-import { cn, formatKeys } from "../lib/utils"
-import { Badge, Button, Kbd } from "./ui"
-import { ContextMenu, useContextMenu, type MenuItem } from "./context-menu"
-import { InlineRename } from "./inline-rename"
+import { useStore, type Doc } from "#stores/workspace"
+import { addDataSheet, clearRange, moveColumnTo, moveRowsTo, sortByColumn, copyCell, removeColumns, selectedRect, dataSheetNameError, deleteDataSheet, duplicateColumn, duplicateDataSheet, duplicateRow, insertColumnAt, insertRowAt, renameDataSheet, editCell, editHeader, pasteCells, removeRows } from "../actions"
+import { jumpToProblem } from "#lib/problems"
+import { populateListKeys, changeColumnType } from "../api/schema-sync"
+import { cellValue, displayValue, gridCols, rowCount } from "../utils/values"
+import { selRect, toTsv } from "../utils/selection"
+import { blockDefOf, issueMap, validateWithSchemas } from "#lib/workbook"
+import { cn, formatKeys } from "#lib/utils"
+import { Badge, Button, Kbd } from "#components/ui"
+import { ContextMenu, useContextMenu, type MenuItem } from "#components/context-menu"
+import { InlineRename } from "#components/inline-rename"
 
 const ROW_H = 30
 /** Empty rows and columns shown beyond the data, like a spreadsheet. Typing into one adds it to the block. */
@@ -141,11 +145,10 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   const maxC = allCols - 1
   const isList = block?.["@entity"] === "list"
   // A list opens pre-filled with the schema's keys (empty values), so there is only the values left to fill in.
-  const populate = useStore((s) => s.populateListKeys)
   const listSig = bdef?.kind === "list" ? bdef.items.map((i) => i.name).join("\u0000") : ""
   useEffect(() => {
-    if (isList && listSig) populate(doc.file, doc.sel.sheet, doc.sel.block)
-  }, [isList, listSig, doc.file, doc.sel.sheet, doc.sel.block, block, populate])
+    if (isList && listSig) populateListKeys(doc.file, doc.sel.sheet, doc.sel.block)
+  }, [isList, listSig, doc.file, doc.sel.sheet, doc.sel.block, block])
   // Column widths the user dragged, remembered per file, sheet and block. Columns never resized stay flexible.
   const colKey = `sheet-tools:cols:${doc.file}:${sheet?.name}:${block?.name}`
   const [widths, setWidths] = useState<number[]>([])
@@ -201,7 +204,6 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     window.addEventListener("mouseup", up)
     return () => window.removeEventListener("mouseup", up)
   }, [])
-  const changeColumnType = useStore((s) => s.changeColumnType)
   const [headEdit, setHeadEdit] = useState<{ c: number; value: string } | null>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)

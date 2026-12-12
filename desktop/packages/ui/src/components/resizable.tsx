@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react"
-import { cn } from "../lib/utils"
+import { cn } from "#lib/utils"
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 

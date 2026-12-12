@@ -1,4 +1,4 @@
-import type { Platform } from "./platform"
+import type { Platform } from "#lib/platform"
 
 const DB = "sheet-tools-web"
 const STORE = "files"

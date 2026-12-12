@@ -1,7 +1,7 @@
-import { useStore } from "../lib/store"
-import { getCommands } from "../lib/commands"
-import { formatKeys } from "../lib/utils"
-import { Dialog, DialogContent, DialogDescription, DialogTitle, Kbd } from "./ui"
+import { useStore } from "#stores/workspace"
+import { getCommands } from "./commands"
+import { formatKeys } from "#lib/utils"
+import { Dialog, DialogContent, DialogDescription, DialogTitle, Kbd } from "#components/ui"
 
 const GRID: [string, string][] = [
   ["Move", "↑ ↓ ← →"],

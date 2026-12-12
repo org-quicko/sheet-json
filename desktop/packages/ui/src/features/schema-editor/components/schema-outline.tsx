@@ -1,11 +1,11 @@
-import { ResizeHandle, usePanelWidth } from "./resizable"
+import { ResizeHandle, usePanelWidth } from "#components/resizable"
 import { useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronRight, Copy, FolderPlus, Grid2x2Plus, List, ListPlus, Pencil, Table2, Trash2, BookOpen } from "lucide-react"
-import { useStore, type Doc } from "../lib/store"
-import { addBlock, addSheet, deleteBlock, deleteSheet, duplicateBlock, duplicateSheet, renameBlock, renameSheet, renameWorkbook, schemaNameError } from "../lib/actions"
-import { cn, formatKeys } from "../lib/utils"
-import { ContextMenu, useContextMenu, type MenuItem } from "./context-menu"
-import { InlineRename } from "./inline-rename"
+import { useStore, type Doc } from "#stores/workspace"
+import { addBlock, addSheet, deleteBlock, deleteSheet, duplicateBlock, duplicateSheet, renameBlock, renameSheet, renameWorkbook, schemaNameError } from "../actions"
+import { cn, formatKeys } from "#lib/utils"
+import { ContextMenu, useContextMenu, type MenuItem } from "#components/context-menu"
+import { InlineRename } from "#components/inline-rename"
 
 type Node = { key: string; kind: "workbook" | "sheet" | "block"; si: number; bi: number }
 const wKey = "w"

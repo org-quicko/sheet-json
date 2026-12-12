@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { cn, formatKeys } from "../lib/utils"
+import { cn, formatKeys } from "#lib/utils"
 
 export type MenuItem =
   | "separator"
