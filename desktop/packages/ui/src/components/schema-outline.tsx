@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react"
-import { ChevronDown, ChevronRight, Copy, FolderPlus, Grid2x2Plus, List, ListPlus, Pencil, Plus, Table2, Trash2, BookOpen } from "lucide-react"
+import { ChevronDown, ChevronRight, Copy, FolderPlus, Grid2x2Plus, List, ListPlus, Pencil, Table2, Trash2, BookOpen } from "lucide-react"
 import { useStore, type Doc } from "../lib/store"
-import { addBlock, addField, addSheet, deleteBlock, deleteSheet, duplicateBlock, duplicateSheet, renameBlock, renameSheet, renameWorkbook, schemaNameError } from "../lib/actions"
+import { addBlock, addSheet, deleteBlock, deleteSheet, duplicateBlock, duplicateSheet, renameBlock, renameSheet, renameWorkbook, schemaNameError } from "../lib/actions"
 import { cn, formatKeys } from "../lib/utils"
 import { ContextMenu, useContextMenu, type MenuItem } from "./context-menu"
 import { InlineRename } from "./inline-rename"
@@ -102,8 +102,6 @@ export function SchemaOutline({ doc }: { doc: Doc }) {
         { label: "Delete", icon: <Trash2 />, keys: "Delete", danger: true, disabled: def.sheets.length < 2, run: () => removeSheet(n.si) },
       ]
     return [
-      { label: "Add field", icon: <Plus />, keys: "Alt+n", run: () => (select(n), addField(file)) },
-      "separator",
       { label: "Rename", icon: <Pencil />, keys: "F2", run: () => setRenaming(n.key) },
       { label: "Duplicate", icon: <Copy />, run: () => (setCursor(null), void duplicateBlock(file, n.si, n.bi)) },
       "separator",

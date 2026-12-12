@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { AlertCircle, CheckCircle2, ChevronsDown, Plus } from "lucide-react"
+import { AlertCircle, CheckCircle2, ChevronsDown, Plus, Trash2 } from "lucide-react"
 import type { BlockData, BlockDef, CellIssue } from "@sheet-tools/core"
 import { useStore, type Doc } from "../lib/store"
 import { addRow, editCell, jumpToProblem, pasteCells, removeRows } from "../lib/actions"
@@ -166,6 +166,9 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
         <Button onClick={() => jumpToProblem(1)} disabled={!issues.length}>
           <ChevronsDown /> Next problem <Kbd>F8</Kbd>
         </Button>
+        <Button onClick={() => removeRows(doc.file, r, r)} disabled={!nRows}>
+          <Trash2 /> {isList ? "Delete item" : "Delete row"} <Kbd>{formatKeys("$mod+Shift+Backspace")}</Kbd>
+        </Button>
         <Button variant="default" onClick={() => addRow(doc.file, true)}>
           <Plus /> {isList ? "Add item" : "Add row"} <Kbd className="border-primary-foreground/40 bg-transparent text-primary-foreground">{formatKeys("$mod+Enter")}</Kbd>
         </Button>
@@ -244,18 +247,20 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                     className="absolute left-0 top-0 grid w-full"
                     style={{ height: ROW_H, transform: `translateY(${vi.start}px)`, gridTemplateColumns: tmpl }}
                   >
-                    <button
-                      tabIndex={-1}
-                      className="flex items-center justify-end border-b border-r border-border bg-surface px-2 font-mono text-xs text-muted-foreground hover:bg-muted"
-                      onClick={() => setSel(doc.file, { r: ri })}
-                      onContextMenu={(e) => {
-                        e.preventDefault()
-                        if (window.confirm(`Delete ${isList ? "item" : "row"} ${ri + 1}?`)) removeRows(doc.file, ri, ri)
-                      }}
-                      aria-label={`${isList ? "Item" : "Row"} ${ri + 1}`}
-                    >
-                      {ri + 1}
-                    </button>
+                    <div className="group/gutter relative flex items-center justify-end border-b border-r border-border bg-surface font-mono text-xs text-muted-foreground hover:bg-muted">
+                      <button tabIndex={-1} className="h-full flex-1 px-2 text-right group-hover/gutter:invisible" onClick={() => setSel(doc.file, { r: ri })} aria-label={`${isList ? "Item" : "Row"} ${ri + 1}`}>
+                        {ri + 1}
+                      </button>
+                      <button
+                        tabIndex={-1}
+                        aria-label={`Delete ${isList ? "item" : "row"} ${ri + 1}`}
+                        title={`Delete ${isList ? "item" : "row"}`}
+                        className="absolute inset-0 hidden items-center justify-center hover:text-destructive group-hover/gutter:flex"
+                        onClick={() => removeRows(doc.file, ri, ri)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
                     {cols.map((_, ci) => {
                       const v = cellValue(block, ri, ci)
                       const err = errs.get(`${ri}:${ci}`)

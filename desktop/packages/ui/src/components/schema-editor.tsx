@@ -6,11 +6,8 @@ import { addField, deleteField, duplicateField, moveField } from "../lib/actions
 import { cn, formatKeys } from "../lib/utils"
 import { Badge, Button, Kbd, Select, Switch } from "./ui"
 import { CommitInput, NumberInput } from "./commit-input"
-import { ContextMenu, useContextMenu } from "./context-menu"
 import { SchemaOutline } from "./schema-outline"
 
-const iconBtn =
-  "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-3.5"
 
 function fieldsOf(b: BlockDef): FieldDef[] {
   return b.kind === "table" ? b.columns : b.items
@@ -59,7 +56,6 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
   const mutate = useStore((s) => s.mutateSchema)
   const setSel = useStore((s) => s.setSel)
   const toast = useStore((s) => s.toast)
-  const { menu, open: openMenu, close: closeMenu } = useContextMenu()
   const sheetIdx = Math.min(doc.sel.sheet, def.sheets.length - 1)
   const sheet = def.sheets[sheetIdx]
   const blockIdx = Math.min(doc.sel.block, (sheet?.blocks.length ?? 1) - 1)
@@ -99,27 +95,18 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
       <section className="flex min-w-0 flex-1 flex-col" onKeyDown={onListKey}>
         {block && sheet ? (
           <>
-            <div className="group/fields flex h-8 items-center gap-2 border-b border-border pl-3 pr-1.5">
+            <div className="flex h-8 items-center gap-2 border-b border-border px-3">
               <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {block.kind === "table" ? "Columns" : "Keys"} · {sheet.name} › {block.name}
               </span>
               <Badge>{block.kind}</Badge>
-              <div className="flex-1" />
-              <span className="flex shrink-0 opacity-50 transition-opacity group-focus-within/fields:opacity-100 group-hover/fields:opacity-100">
-                <button className={iconBtn} aria-label="Add field" title={`Add field (${formatKeys("Alt+n")})`} onClick={() => addField(doc.file)}>
-                  <Plus />
-                </button>
-                <button className={iconBtn} aria-label="Duplicate field" title={`Duplicate field (${formatKeys("$mod+d")})`} onClick={() => duplicateField(doc.file)} disabled={!field}>
-                  <Copy />
-                </button>
-              </span>
             </div>
             <div className="grid grid-cols-[1.4fr_.8fr_.5fr_2fr_auto] gap-3 border-b border-border bg-surface px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               <span>{block.kind === "table" ? "Column" : "Key"}</span>
               <span>Type</span>
               <span>Null</span>
               <span>Constraints</span>
-              <span className="w-14" />
+              <span className="w-28" />
             </div>
             <div className="flex-1 overflow-auto" role="listbox" aria-label="Fields">
               {fields.map((f, i) => (
@@ -130,19 +117,7 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
                   tabIndex={i === fieldIdx ? 0 : -1}
                   onClick={() => setSel(doc.file, { field: i })}
                   onFocus={() => i !== fieldIdx && setSel(doc.file, { field: i })}
-                  onContextMenu={(e) => {
-                    setSel(doc.file, { field: i })
-                    openMenu(e, [
-                      { label: "Add field below", icon: <Plus />, keys: "Alt+n", run: () => addField(doc.file) },
-                      { label: "Duplicate", icon: <Copy />, keys: "$mod+d", run: () => duplicateField(doc.file) },
-                      "separator",
-                      { label: "Move up", icon: <ArrowUp />, keys: "Alt+ArrowUp", disabled: i === 0, run: () => moveField(doc.file, -1) },
-                      { label: "Move down", icon: <ArrowDown />, keys: "Alt+ArrowDown", disabled: i === fields.length - 1, run: () => moveField(doc.file, 1) },
-                      "separator",
-                      { label: "Delete", icon: <Trash2 />, keys: "Delete", danger: true, run: () => deleteField(doc.file) },
-                    ])
-                  }}
-                  className={cn("grid cursor-default grid-cols-[1.4fr_.8fr_.5fr_2fr_auto] items-center gap-3 border-b border-border px-3 py-1.5", i === fieldIdx && "bg-accent shadow-[inset_2px_0_0_var(--ring)]")}
+                  className={cn("group/row grid cursor-default grid-cols-[1.4fr_.8fr_.5fr_2fr_auto] items-center gap-3 border-b border-border px-3 py-1.5", i === fieldIdx && "bg-accent shadow-[inset_2px_0_0_var(--ring)]")}
                 >
                   <CommitInput mono value={f.name} onCommit={(v) => update((x) => void (x.name = v.trim()), i)} aria-label={`Field ${i + 1} name`} />
                   <Select value={f.type} onChange={(e) => update((x) => void (x.type = e.target.value as FieldType), i)} aria-label={`Field ${i + 1} type`}>
@@ -152,18 +127,34 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
                   </Select>
                   <Switch checked={!!f.nullAllowed} label={`Field ${i + 1} nullable`} onChange={(v) => update((x) => void (x.nullAllowed = v || undefined), i)} />
                   <span className="truncate text-muted-foreground">{constraintSummary(f)}</span>
-                  <span className="flex w-14 justify-end gap-0.5">
-                    <Button size="icon" variant="ghost" aria-label="Move up" className="size-6" onClick={() => (setSel(doc.file, { field: i }), moveField(doc.file, -1))}>
-                      ↑
+                  <span
+                    className={cn(
+                      "flex w-28 justify-end gap-0.5 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100",
+                      i === fieldIdx ? "opacity-100" : "opacity-0",
+                    )}
+                  >
+                    <Button size="icon" variant="ghost" aria-label="Move up" title={`Move up (${formatKeys("Alt+ArrowUp")})`} className="size-6" disabled={i === 0} onClick={() => (setSel(doc.file, { field: i }), moveField(doc.file, -1))}>
+                      <ArrowUp />
                     </Button>
-                    <Button size="icon" variant="ghost" aria-label="Move down" className="size-6" onClick={() => (setSel(doc.file, { field: i }), moveField(doc.file, 1))}>
-                      ↓
+                    <Button size="icon" variant="ghost" aria-label="Move down" title={`Move down (${formatKeys("Alt+ArrowDown")})`} className="size-6" disabled={i === fields.length - 1} onClick={() => (setSel(doc.file, { field: i }), moveField(doc.file, 1))}>
+                      <ArrowDown />
+                    </Button>
+                    <Button size="icon" variant="ghost" aria-label="Duplicate field" title={`Duplicate (${formatKeys("$mod+d")})`} className="size-6" onClick={() => (setSel(doc.file, { field: i }), duplicateField(doc.file))}>
+                      <Copy />
+                    </Button>
+                    <Button size="icon" variant="ghost" aria-label="Delete field" title="Delete (Del)" className="size-6 hover:text-destructive" onClick={() => (setSel(doc.file, { field: i }), deleteField(doc.file))}>
+                      <Trash2 />
                     </Button>
                   </span>
                 </div>
               ))}
-              {fields.length === 0 && <div className="p-6 text-center text-muted-foreground">No fields yet. Press {formatKeys("Alt+n")} to add one.</div>}
-              <p className="p-3 text-muted-foreground">
+              {fields.length === 0 && <div className="px-6 pb-2 pt-6 text-center text-muted-foreground">No {block.kind === "table" ? "columns" : "keys"} yet.</div>}
+              <div className="p-3">
+                <Button variant="outline" className="h-8 w-full border-dashed" onClick={() => addField(doc.file)}>
+                  <Plus /> Add {block.kind === "table" ? "column" : "key"} <Kbd>{formatKeys("Alt+n")}</Kbd>
+                </Button>
+              </div>
+              <p className="px-3 pb-3 text-muted-foreground">
                 <Kbd>↑</Kbd> <Kbd>↓</Kbd> select · <Kbd>F2</Kbd> edit details · <Kbd>Del</Kbd> remove · <Kbd>{formatKeys("Alt+ArrowUp")}</Kbd> move
               </p>
             </div>
@@ -172,8 +163,6 @@ export function SchemaEditor({ doc }: { doc: Doc }) {
           <div className="p-8 text-center text-muted-foreground">This sheet has no blocks. Use the icons at the top of the outline to add a table or list.</div>
         )}
       </section>
-
-      <ContextMenu menu={menu} onClose={closeMenu} />
 
       {/* Detail + preview */}
       <aside className="flex w-[380px] shrink-0 flex-col border-l border-border">
