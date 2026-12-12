@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ChevronLeft, ChevronRight, Copy, Pencil } from "lucide-react"
-import { FileJson } from "lucide-react"
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronsDown, Check, List, Plus, Table2, Trash2 } from "lucide-react"
+import { AlertCircle, ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronsDown, Check, ClipboardPaste, Copy, Eraser, FileJson, List, Pencil, Plus, Scissors, Table2, Trash2 } from "lucide-react"
 import { FIELD_TYPES, inferWorkbookDef, type BlockData, type BlockDef, type CellIssue, type FieldType } from "@sheet-tools/core"
 import { useStore, type Doc } from "../lib/store"
-import { addDataSheet, dataSheetNameError, deleteDataSheet, duplicateDataSheet, renameDataSheet, addRow, editCell, editHeader, jumpToProblem, pasteCells, removeRows } from "../lib/actions"
+import { addDataSheet, clearColumn, clearRow, copyCell, dataSheetNameError, deleteDataSheet, duplicateColumn, duplicateDataSheet, duplicateRow, insertColumnAt, insertRowAt, removeColumn, renameDataSheet, editCell, editHeader, jumpToProblem, pasteCells, removeRows } from "../lib/actions"
 import { blockDefOf, cellValue, displayValue, gridCols, issueMap, rowCount, toTsv, validateWithSchemas } from "../lib/grid"
 import { cn, formatKeys } from "../lib/utils"
 import { Badge, Button, Kbd } from "./ui"
-import { ContextMenu, useContextMenu } from "./context-menu"
+import { ContextMenu, useContextMenu, type MenuItem } from "./context-menu"
 import { InlineRename } from "./inline-rename"
 
 const ROW_H = 30
@@ -182,6 +180,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   }
   const { menu, open: openMenu, close: closeMenu } = useContextMenu()
   const [colSel, setColSel] = useState<number | null>(null)
+  const [rowSel, setRowSel] = useState<number | null>(null)
   const changeColumnType = useStore((s) => s.changeColumnType)
   const [headEdit, setHeadEdit] = useState<{ c: number; value: string } | null>(null)
   const gridRef = useRef<HTMLDivElement>(null)
@@ -194,6 +193,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   useEffect(() => {
     setEditing(null)
     setColSel(null)
+    setRowSel(null)
     setHeadEdit(null)
   }, [doc.file, sheetIdx, blockIdx])
   useEffect(() => {
@@ -213,6 +213,56 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     setHeadEdit(null)
     if (h && h.value.trim() && h.value.trim() !== cols[h.c]?.name) editHeader(doc.file, h.c, h.value)
     gridRef.current?.focus({ preventScroll: true })
+  }
+  const word = isList ? "item" : "row"
+  const rowItems = (ri: number): MenuItem[] => [
+    { label: `Insert ${word} above`, icon: <ArrowUpToLine />, run: () => insertRowAt(doc.file, ri) },
+    { label: `Insert ${word} below`, icon: <ArrowDownToLine />, keys: "$mod+Enter", run: () => insertRowAt(doc.file, ri + 1) },
+    { label: `Duplicate ${word}`, icon: <Copy />, run: () => duplicateRow(doc.file, ri) },
+    "separator",
+    { label: "Clear contents", icon: <Eraser />, run: () => clearRow(doc.file, ri) },
+    { label: `Delete ${word}`, icon: <Trash2 />, keys: "$mod+Shift+Backspace", danger: true, run: () => (removeRows(doc.file, ri, ri), setRowSel(null)) },
+  ]
+  const colItems = (ci: number): MenuItem[] => {
+    const col = cols[ci]!
+    const current = col.type ?? inferred[ci]?.type ?? "string"
+    return [
+      { label: "Insert column left", icon: <ArrowLeftToLine />, run: () => insertColumnAt(doc.file, ci) },
+      { label: "Insert column right", icon: <ArrowRightToLine />, run: () => insertColumnAt(doc.file, ci + 1) },
+      { label: "Duplicate column", icon: <Copy />, run: () => duplicateColumn(doc.file, ci) },
+      { label: "Rename…", icon: <Pencil />, keys: "F2", run: () => setHeadEdit({ c: ci, value: col.name }) },
+      "separator",
+      ...FIELD_TYPES.map((t): MenuItem => ({ label: `Type: ${t}`, icon: t === current ? <Check /> : <span className="size-3.5" />, run: () => void changeColumnType(doc.file, sheetIdx, blockIdx, ci, t) })),
+      "separator",
+      { label: "Clear contents", icon: <Eraser />, run: () => clearColumn(doc.file, ci) },
+      { label: "Delete column", icon: <Trash2 />, danger: true, run: () => (removeColumn(doc.file, ci), setColSel(null)) },
+    ]
+  }
+  const selectRowAndMenu = (e: React.MouseEvent, ri: number) => {
+    setColSel(null)
+    setRowSel(ri)
+    setSel(doc.file, { r: ri })
+    openMenu(e, rowItems(ri))
+  }
+  const selectColAndMenu = (e: React.MouseEvent, ci: number) => {
+    setRowSel(null)
+    setColSel(ci)
+    setSel(doc.file, { c: ci })
+    openMenu(e, colItems(ci))
+  }
+  const cellMenu = (e: React.MouseEvent, ri: number, ci: number) => {
+    setRowSel(null)
+    setColSel(null)
+    setSel(doc.file, { r: ri, c: ci })
+    if (ri >= nRows) return e.preventDefault()
+    openMenu(e, [
+      { label: "Cut", icon: <Scissors />, keys: "$mod+x", run: () => void copyCell(doc.file, true) },
+      { label: "Copy", icon: <Copy />, keys: "$mod+c", run: () => void copyCell(doc.file) },
+      { label: "Paste", icon: <ClipboardPaste />, keys: "$mod+v", run: () => void pasteCells(doc.file) },
+      { label: "Clear contents", icon: <Eraser />, keys: "Delete", run: () => editCell(doc.file, ri, ci, "") },
+      "separator",
+      ...rowItems(ri),
+    ])
   }
   /** A cell beyond the data: typing into it grows the block. */
   const isGhost = (ri: number, ci: number) => ri >= nRows || ci >= nCols
@@ -248,7 +298,11 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (editing) return
-    if (colSel !== null && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== "Tab") setColSel(null)
+    if (e.key === "F2" && colSel !== null && !isList) {
+      e.preventDefault()
+      return setHeadEdit({ c: colSel, value: cols[colSel]?.name ?? "" })
+    }
+    if ((colSel !== null || rowSel !== null) && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== "Tab") (setColSel(null), setRowSel(null))
     const mod = e.metaKey || e.ctrlKey
     if (e.altKey) return
     switch (e.key) {
@@ -340,12 +394,6 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
         <Button onClick={() => jumpToProblem(1)} disabled={!issues.length}>
           <ChevronsDown /> Next problem <Kbd>F8</Kbd>
         </Button>
-        <Button onClick={() => removeRows(doc.file, r, r)} disabled={r >= nRows}>
-          <Trash2 /> {isList ? "Delete item" : "Delete row"} <Kbd>{formatKeys("$mod+Shift+Backspace")}</Kbd>
-        </Button>
-        <Button variant="default" onClick={() => addRow(doc.file, true)}>
-          <Plus /> {isList ? "Add item" : "Add row"} <Kbd className="border-primary-foreground/40 bg-transparent text-primary-foreground">{formatKeys("$mod+Enter")}</Kbd>
-        </Button>
       </div>
 
       <ContextMenu menu={menu} onClose={closeMenu} />
@@ -388,11 +436,13 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                 onClick={() => {
                   if (isList) return
                   if (!col) return setHeadEdit({ c: i, value: "" })
+                  setRowSel(null)
                   setColSel(i)
                   setSel(doc.file, { c: i })
                   gridRef.current?.focus({ preventScroll: true })
                 }}
                 aria-selected={colSel === i}
+                onContextMenu={(e) => !isList && col && selectColAndMenu(e, i)}
               >
                 {headEdit?.c === i ? (
                   <input
@@ -474,20 +524,21 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                     style={{ height: ROW_H, transform: `translateY(${vi.start}px)`, gridTemplateColumns: tmpl }}
                   >
                     <div className="group/gutter relative flex items-center justify-end border-b border-r border-border bg-muted font-mono text-xs text-muted-foreground hover:bg-accent">
-                      <button tabIndex={-1} className={cn("h-full flex-1 px-2 text-right", ri < nRows ? "group-hover/gutter:invisible" : "opacity-50")} onClick={() => setSel(doc.file, { r: ri })} aria-label={`${isList ? "Item" : "Row"} ${ri + 1}`}>
-                        {ri + 1}
-                      </button>
-                      {ri < nRows && (
                       <button
                         tabIndex={-1}
-                        aria-label={`Delete ${isList ? "item" : "row"} ${ri + 1}`}
-                        title={`Delete ${isList ? "item" : "row"}`}
-                        className="absolute inset-0 hidden items-center justify-center hover:text-destructive group-hover/gutter:flex"
-                        onClick={() => removeRows(doc.file, ri, ri)}
+                        className={cn("h-full flex-1 px-2 text-right", ri >= nRows && "opacity-50", rowSel === ri && "bg-accent text-foreground")}
+                        title={ri < nRows ? "Click to select the row · right-click for more" : undefined}
+                        onClick={() => {
+                          setColSel(null)
+                          setRowSel(ri < nRows ? ri : null)
+                          setSel(doc.file, { r: ri })
+                          gridRef.current?.focus({ preventScroll: true })
+                        }}
+                        onContextMenu={(e) => ri < nRows && selectRowAndMenu(e, ri)}
+                        aria-label={`${isList ? "Item" : "Row"} ${ri + 1}`}
                       >
-                        <Trash2 className="size-3.5" />
+                        {ri + 1}
                       </button>
-                      )}
                     </div>
                     {Array.from({ length: allCols }, (_, ci) => ci).map((ci) => {
                       const ghost = isGhost(ri, ci)
@@ -504,9 +555,11 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                           title={err}
                           onMouseDown={() => {
                             setColSel(null)
+                            setRowSel(null)
                             if (editing) commit()
                             setSel(doc.file, { r: ri, c: ci })
                           }}
+                          onContextMenu={(e) => cellMenu(e, ri, ci)}
                           onDoubleClick={() => {
                             setSel(doc.file, { r: ri, c: ci })
                             setEditing({ r: ri, c: ci, value: ghost ? "" : displayValue(v) })
@@ -514,7 +567,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                           className={cn(
                             "relative flex items-center overflow-hidden whitespace-nowrap border-b border-r border-border px-3",
                             ghost && "bg-surface/50",
-                            colSel === ci && !ghost && "bg-accent/40",
+                            (colSel === ci || rowSel === ri) && !ghost && "bg-accent/40",
                             isList && ci === 0 && !ghost && "bg-surface font-mono text-xs font-medium",
                             err && "bg-destructive-soft text-destructive underline decoration-wavy decoration-1 underline-offset-4",
                             selected && "bg-accent shadow-[inset_0_0_0_2px_var(--ring)]",

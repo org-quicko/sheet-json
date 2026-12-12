@@ -1,6 +1,6 @@
 import { newField, type BlockDef, type FieldDef, type WorkbookDef } from "@sheet-tools/core"
 import { useStore, type Doc } from "./store"
-import { blockDefOf, cellValue, deleteRows, displayValue, fillDown, insertRow, rowCount, setCell, setHeader, validateWithSchemas, toTsv } from "./grid"
+import { blockDefOf, cellValue, copyColumnName, deleteColumn, deleteRows, insertColumn, displayValue, fillDown, insertRow, rowCount, setCell, setHeader, validateWithSchemas, toTsv } from "./grid"
 
 export function activeDoc(): Doc | undefined {
   const { active, docs } = useStore.getState()
@@ -214,6 +214,70 @@ export function editHeader(file: string, c: number, name: string) {
   if (!n) return
   if (ctx.block.header.some((h, i) => i !== c && h === n)) return useStore.getState().toast(`A column named “${n}” already exists`, "error")
   useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => void setHeader(b, c, n))
+}
+
+/** Inserts an empty row at index `at` (clamped to the end) and selects it. */
+export function insertRowAt(file: string, at: number) {
+  const ctx = dataContext(file)
+  if (!ctx) return
+  const i = Math.max(0, Math.min(rowCount(ctx.block), at))
+  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => insertRow(b, ctx.bdef, i))
+  useStore.getState().setSel(file, { r: i })
+}
+
+export function duplicateRow(file: string, r: number) {
+  const ctx = dataContext(file)
+  if (!ctx || r >= rowCount(ctx.block)) return
+  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => {
+    if (b["@entity"] === "table") b.rows.splice(r + 1, 0, structuredClone(b.rows[r]!))
+    else b.items.splice(r + 1, 0, structuredClone(b.items[r]!))
+  })
+  useStore.getState().setSel(file, { r: r + 1 })
+}
+
+/** Empties every cell of a row (table) or the value of an item (list). */
+export function clearRow(file: string, r: number) {
+  const ctx = dataContext(file)
+  if (!ctx || r >= rowCount(ctx.block)) return
+  const cols = ctx.block["@entity"] === "table" ? ctx.block.header.length : 2
+  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => {
+    for (let c = b["@entity"] === "table" ? 0 : 1; c < cols; c++) setCell(b, ctx.bdef, r, c, "")
+  })
+}
+
+export function clearColumn(file: string, c: number) {
+  const ctx = dataContext(file)
+  if (!ctx || ctx.block["@entity"] !== "table" || c >= ctx.block.header.length) return
+  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => {
+    for (let r = 0; r < rowCount(b); r++) setCell(b, ctx.bdef, r, c, "")
+  })
+}
+
+/** Inserts an empty column at index `at` and selects it. */
+export function insertColumnAt(file: string, at: number) {
+  const ctx = dataContext(file)
+  if (!ctx || ctx.block["@entity"] !== "table") return
+  const i = Math.max(0, Math.min(ctx.block.header.length, at))
+  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => insertColumn(b, i))
+  useStore.getState().setSel(file, { c: i })
+}
+
+export function duplicateColumn(file: string, c: number) {
+  const ctx = dataContext(file)
+  if (!ctx || ctx.block["@entity"] !== "table" || c >= ctx.block.header.length) return
+  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => {
+    if (b["@entity"] !== "table") return
+    insertColumn(b, c + 1, copyColumnName(b.header, b.header[c]!), b.rows.map((row) => structuredClone(row[c] ?? null)))
+  })
+  useStore.getState().setSel(file, { c: c + 1 })
+}
+
+export function removeColumn(file: string, c: number) {
+  const ctx = dataContext(file)
+  if (!ctx || ctx.block["@entity"] !== "table" || c >= ctx.block.header.length) return
+  if (ctx.block.header.length < 2) return useStore.getState().toast("A table needs at least one column", "error")
+  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => deleteColumn(b, c))
+  useStore.getState().setSel(file, { c: Math.max(0, Math.min(c, ctx.block.header.length - 2)) })
 }
 
 export function addRow(file: string, below = true) {

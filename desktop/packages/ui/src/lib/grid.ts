@@ -128,6 +128,27 @@ export function setHeader(block: BlockData, c: number, name: string): boolean {
   return true
 }
 
+/** Table columns: insert a new empty column at `at` (named column_N, or `name`), filled with null. */
+export function insertColumn(block: BlockData, at: number, name?: string, values?: CellValue[]) {
+  if (block["@entity"] !== "table") return
+  const n = name ?? nextColumnName(block.header)
+  block.header.splice(at, 0, n)
+  block.rows.forEach((row, i) => row.splice(at, 0, values ? (values[i] ?? null) : null))
+}
+
+export function deleteColumn(block: BlockData, c: number) {
+  if (block["@entity"] !== "table") return
+  block.header.splice(c, 1)
+  for (const row of block.rows) row.splice(c, 1)
+}
+
+/** A unique copy name for duplicating a column: price_copy, price_copy2 … */
+export function copyColumnName(header: string[], name: string): string {
+  let n = `${name}_copy`
+  for (let i = 2; header.includes(n); i++) n = `${name}_copy${i}`
+  return n
+}
+
 /** Mutates the (cloned) block in place. Cells beyond the data are created first. */
 export function setCell(block: BlockData, def: BlockDef | undefined, r: number, c: number, text: string) {
   ensureCell(block, def, r, c)
