@@ -49,18 +49,35 @@ typed IPC surface that accepts bare `*.json` file names inside the workspace fol
 
 The desktop app can run a local MCP server over the workspace folder. It is **off by default**: switch it on from the
 sidebar card or the command palette ("Start or stop the MCP server"). It listens on `127.0.0.1:7421` only, requires a
-bearer token, and rejects browser origins. Tools that change files are blocked until you turn on **Allow writes**, and
-overwriting an existing file asks for confirmation in the app.
+bearer token, and rejects browser origins.
 
-Tools: `list_workbooks`, `get_schema`, `read_block`, `validate_data` (read-only) and `create_schema_from_data`,
-`create_data_from_schema`, `update_cells`, `add_rows` (need writes). The sidebar card copies the connect command for Claude Code
-and a config snippet for Claude Desktop, and shows recent tool calls. Files edited through MCP appear live in the app.
+**Safety model.** Read tools always work. Every tool that changes a file is blocked until you turn on **Allow writes**.
+On top of that the app asks you (a native dialog) before: overwriting a file, any `remove_*` or `delete_*`, removing table
+columns, and every import or export that touches a path outside the workspace (the dialog names the exact path).
+
+**Tools** (29, named `verb_entity`; rows, items and indexes are zero-based):
+
+| Area | Read | Change |
+| --- | --- | --- |
+| Workbooks (data files) | `list_workbooks`, `get_workbook` | `create_workbook`, `update_workbook` (rename), `delete_workbook` |
+| Sheets | | `add_sheet`, `update_sheet` (rename), `remove_sheet` |
+| Tables | `read_block` | `add_table`, `update_table` (rename, rename/add/remove columns), `remove_table`, `add_rows`, `update_rows`, `remove_rows` |
+| Lists | `read_block` | `add_list`, `update_list` (rename), `remove_list`, `add_items`, `update_items`, `remove_items` |
+| Search and check | `find`, `validate_data` | |
+| Schemas | `get_schema` | `create_schema` (infer from data) |
+| File system | | `import_workbook`, `export_workbook` (JSON), `import_csv`, `export_csv` |
+
+Edits convert values to the column type when a schema exists and return the validation problems for what they touched.
+The sidebar card copies the connect command for Claude Code and a config snippet for Claude Desktop, and shows recent tool
+calls. Files edited through MCP appear live in the app.
 
 Without the desktop app you can run the same tools over stdio against any folder:
 
 ```bash
-pnpm --filter @sheet-tools/mcp stdio -- --workspace /path/to/folder [--allow-writes]
+pnpm --filter @sheet-tools/mcp stdio -- --workspace /path/to/folder [--allow-writes] [--yes]
 ```
+
+There is no human in a stdio session to click Allow, so confirmations are refused unless you pass `--yes` to approve them up front.
 
 ## Roadmap
 

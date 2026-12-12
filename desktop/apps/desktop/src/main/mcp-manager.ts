@@ -63,18 +63,13 @@ export class McpManager {
               list: () => this.getWorkspace().list(),
               read: (n) => this.getWorkspace().read(n),
               write: (n, t) => this.getWorkspace().write(n, t),
+              remove: (n) => this.getWorkspace().remove(n),
             },
+            external: { read: (p) => fs.readFile(p, "utf8"), write: (p, t) => fs.writeFile(p, t, "utf8") },
             writesAllowed: () => this.cfg.writeEnabled,
-            confirmOverwrite: async (file) => {
+            confirm: async (message, detail) => {
               const win = this.getWindow()
-              const opts = {
-                type: "question" as const,
-                buttons: ["Overwrite", "Cancel"],
-                defaultId: 1,
-                cancelId: 1,
-                message: `An MCP client wants to overwrite ${file}`,
-                detail: "The existing file will be replaced.",
-              }
+              const opts = { type: "question" as const, buttons: ["Allow", "Cancel"], defaultId: 1, cancelId: 1, message, detail: detail ?? "" }
               return (win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)).response === 0
             },
             onActivity: (a) => {
