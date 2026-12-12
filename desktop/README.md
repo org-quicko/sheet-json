@@ -25,6 +25,8 @@ pnpm dev:desktop    # Electron with hot reload
 pnpm typecheck && pnpm test && pnpm build
 ```
 
+**"Electron uninstall" error?** pnpm blocks dependency install scripts by default, so Electron's binary was never downloaded. The repo now allow-lists `electron` and `esbuild` (in `package.json` and `pnpm-workspace.yaml`), but if you installed before pulling this, run `pnpm install --force` or `pnpm setup:electron` once, then `pnpm dev:desktop`.
+
 Set `SHEET_TOOLS_WORKSPACE=/some/folder` to point the desktop app at a different workspace for testing.
 
 ## Files

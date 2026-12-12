@@ -3,13 +3,17 @@
   "private": true,
   "version": "0.1.0",
   "license": "AGPL-3.0-only",
-  "packageManager": "pnpm@10.0.0",
+  "packageManager": "pnpm@10.12.1",
   "scripts": {
     "dev:web": "pnpm --filter @sheet-tools/web dev",
     "dev:desktop": "pnpm --filter @sheet-tools/desktop dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "setup:electron": "node apps/desktop/node_modules/electron/install.js"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["electron", "esbuild"]
   },
   "devDependencies": {
     "typescript": "~5.9.3"
