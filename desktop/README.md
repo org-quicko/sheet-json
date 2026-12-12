@@ -126,4 +126,5 @@ packages/ui/src
 
 - Absolute imports: `#components/*`, `#lib/*`, `#stores/*`, `#features/<name>` (the feature's `index.ts`, its public API). Inside a feature, use relative imports.
 - `pnpm lint` enforces the boundaries: shared code cannot import features or the app, features cannot import each other or the app, and the app reaches a feature only through its index.
+- `packages/mcp/src/tools/` holds the MCP tools by group (workbook, sheet, table, list, query, schema, import/export), each a `register…Tools(ctx)` function over shared helpers in `context.ts`; `server.ts` only wires them together.
 - `apps/web` and `apps/desktop` stay thin shells around `@sheet-tools/ui`; `@sheet-tools/core` and `@sheet-tools/mcp` have no UI dependencies.
