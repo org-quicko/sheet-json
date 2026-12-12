@@ -23,6 +23,7 @@ export function createDesktopPlatform(): Platform {
     exportFile: (n, t) => api.exportDialog(n, t),
     chooseFolder: () => api.choose(),
     onWorkspaceChanged: (cb) => api.onChanged(cb),
+    revealFile: (n) => api.reveal(n),
     mcp: { status: () => api.mcpStatus() },
     copyText: (t) => navigator.clipboard.writeText(t),
   }

@@ -70,6 +70,10 @@ export function getCommands(): Command[] {
         if (a) st().requestClose(a)
       },
     },
+    { id: "file.close-others", group: "File", label: "Close other tabs", enabled: () => st().tabs.length > 1, run: () => st().closeMany(st().tabs.filter((t) => t !== st().active && !st().pinned.includes(t))) },
+    { id: "file.close-saved", group: "File", label: "Close saved tabs", run: () => st().closeMany(st().tabs.filter((t) => !st().docs[t]?.dirty && !st().pinned.includes(t))) },
+    { id: "file.close-all", group: "File", label: "Close all tabs", enabled: () => st().tabs.length > 0, run: () => st().closeMany(st().tabs.filter((t) => !st().pinned.includes(t))) },
+    { id: "file.pin", group: "File", label: "Pin or unpin tab", enabled: () => !!activeDoc(), run: () => st().togglePin(st().active!) },
     {
       id: "file.delete",
       group: "File",

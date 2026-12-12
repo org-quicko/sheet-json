@@ -31,6 +31,8 @@ export interface Platform {
   mcp?: {
     status(): Promise<McpStatus>
   }
+  /** Desktop: show a file (a workspace name or an opened file's key) in the system file manager. */
+  revealFile?(name: string): Promise<void>
   /** Copy text to the system clipboard. */
   copyText?(text: string): Promise<void>
 }

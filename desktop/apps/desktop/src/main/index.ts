@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstructorOptions } from "electron"
 import { promises as fs } from "node:fs"
-import { basename, dirname, isAbsolute, join, resolve } from "node:path"
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path"
 import { CH } from "../shared"
 import { Workspace } from "@sheet-tools/mcp"
 import { McpManager } from "./mcp-manager"
@@ -81,6 +81,16 @@ function registerIpc() {
   })
   ipcMain.handle(CH.remove, (_e, name: string) => workspace.remove(name))
   ipcMain.handle(CH.mcpStatus, () => mcp.status())
+  ipcMain.handle(CH.reveal, (_e, name: string) => {
+    const key = String(name)
+    let p: string
+    if (isAbsolute(key)) p = approvedPath(key)
+    else {
+      p = resolve(workspace.dir, key)
+      if (!p.startsWith(resolve(workspace.dir) + sep)) throw new Error(`Invalid file name: ${key}`)
+    }
+    shell.showItemInFolder(p)
+  })
   ipcMain.handle(CH.choose, async () => {
     const res = await dialog.showOpenDialog(win!, { title: "Choose workspace folder", properties: ["openDirectory", "createDirectory"] })
     if (res.canceled || !res.filePaths[0]) return false

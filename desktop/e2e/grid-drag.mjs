@@ -163,6 +163,22 @@ try {
   await page.waitForTimeout(200)
   check("a list is added from the data view", await page.getByRole("heading", { name: "settings" }).count(), 1)
   check("…and the schema lists it", (await page.locator("aside[aria-label='Structure'] pre").innerText()).includes('"settings"'), true)
+  // Tab menu, like VS Code: pin, close others, middle-click.
+  page.on("dialog", (d) => void d.accept())
+  const editorTabs = page.getByRole("tablist", { name: "Open editors" }).getByRole("tab")
+  const tabCount = () => editorTabs.count()
+  check("two tabs are open", await tabCount(), 2)
+  await editorTabs.nth(1).click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Pin", exact: true }).click()
+  check("Pin moves the tab first and shows a pin", await page.getByRole("button", { name: /^Unpin / }).count(), 1)
+  await editorTabs.nth(1).click({ button: "right" })
+  const closeOthers = page.getByRole("menuitem", { name: "Close Others" })
+  check("Close Others skips pinned tabs (nothing to close)", await closeOthers.isDisabled(), true)
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: /^Unpin / }).click()
+  await editorTabs.nth(1).click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Close Others" }).click()
+  check("Close Others leaves one tab", await tabCount(), 1)
   // Saving writes the schema next to the data, and the explorer shows one file for the pair (web: the in-page save dialog; desktop uses a native one).
   if (target === "web") {
     await page.keyboard.press("Control+s")

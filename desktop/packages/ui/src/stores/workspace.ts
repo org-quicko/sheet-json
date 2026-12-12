@@ -72,6 +72,8 @@ interface State {
   files: string[]
   docs: Record<string, Doc>
   tabs: string[]
+  /** Pinned tabs sit first and are skipped by the bulk close commands. */
+  pinned: string[]
   active: string | null
   palette: PaletteMode
   help: boolean
@@ -89,6 +91,9 @@ interface State {
   refreshFiles(): Promise<void>
   openFile(file: string): Promise<void>
   closeTab(file: string): void
+  /** Closes several tabs, asking once if any has unsaved changes. */
+  closeMany(files: string[]): void
+  togglePin(file: string): void
   cycleTab(dir: 1 | -1): void
   save(file?: string): Promise<void>
   saveAll(): Promise<void>
@@ -240,6 +245,7 @@ export const useStore = create<State>((set, get) => {
     files: [],
     docs: {},
     tabs: [],
+    pinned: [],
     active: null,
     palette: "closed",
     help: false,
@@ -315,7 +321,23 @@ export const useStore = create<State>((set, get) => {
           const i = s.tabs.indexOf(file)
           active = tabs[Math.min(i, tabs.length - 1)] ?? null
         }
-        return { tabs, docs, active }
+        return { tabs, docs, active, pinned: s.pinned.filter((t) => t !== file) }
+      })
+    },
+
+    closeMany(files) {
+      const { docs } = get()
+      const dirty = files.filter((f) => docs[f]?.dirty)
+      if (dirty.length && typeof window !== "undefined" && !window.confirm(dirty.length === 1 ? `${docTitle(dirty[0]!)} has unsaved changes. Close without saving?` : `${dirty.length} files have unsaved changes. Close them without saving?`)) return
+      for (const f of files) get().closeTab(f)
+    },
+
+    togglePin(file) {
+      set((s) => {
+        const pinned = s.pinned.includes(file) ? s.pinned.filter((t) => t !== file) : [...s.pinned, file]
+        // Pinned tabs come first, in the order they were pinned.
+        const rest = s.tabs.filter((t) => !pinned.includes(t))
+        return { pinned, tabs: [...pinned.filter((t) => s.tabs.includes(t)), ...rest] }
       })
     },
 
@@ -390,7 +412,8 @@ export const useStore = create<State>((set, get) => {
         delete docs[key]
         docs[target!] = moved
         const tabs = s.tabs.map((t) => (t === key ? target! : t)).filter((t, i, all) => all.indexOf(t) === i)
-        return { docs, tabs, active: s.active === key ? target! : s.active }
+        const pinned = s.pinned.map((t) => (t === key ? target! : t))
+        return { docs, tabs, pinned, active: s.active === key ? target! : s.active }
       })
       await get().refreshFiles()
       get().toast(`Saved ${docTitle(target)}`)
@@ -554,7 +577,7 @@ export const useStore = create<State>((set, get) => {
           const docs = { ...s.docs }
           delete docs[file]
           docs[name] = { ...doc, file: name }
-          return { docs, tabs: s.tabs.map((t) => (t === file ? name : t)), active: s.active === file ? name : s.active }
+          return { docs, tabs: s.tabs.map((t) => (t === file ? name : t)), pinned: s.pinned.map((t) => (t === file ? name : t)), active: s.active === file ? name : s.active }
         })
         await platform.deleteFile(file)
         if (hasSidecar) await platform.deleteFile(oldSidecar)

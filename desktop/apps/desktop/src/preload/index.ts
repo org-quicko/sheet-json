@@ -13,6 +13,7 @@ const api: SheetToolsApi = {
   saveDialog: (name, text) => ipcRenderer.invoke(CH.saveDialog, name, text),
   exportDialog: (name, text) => ipcRenderer.invoke(CH.exportDialog, name, text),
   mcpStatus: () => ipcRenderer.invoke(CH.mcpStatus),
+  reveal: (name) => ipcRenderer.invoke(CH.reveal, name),
   onChanged(cb) {
     const handler = () => cb()
     ipcRenderer.on(CH.changed, handler)

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { tinykeys } from "tinykeys"
-import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, FolderCog, Moon, PanelLeft, PanelRight, Pencil, Search, Sun, Trash2, X } from "lucide-react"
-import { docTitle, useStore } from "#stores/workspace"
+import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, FolderCog, Moon, PanelLeft, PanelRight, Pencil, Pin, Search, Sun, Trash2, X } from "lucide-react"
+import { docTitle, isWorkspaceKey, useStore } from "#stores/workspace"
 import { usePlatform } from "#lib/platform"
 import { getCommands } from "./commands"
 import { splitFiles, validateDoc } from "#lib/workbook"
@@ -213,28 +213,90 @@ function Sidebar() {
   )
 }
 
+/** The full path of a file: a workspace name joined to the workspace folder, or an opened file's own path. Null for files with no path yet. */
+function absolutePath(key: string, location: string): string | null {
+  if (key.startsWith("untitled://") || key.startsWith("fs://")) return null
+  if (/^([A-Za-z]:)?[\\/]/.test(key)) return key
+  if (!location) return null
+  return location + (location.includes("\\") ? "\\" : "/") + key
+}
+
+const fileManagerName = /Win/i.test(typeof navigator === "undefined" ? "" : navigator.platform) ? "File Explorer" : isMac ? "Finder" : "File Manager"
+
+/** Right-click menu of an editor tab, with the actions of VS Code's that apply here. */
+function useTabMenu() {
+  const platform = usePlatform()
+  const { menu, open, close } = useContextMenu()
+  const items = (t: string): MenuItem[] => {
+    const s = useStore.getState()
+    const i = s.tabs.indexOf(t)
+    const unpinned = (files: string[]) => files.filter((f) => !s.pinned.includes(f))
+    const full = absolutePath(t, s.location)
+    const copy = async (text: string, what: string) => {
+      await platform.copyText?.(text)
+      s.toast(`${what} copied`)
+    }
+    return [
+      { label: "Close", icon: <X />, keys: "$mod+w", run: () => s.requestClose(t) },
+      { label: "Close Others", disabled: unpinned(s.tabs.filter((f) => f !== t)).length === 0, run: () => s.closeMany(unpinned(s.tabs.filter((f) => f !== t))) },
+      { label: "Close to the Right", disabled: unpinned(s.tabs.slice(i + 1)).length === 0, run: () => s.closeMany(unpinned(s.tabs.slice(i + 1))) },
+      { label: "Close Saved", disabled: unpinned(s.tabs.filter((f) => !s.docs[f]?.dirty)).length === 0, run: () => s.closeMany(unpinned(s.tabs.filter((f) => !s.docs[f]?.dirty))) },
+      { label: "Close All", disabled: unpinned(s.tabs).length === 0, run: () => s.closeMany(unpinned(s.tabs)) },
+      "separator",
+      { label: "Copy Path", icon: <Copy />, disabled: !full, run: () => full && void copy(full, "Path") },
+      { label: "Copy Relative Path", disabled: !full || !isWorkspaceKey(t), run: () => void copy(t, "Relative path") },
+      "separator",
+      ...(platform.revealFile ? ([{ label: `Reveal in ${fileManagerName}`, icon: <FolderOpen />, disabled: !full, run: () => void platform.revealFile!(t) }] as MenuItem[]) : []),
+      {
+        label: "Reveal in Explorer View",
+        disabled: !isWorkspaceKey(t) || t.startsWith("untitled://"),
+        run: () => {
+          useStore.setState({ sidebar: true })
+          setTimeout(() => document.querySelector<HTMLElement>(`[data-file="${CSS.escape(t)}"]`)?.focus(), 50)
+        },
+      },
+      "separator",
+      { label: s.pinned.includes(t) ? "Unpin" : "Pin", icon: <Pin />, run: () => s.togglePin(t) },
+    ]
+  }
+  return { menu, close, openFor: (e: React.MouseEvent, t: string) => open(e, items(t)) }
+}
+
 function Tabs() {
   const tabs = useStore((s) => s.tabs)
   const docs = useStore((s) => s.docs)
   const active = useStore((s) => s.active)
+  const pinned = useStore((s) => s.pinned)
   const requestClose = useStore((s) => s.requestClose)
+  const { menu, close, openFor } = useTabMenu()
   if (!tabs.length) return null
   return (
-    <div role="tablist" className="flex h-9 shrink-0 overflow-x-auto border-b border-border bg-surface">
+    <div role="tablist" aria-label="Open editors" className="flex h-9 shrink-0 overflow-x-auto border-b border-border bg-surface">
+      <ContextMenu menu={menu} onClose={close} />
       {tabs.map((t) => (
         <div
           key={t}
           role="tab"
           aria-selected={t === active}
           className={cn("group flex shrink-0 items-center gap-2 border-r border-border border-b-2 border-b-transparent px-3 text-muted-foreground", t === active && "border-b-ring bg-background text-foreground")}
+          // Middle-click closes, like VS Code; pressing it must not start the browser's auto-scroll.
+          onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+          onAuxClick={(e) => e.button === 1 && (e.preventDefault(), requestClose(t))}
+          onContextMenu={(e) => (useStore.setState({ active: t }), openFor(e, t))}
         >
           <button className="py-2" title={t.startsWith("untitled://") ? undefined : t} onClick={() => useStore.setState({ active: t })}>
             {docTitle(t)}
             {docs[t]?.dirty && <span className="ml-1.5 inline-block size-1.5 rounded-full bg-ring align-middle" />}
           </button>
-          <button aria-label={`Close ${docTitle(t)}`} className="rounded p-0.5 opacity-60 hover:bg-muted hover:opacity-100" onClick={() => requestClose(t)}>
-            <X className="size-3.5" />
-          </button>
+          {pinned.includes(t) ? (
+            <button aria-label={`Unpin ${docTitle(t)}`} title="Unpin" className="rounded p-0.5 opacity-60 hover:bg-muted hover:opacity-100" onClick={() => useStore.getState().togglePin(t)}>
+              <Pin className="size-3.5" />
+            </button>
+          ) : (
+            <button aria-label={`Close ${docTitle(t)}`} className="rounded p-0.5 opacity-60 hover:bg-muted hover:opacity-100" onClick={() => requestClose(t)}>
+              <X className="size-3.5" />
+            </button>
+          )}
         </div>
       ))}
     </div>

@@ -14,6 +14,7 @@ export const CH = {
   saveDialog: "dialog:save",
   exportDialog: "dialog:export",
   mcpStatus: "mcp:status",
+  reveal: "ws:reveal",
 } as const
 
 export interface SheetToolsApi {
@@ -29,6 +30,8 @@ export interface SheetToolsApi {
   /** Ask where to save, write there, and return the file key. */
   saveDialog(name: string, text: string): Promise<{ key: string } | null>
   exportDialog(name: string, text: string): Promise<string | null>
+  /** Show a file in the system file manager. */
+  reveal(name: string): Promise<void>
   onChanged(cb: () => void): () => void
   mcpStatus(): Promise<McpStatus>
 }
