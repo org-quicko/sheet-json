@@ -1,15 +1,96 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
+import { Copy, Pencil } from "lucide-react"
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronsDown, Check, List, Plus, Table2, Trash2 } from "lucide-react"
 import type { BlockData, BlockDef, CellIssue } from "@sheet-tools/core"
 import { useStore, type Doc } from "../lib/store"
-import { addRow, editCell, jumpToProblem, pasteCells, removeRows } from "../lib/actions"
+import { addDataSheet, dataSheetNameError, deleteDataSheet, duplicateDataSheet, renameDataSheet, addRow, editCell, jumpToProblem, pasteCells, removeRows } from "../lib/actions"
 import { blockDefOf, cellValue, displayValue, gridCols, issueMap, rowCount, toTsv, validateWithSchemas } from "../lib/grid"
 import { cn, formatKeys } from "../lib/utils"
-import { Badge, Button, Kbd, Select } from "./ui"
+import { Badge, Button, Kbd } from "./ui"
 import { ContextMenu, useContextMenu } from "./context-menu"
+import { InlineRename } from "./inline-rename"
 
 const ROW_H = 30
+
+/** Sheets as tabs along the bottom of the canvas, like Excel or Google Sheets. */
+function SheetTabs({ doc }: { doc: Doc }) {
+  const data = doc.data!
+  const setSel = useStore((s) => s.setSel)
+  const { menu, open, close } = useContextMenu()
+  const [renaming, setRenaming] = useState<number | null>(null)
+  const active = Math.min(doc.sel.sheet, data.sheets.length - 1)
+  const items = (i: number) => [
+    { label: "Rename", icon: <Pencil className="size-3.5" />, keys: "F2", run: () => setRenaming(i) },
+    { label: "Duplicate", icon: <Copy className="size-3.5" />, run: () => duplicateDataSheet(doc.file, i) },
+    "separator" as const,
+    { label: "Delete", icon: <Trash2 className="size-3.5" />, danger: true, disabled: data.sheets.length < 2, run: () => deleteDataSheet(doc.file, i) },
+  ]
+  return (
+    <div className="flex shrink-0 items-stretch border-t border-border bg-muted text-xs" data-testid="sheet-tabs">
+      <ContextMenu menu={menu} onClose={close} />
+      <button
+        type="button"
+        aria-label="Add sheet"
+        title="Add sheet"
+        className="flex w-9 shrink-0 items-center justify-center border-r border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+        onClick={() => addDataSheet(doc.file)}
+      >
+        <Plus className="size-4" />
+      </button>
+      <div
+        role="tablist"
+        aria-label="Sheets"
+        className="flex min-w-0 flex-1 items-stretch overflow-x-auto"
+        onKeyDown={(e) => {
+          if (renaming !== null) return
+          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+            e.preventDefault()
+            const next = Math.max(0, Math.min(data.sheets.length - 1, active + (e.key === "ArrowRight" ? 1 : -1)))
+            setSel(doc.file, { sheet: next, block: 0, r: 0, c: 0 })
+            requestAnimationFrame(() => document.getElementById(`sheet-tab-${next}`)?.focus())
+          } else if (e.key === "F2") {
+            e.preventDefault()
+            setRenaming(active)
+          }
+        }}
+      >
+        {data.sheets.map((s, i) =>
+          renaming === i ? (
+            <div key={i} className="flex min-w-[96px] items-center border-r border-border bg-background px-2">
+              <InlineRename
+                value={s.name}
+                aria-label="Sheet name"
+                validate={(n) => dataSheetNameError(data, n, i)}
+                onCommit={(n) => (renameDataSheet(doc.file, i, n), setRenaming(null))}
+                onCancel={() => setRenaming(null)}
+              />
+            </div>
+          ) : (
+            <button
+              key={i}
+              id={`sheet-tab-${i}`}
+              role="tab"
+              aria-selected={i === active}
+              tabIndex={i === active ? 0 : -1}
+              title={`${s.name} (double-click to rename)`}
+              className={cn(
+                "max-w-[220px] shrink-0 truncate border-r border-border px-4 py-2 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                i === active ? "border-t-2 border-t-primary bg-background font-semibold text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              )}
+              onClick={() => setSel(doc.file, { sheet: i, block: 0, r: 0, c: 0 })}
+              onDoubleClick={() => setRenaming(i)}
+              onContextMenu={(e) => (setSel(doc.file, { sheet: i, block: 0, r: 0, c: 0 }), open(e, items(i)))}
+            >
+              {s.name}
+            </button>
+          ),
+        )}
+      </div>
+      <span className="flex shrink-0 items-center px-3 text-muted-foreground">{data.sheets.length} {data.sheets.length === 1 ? "sheet" : "sheets"}</span>
+    </div>
+  )
+}
 
 /** Spreadsheet column label: 0 -> A, 25 -> Z, 26 -> AA. */
 function colLetter(i: number): string {
@@ -71,7 +152,13 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
     if (nRows > 0) virtualizer.scrollToIndex(r, { align: "auto" })
   }, [r, nRows, virtualizer])
 
-  if (!sheet || !block) return <div className="p-8 text-muted-foreground">This workbook has no blocks.</div>
+  if (!sheet || !block)
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex-1 p-8 text-muted-foreground">{sheet ? `Sheet “${sheet.name}” has no blocks yet. Add tables or lists to the schema, then add rows here.` : "This workbook has no sheets. Use + to add one."}</div>
+        <SheetTabs doc={doc} />
+      </div>
+    )
 
   const move = (dr: number, dc: number) => setSel(doc.file, { r: Math.max(0, Math.min(nRows - 1, r + dr)), c: Math.max(0, Math.min(nCols - 1, c + dc)) })
   const startEdit = (initial?: string) => {
@@ -148,20 +235,6 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-        {data.sheets.length > 1 || sheet.blocks.length === 0 ? (
-          <>
-            <Select value={sheetIdx} onChange={(e) => setSel(doc.file, { sheet: Number(e.target.value), block: 0, r: 0, c: 0 })} aria-label="Sheet" className="w-auto">
-              {data.sheets.map((s, i) => (
-                <option key={i} value={i}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
-            <span className="text-muted-foreground">›</span>
-          </>
-        ) : (
-          <span className="text-muted-foreground" title="Sheet">{sheet.name} ›</span>
-        )}
         <button
           type="button"
           aria-label={`Block: ${block.name}. Switch block`}
@@ -355,6 +428,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
           )}
         </div>
       </div>
+      <SheetTabs doc={doc} />
     </div>
   )
 }

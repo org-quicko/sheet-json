@@ -24,6 +24,7 @@ export interface Selection {
 type HistoryEntry =
   | { t: "schema"; before: WorkbookDef }
   | { t: "block"; sheet: number; block: number; before: BlockData }
+  | { t: "data"; before: WorkbookData }
 
 export interface Doc {
   file: string
@@ -97,6 +98,8 @@ interface State {
   duplicateFile(file: string): Promise<void>
   mutateSchema(file: string, fn: (def: WorkbookDef) => void): void
   mutateBlock(file: string, sheet: number, block: number, fn: (b: BlockData) => void): void
+  /** Structural edits to a data workbook (add, rename, remove sheets). One undo step restores the whole workbook. */
+  mutateWorkbook(file: string, fn: (w: WorkbookData) => void): void
   undo(): void
   redo(): void
   setSel(file: string, patch: Partial<Selection>): void
@@ -503,6 +506,15 @@ export const useStore = create<State>((set, get) => {
       })
     },
 
+    mutateWorkbook(file, fn) {
+      patchDoc(file, (d) => {
+        if (!d.data) return d
+        const next = structuredClone(d.data)
+        fn(next)
+        return { ...d, data: next, dirty: true, past: [...d.past, { t: "data" as const, before: d.data }].slice(-MAX_HISTORY), future: [] }
+      })
+    },
+
     undo() {
       const file = get().active
       if (file) patchDoc(file, (d) => travel(d, "past", "future"))
@@ -539,6 +551,9 @@ function travel(d: Doc, from: "past" | "future", to: "past" | "future"): Doc {
   const rest = d[from].slice(0, -1)
   if (entry.t === "schema" && d.def) {
     return { ...d, def: entry.before, dirty: true, [from]: rest, [to]: [...d[to], { t: "schema", before: d.def }] }
+  }
+  if (entry.t === "data" && d.data) {
+    return { ...d, data: entry.before, dirty: true, [from]: rest, [to]: [...d[to], { t: "data", before: d.data }] }
   }
   if (entry.t === "block" && d.data) {
     const current = d.data.sheets[entry.sheet]?.blocks[entry.block]
