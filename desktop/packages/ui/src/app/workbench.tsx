@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react"
 import { tinykeys } from "tinykeys"
 import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, FolderCog, Moon, PanelLeft, PanelRight, Pencil, Pin, Search, Sun, Trash2, X } from "lucide-react"
+import { toDataFileName } from "@sheet-tools/core"
 import { docTitle, isWorkspaceKey, useStore } from "#stores/workspace"
 import { usePlatform } from "#lib/platform"
 import { getCommands } from "./commands"
-import { splitFiles, validateDoc } from "#lib/workbook"
+import { isUnpairedSchema, validateDoc, workbookFiles } from "#lib/workbook"
 import { cn, DATA_EXT, extOf, fileKind, formatKeys, isMac, isTypingTarget, stripExt } from "#lib/utils"
 import { Button, Kbd } from "#components/ui"
 import { CommandPalette } from "./command-palette"
@@ -94,7 +95,7 @@ function Sidebar() {
   const exportSchema = useStore((s) => s.exportSchema)
   const { menu, open, close } = useContextMenu()
   const [renaming, setRenaming] = useState<string | null>(null)
-  const { data, schemas } = useMemo(() => splitFiles(files), [files])
+  const workbooks = useMemo(() => workbookFiles(files), [files])
   const run = (id: string) => getCommands().find((c) => c.id === id)?.run()
   const ext = (f: string) => extOf(f) || DATA_EXT
   const taken = (f: string, typed: string) => {
@@ -142,7 +143,7 @@ function Sidebar() {
       }}
       className={cn("flex w-full cursor-default items-center gap-2 rounded px-2 py-1 text-left outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring", active === f && "bg-muted font-medium")}
     >
-      {fileKind(f) === "schema" ? <FileJson className="size-3.5 shrink-0 text-muted-foreground" /> : <FileSpreadsheet className="size-3.5 shrink-0 text-muted-foreground" />}
+      <FileSpreadsheet className="size-3.5 shrink-0 text-muted-foreground" />
       {renaming === f ? (
         <>
           <InlineRename
@@ -161,7 +162,9 @@ function Sidebar() {
           <span className="shrink-0 text-[11px] text-muted-foreground">{ext(f)}</span>
         </>
       ) : (
-        <span className="truncate">{f}</span>
+        <span className={cn("truncate", isUnpairedSchema(f, files) && "italic text-muted-foreground")} title={isUnpairedSchema(f, files) ? "Schema only: opens as a new data file" : undefined}>
+          {isUnpairedSchema(f, files) ? toDataFileName(f) : f}
+        </span>
       )}
       {docs[f]?.dirty && !renaming && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}
     </div>
@@ -195,17 +198,8 @@ function Sidebar() {
           ])
         }
       >
-        <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground">DATA FILES</div>
-        {data.map(row)}
-        {data.length === 0 && <p className="px-2 py-1 text-muted-foreground">No data files yet.</p>}
-        {schemas.length > 0 && (
-          <>
-            <div className="px-2 pb-1 pt-3 text-[11px] font-semibold text-muted-foreground" title="Schema files not owned by a data file. Open one to start a data file from it.">
-              SCHEMA FILES
-            </div>
-            {schemas.map(row)}
-          </>
-        )}
+        {workbooks.map(row)}
+        {workbooks.length === 0 && <p className="px-2 py-1 text-muted-foreground">No files yet.</p>}
       </div>
       <McpCard />
       <ContextMenu menu={menu} onClose={close} />

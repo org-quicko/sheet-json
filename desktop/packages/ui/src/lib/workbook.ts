@@ -12,11 +12,14 @@ export function validateDoc(doc: { data?: WorkbookData; def?: WorkbookDef }): Ce
   return doc.data && doc.def ? validateWorkbook(doc.data, doc.def) : []
 }
 
-/** The explorer lists data files; a schema file shows on its own only when no data file owns it. */
-export function splitFiles(files: string[]): { data: string[]; schemas: string[] } {
-  const data = files.filter((f) => fileKind(f) === "data")
-  const owned = new Set(data.map(toSchemaFileName))
-  return { data, schemas: files.filter((f) => fileKind(f) === "schema" && !owned.has(f)) }
+/** Whether a schema file stands alone: no data file owns it, so it opens as a new, empty data file. */
+export function isUnpairedSchema(file: string, files: string[]): boolean {
+  return fileKind(file) === "schema" && !files.some((f) => fileKind(f) === "data" && toSchemaFileName(f) === file)
+}
+
+/** The explorer's single list of workbooks: data files (their schema rides along) and schemas with no data file yet. */
+export function workbookFiles(files: string[]): string[] {
+  return files.filter((f) => fileKind(f) === "data" || isUnpairedSchema(f, files)).sort((a, b) => a.localeCompare(b))
 }
 
 export function blockDefOf(def: WorkbookDef | undefined, sheet: string, block: string): BlockDef | undefined {

@@ -189,6 +189,7 @@ try {
     const explorer = await page.locator("aside[aria-label=Explorer]").innerText()
     check("the saved data file is listed", explorer.includes("demo.data.json"), true)
     check("its schema file is not listed on its own", explorer.includes("demo.schema.json"), false)
+    check("the explorer has no Data/Schema sections", /DATA FILES|SCHEMA FILES/.test(explorer), false)
     // web storage is IndexedDB: list the saved file names
     const names = await page.evaluate(
       () =>
