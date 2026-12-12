@@ -27,6 +27,8 @@ export interface Platform {
   chooseFolder?(): Promise<boolean>
   /** Desktop: subscribe to external changes in the workspace. Returns unsubscribe. */
   onWorkspaceChanged?(cb: () => void): () => void
+  /** Desktop: colour the window buttons to match the theme. */
+  setWindowTheme?(dark: boolean): void
   /** Desktop: MCP server information. */
   mcp?: {
     status(): Promise<McpStatus>

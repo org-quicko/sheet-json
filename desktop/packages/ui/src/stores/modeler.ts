@@ -1,10 +1,9 @@
 /**
  * The workbench state: which schema is open in the Schema view and which workbook in the Data view. Schemas and workbooks are
- * independent files. The only things that cross from one to the other are one-time copies: an empty workbook made from a schema,
- * and a schema made from a workbook.
+ * independent files. The only thing that crosses from one to the other is a one-time copy: an empty workbook made from a schema.
  */
 import { create } from "zustand"
-import { applyOp, createEmptyData, inferWorkbookDef, jsonSchemaToWorkbook, opError, parseWorkbookDataText, workbookToJsonSchemaText, type ModelOp, type WorkbookDef } from "@sheet-tools/core"
+import { applyOp, createEmptyData, toDataFileName, toSchemaFileName, jsonSchemaToWorkbook, opError, parseWorkbookDataText, workbookToJsonSchemaText, type ModelOp, type WorkbookDef } from "@sheet-tools/core"
 import { useStore } from "#stores/workspace"
 import { fileKind, stripExt, DATA_EXT, SCHEMA_EXT } from "#lib/utils"
 
@@ -36,8 +35,9 @@ interface State {
   openSchema(file: string, sheet?: string, block?: string): Promise<void>
   openData(file: string, sheet?: number, block?: number): Promise<void>
   newSchema(name: string): Promise<void>
+  /** Pick a schema or workbook file from disk, copy it into the workspace and open it. */
+  importFile(kind: "schema" | "workbook"): Promise<void>
   /** A new schema that describes a workbook. A copy: the two are not linked afterwards. */
-  schemaFromData(dataFile: string): Promise<void>
   /** A new, empty workbook with the structure of a schema. A copy: the two are not linked afterwards. */
   dataFromSchema(schemaFile: string): Promise<void>
   select(sheet: string, block: string): void
@@ -134,17 +134,23 @@ export const useModeler = create<State>((set, get) => ({
     await get().openSchema(file)
   },
 
-  async schemaFromData(dataFile) {
+  async importFile(kind) {
+    const p = platform()!
+    const picked = await p.openFileDialog()
+    if (!picked) return
+    const file = kind === "schema" ? toSchemaFileName(picked.name) : toDataFileName(picked.name)
     try {
-      const data = parseWorkbookDataText(await platform()!.readFile(dataFile))
-      const file = freeName(stem(dataFile), SCHEMA_EXT)
-      await platform()!.writeFile(file, serialize(inferWorkbookDef(data)))
-      await get().refresh()
-      await get().openSchema(file)
-      toast(`Created ${file} from ${dataFile}`)
+      const json = JSON.parse(picked.text)
+      if (kind === "schema") jsonSchemaToWorkbook(json)
+      else parseWorkbookDataText(picked.text)
     } catch (e) {
-      toast(`Could not create a schema: ${(e as Error).message}`, "error")
+      return toast(`Could not read ${picked.name}: ${(e as Error).message}`, "error")
     }
+    if (useStore.getState().files.includes(file) && !window.confirm(`${file} already exists in this workspace. Overwrite it?`)) return
+    await p.writeFile(file, picked.text)
+    await get().refresh()
+    if (kind === "schema") await get().openSchema(file)
+    else await get().openData(file, 0, 0)
   },
 
   async dataFromSchema(schemaFile) {

@@ -7,6 +7,8 @@ import { McpManager } from "./mcp-manager"
 
 const isMac = process.platform === "darwin"
 const isDev = !app.isPackaged
+/** Height of the app's own title bar, in pixels (h-10 in the UI). */
+const TITLEBAR_H = 40
 
 let win: BrowserWindow | null = null
 let workspace: Workspace
@@ -81,6 +83,10 @@ function registerIpc() {
   })
   ipcMain.handle(CH.remove, (_e, name: string) => workspace.remove(name))
   ipcMain.handle(CH.mcpStatus, () => mcp.status())
+  // The window buttons are drawn over the app's own title bar (Windows and Linux), so they follow the app theme.
+  ipcMain.on(CH.windowTheme, (_e, dark: boolean) => {
+    if (!isMac) win?.setTitleBarOverlay({ color: dark ? "#111113" : "#fafafa", symbolColor: dark ? "#e4e4e7" : "#27272a", height: TITLEBAR_H })
+  })
   ipcMain.handle(CH.reveal, (_e, name: string) => {
     const key = String(name)
     let p: string
@@ -165,7 +171,10 @@ function createWindow() {
     show: false,
     backgroundColor: "#09090b",
     title: "Sheet Tools",
-    ...(isMac ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 14, y: 12 } } : {}),
+    // No native title bar or menu row: the app draws its own, and on Windows and Linux the window buttons are drawn into it.
+    ...(isMac
+      ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 14, y: 12 } }
+      : { titleBarStyle: "hidden" as const, titleBarOverlay: { color: "#111113", symbolColor: "#e4e4e7", height: TITLEBAR_H } }),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       contextIsolation: true,

@@ -39,12 +39,20 @@ const fieldNames = async () => (await page.locator('[role=row][data-field]').eva
 const headers = async () => (await page.getByRole("columnheader").allInnerTexts()).map((t) => t.split("\n")[0]).filter(Boolean)
 
 try {
-  // 1. A schema made from a workbook: a one-time copy.
-  await page.getByRole("button", { name: "New schema from a workbook" }).click()
-  await page.getByRole("menuitem", { name: "people.data.json" }).click()
-  await page.waitForTimeout(800)
+  // 1. A new schema, built in the Schema view.
+  await page.getByRole("button", { name: "New schema", exact: true }).click()
+  await page.getByRole("dialog").getByRole("textbox").fill("people")
+  await page.getByRole("dialog").getByRole("button", { name: "Create" }).click()
+  await page.getByRole("button", { name: "Add table", exact: true }).click()
+  await page.getByRole("dialog").getByRole("textbox").fill("people")
+  await page.getByRole("dialog").getByRole("button", { name: "Create" }).click()
+  for (const f of ["name", "age"]) {
+    await page.getByLabel("New field name").fill(f)
+    await page.getByLabel("New field name").press("Enter")
+  }
+  await page.waitForTimeout(500)
   check("the schema is under Schemas", await page.getByRole("treeitem", { name: /people\.schema\.json/ }).isVisible(), true)
-  check("both workbooks are under Data", [await page.getByRole("treeitem", { name: /^people\.data\.json/ }).isVisible(), await page.getByRole("treeitem", { name: /people_2\.data\.json/ }).isVisible()], [true, true])
+  check("both workbooks are under Workbooks", [await page.getByRole("treeitem", { name: /^people\.data\.json/ }).isVisible(), await page.getByRole("treeitem", { name: /people_2\.data\.json/ }).isVisible()], [true, true])
   await page.locator('[data-node="block:sheet_1/people"]').click()
   check("the Schema view lists the fields", await fieldNames(), ["name", "age"])
   check("the canvas offers Add sheet, table and list", [await page.getByRole("button", { name: "Add sheet", exact: true }).isVisible(), await page.getByRole("button", { name: "Add table", exact: true }).isVisible(), await page.getByRole("button", { name: "Add list", exact: true }).isVisible()], [true, true, true])
@@ -98,6 +106,16 @@ try {
   check("the new workbook is listed", await page.locator('[data-node="file:people_3.data.json"]').isVisible(), true)
   check("it has the schema's fields", (await headers()).slice(0, 2), ["name", "years"])
   check("and no rows", (await page.locator("text=/\\d+ rows?/").first().innerText()).trim(), "0 rows")
+
+  // 5b. Open workbook… copies a file from disk into the workspace and opens it.
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "outside-"))
+  fs.writeFileSync(path.join(outside, "extra.data.json"), fs.readFileSync(path.join(dir, "people.data.json")))
+  await app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }) }, path.join(outside, "extra.data.json"))
+  await page.getByRole("button", { name: "File", exact: true }).click()
+  await page.getByRole("menuitem", { name: /^Open workbook/ }).click()
+  await page.waitForTimeout(800)
+  check("Open workbook… adds the file under Workbooks", await page.locator('[data-node="file:extra.data.json"]').isVisible(), true)
+  check("the File menu has no Open workspace folder", (await (async () => { await page.getByRole("button", { name: "File", exact: true }).click(); const n = await page.getByRole("menuitem", { name: /workspace folder/ }).count(); await page.keyboard.press("Escape"); return n })()), 0)
 
   // 6. Nothing is written until Save: no Save button in the title bar, Save lives in the File menu and on Ctrl+S.
   check("no Save button", await page.getByRole("button", { name: "Save", exact: true }).count(), 0)

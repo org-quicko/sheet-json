@@ -15,6 +15,7 @@ export const CH = {
   exportDialog: "dialog:export",
   mcpStatus: "mcp:status",
   reveal: "ws:reveal",
+  windowTheme: "window:theme",
 } as const
 
 export interface SheetToolsApi {
@@ -33,5 +34,7 @@ export interface SheetToolsApi {
   /** Show a file in the system file manager. */
   reveal(name: string): Promise<void>
   onChanged(cb: () => void): () => void
+  /** Colour the window buttons (minimise, maximise, close) to match the app theme. */
+  setWindowTheme(dark: boolean): void
   mcpStatus(): Promise<McpStatus>
 }

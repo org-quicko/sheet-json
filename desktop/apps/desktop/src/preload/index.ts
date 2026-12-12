@@ -14,6 +14,7 @@ const api: SheetToolsApi = {
   exportDialog: (name, text) => ipcRenderer.invoke(CH.exportDialog, name, text),
   mcpStatus: () => ipcRenderer.invoke(CH.mcpStatus),
   reveal: (name) => ipcRenderer.invoke(CH.reveal, name),
+  setWindowTheme: (dark) => ipcRenderer.send(CH.windowTheme, !!dark),
   onChanged(cb) {
     const handler = () => cb()
     ipcRenderer.on(CH.changed, handler)

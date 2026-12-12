@@ -42,7 +42,6 @@ function useGlobalShortcuts() {
 
 /** The File menu: open, save and workspace actions, as in VS Code. */
 function FileMenu() {
-  const platform = usePlatform()
   const { menu, open, close } = useContextMenu()
   const run = (id: string) => getCommands().find((c) => c.id === id)?.run()
   const enabled = (id: string) => getCommands().find((c) => c.id === id)?.enabled?.() ?? true
@@ -55,10 +54,8 @@ function FileMenu() {
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect()
           open({ preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom + 4 } as unknown as React.MouseEvent, [
-            { label: "Open file…", icon: <FolderOpen />, keys: "$mod+o", run: () => run("file.open") },
-            ...(platform.chooseFolder
-              ? ([{ label: "Open workspace folder…", icon: <FolderCog />, run: async () => (await platform.chooseFolder!()) && (await useStore.getState().init(platform)) }] as MenuItem[])
-              : []),
+            { label: "Open schema…", icon: <FileJson />, run: () => void useModeler.getState().importFile("schema") },
+            { label: "Open workbook…", icon: <FileSpreadsheet />, run: () => void useModeler.getState().importFile("workbook") },
             "separator",
             { label: "Save", icon: <Save />, keys: "$mod+s", disabled: !enabled("file.save"), run: () => run("file.save") },
             { label: "Save all", keys: "$mod+Alt+s", run: () => run("file.save-all") },
@@ -83,8 +80,13 @@ function Titlebar() {
   const setPalette = useStore((s) => s.setPalette)
   const inset = platform.kind === "desktop" && isMac
   const modeler = useModeler((s) => s.active)
+  // Windows and Linux: the window buttons sit on the right of this bar, and follow the theme.
+  const overlay = platform.kind === "desktop" && !isMac
+  useEffect(() => {
+    if (overlay) requestAnimationFrame(() => platform.setWindowTheme?.(document.documentElement.classList.contains("dark")))
+  }, [overlay, platform, theme])
   return (
-    <header className={cn("drag-region flex h-10 shrink-0 items-center gap-3 border-b border-border bg-surface px-3", inset && "pl-20")}>
+    <header className={cn("drag-region flex h-10 shrink-0 items-center gap-3 border-b border-border bg-surface px-3", inset && "pl-20", overlay && "pr-36")}>
       <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle sidebar" onClick={toggleSidebar}>
         <PanelLeft />
       </Button>
