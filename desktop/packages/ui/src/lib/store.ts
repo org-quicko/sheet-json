@@ -22,6 +22,11 @@ export interface Selection {
   field: number
   r: number
   c: number
+  /** Far corner of a selected range (the active cell r,c is the anchor). Unset for a single cell. */
+  fr?: number
+  fc?: number
+  /** "row" / "col" select whole rows / columns between the anchor and the far corner. */
+  mode?: "cell" | "row" | "col"
 }
 
 type HistoryEntry =
@@ -685,7 +690,10 @@ export const useStore = create<State>((set, get) => {
     },
 
     setSel(file, patch) {
-      patchDoc(file, (d) => ({ ...d, sel: { ...d.sel, ...patch } }))
+      patchDoc(file, (d) => {
+        const keepsRange = "fr" in patch || "fc" in patch || "mode" in patch
+        return { ...d, sel: { ...d.sel, ...(keepsRange ? {} : { fr: undefined, fc: undefined, mode: undefined }), ...patch } }
+      })
     },
     setPalette: (palette) => set({ palette }),
     setHelp: (help) => set({ help }),

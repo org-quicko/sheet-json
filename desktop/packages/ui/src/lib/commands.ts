@@ -7,6 +7,7 @@ import {
   addRow,
   addSheet,
   copyCell,
+  selectedRect,
   deleteBlock,
   deleteField,
   duplicateField,
@@ -224,11 +225,13 @@ export function getCommands(): Command[] {
       enabled: isData,
       run: () => {
         const d = activeDoc()
-        if (d) removeRows(d.file, d.sel.r, d.sel.r)
+        if (!d) return
+        const q = selectedRect(d.file)
+        if (q) removeRows(d.file, q.r1, q.r2)
       },
     },
     { id: "data.fill-down", group: "Data", label: "Fill down", enabled: isData, run: () => fillCellDown(st().active!) },
-    { id: "data.copy", group: "Data", label: "Copy cell", enabled: isData, run: () => copyCell(st().active!) },
+    { id: "data.copy", group: "Data", label: "Copy selection", enabled: isData, run: () => copyCell(st().active!) },
     { id: "data.paste", group: "Data", label: "Paste at cell", enabled: isData, run: () => pasteCells(st().active!) },
     {
       id: "edit.duplicate",

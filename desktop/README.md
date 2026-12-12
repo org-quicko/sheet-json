@@ -91,6 +91,8 @@ The data grid works like a spreadsheet: empty rows and columns continue past you
 
 Click a column header to select the whole column and change its type from the dropdown that appears in the header. Values that convert cleanly are converted (text to numbers, `"true"` to booleans, JSON text to objects or arrays); any that cannot stay as they are and are flagged. If the data has a schema, its column is changed too (unsaved until you save the schema); without one the header shows the type inferred from the values.
 
+Selection works like Excel: click a column header or a row number to select the whole column or row, Shift+click (or drag across headers or row numbers) to extend it, drag across cells or Shift+arrows for a range, Ctrl/Cmd+A for everything. Copy, cut, Delete and the right-click menu act on the whole selection.
+
 Right-click a row number, a column header or a cell for insert, duplicate, clear and delete (columns also rename and change type). There are no Add row / Delete row buttons; Ctrl/Cmd+Enter and Ctrl/Cmd+Shift+Backspace still work.
 
 A list opens pre-filled with its schema's keys, ready for values. When you add a column to a table or a key to a list in the data, the linked schema gets it too (unsaved until you save the schema); renaming a column or key renames it in the schema.

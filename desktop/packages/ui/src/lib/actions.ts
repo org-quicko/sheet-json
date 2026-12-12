@@ -1,6 +1,6 @@
 import { newField, type BlockDef, type FieldDef, type WorkbookDef } from "@sheet-tools/core"
 import { useStore, type Doc } from "./store"
-import { blockDefOf, cellValue, copyColumnName, deleteColumn, deleteRows, insertColumn, displayValue, fillDown, insertRow, rowCount, setCell, setHeader, validateWithSchemas, toTsv } from "./grid"
+import { blockDefOf, cellValue, copyColumnName, deleteColumn, deleteRows, insertColumn, displayValue, fillDown, insertRow, rowCount, setCell, setHeader, validateWithSchemas, toTsv, selRect } from "./grid"
 
 export function activeDoc(): Doc | undefined {
   const { active, docs } = useStore.getState()
@@ -294,6 +294,17 @@ export function removeColumn(file: string, c: number) {
   useStore.getState().setSel(file, { c: Math.max(0, Math.min(c, ctx.block.header.length - 2)) })
 }
 
+/** Removes the columns from..to (inclusive); a table keeps at least one column. */
+export function removeColumns(file: string, from: number, to: number) {
+  const ctx = dataContext(file)
+  if (!ctx || ctx.block["@entity"] !== "table") return
+  if (to - from + 1 >= ctx.block.header.length) return useStore.getState().toast("A table needs at least one column", "error")
+  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => {
+    for (let c = to; c >= from; c--) deleteColumn(b, c)
+  })
+  useStore.getState().setSel(file, { c: Math.max(0, Math.min(from, ctx.block.header.length - (to - from + 1) - 1)) })
+}
+
 export function addRow(file: string, below = true) {
   const ctx = dataContext(file)
   if (!ctx) return
@@ -317,12 +328,34 @@ export function fillCellDown(file: string) {
   useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => fillDown(b, ctx.bdef, r, c))
 }
 
+/** The selected cells, limited to the data (the empty rows and columns past it are left out). */
+export function selectedRect(file: string) {
+  const ctx = dataContext(file)
+  if (!ctx) return null
+  const nCols = ctx.block["@entity"] === "table" ? ctx.block.header.length : 2
+  const nRows = rowCount(ctx.block)
+  const q = selRect(ctx.doc.sel, nRows, nCols)
+  const rect = { r1: q.r1, c1: q.c1, r2: Math.min(q.r2, nRows - 1), c2: Math.min(q.c2, nCols - 1) }
+  return rect.r2 < rect.r1 || rect.c2 < rect.c1 ? null : rect
+}
+
+/** Empties every selected cell (a whole row, a whole column or a range). */
+export function clearRange(file: string) {
+  const ctx = dataContext(file)
+  const q = selectedRect(file)
+  if (!ctx || !q) return
+  useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => {
+    for (let r = q.r1; r <= q.r2; r++) for (let c = q.c1; c <= q.c2; c++) if (b["@entity"] === "table" || c > 0) setCell(b, ctx.bdef, r, c, "")
+  })
+}
+
+/** Copies the selection as tab-separated text, so it pastes into Excel or Sheets. */
 export async function copyCell(file: string, cut = false) {
   const ctx = dataContext(file)
-  if (!ctx) return
-  const { r, c } = ctx.doc.sel
-  await navigator.clipboard?.writeText(toTsv(ctx.block, r, c, r, c))
-  if (cut) editCell(file, r, c, "")
+  const q = selectedRect(file)
+  if (!ctx || !q) return
+  await navigator.clipboard?.writeText(toTsv(ctx.block, q.r1, q.c1, q.r2, q.c2))
+  if (cut) clearRange(file)
 }
 
 export async function pasteCells(file: string, text?: string) {
@@ -331,7 +364,9 @@ export async function pasteCells(file: string, text?: string) {
   const raw = text ?? (await navigator.clipboard?.readText()) ?? ""
   if (!raw) return
   const lines = raw.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n").map((l) => l.split("\t"))
-  const { r, c } = ctx.doc.sel
+  const sr = selRect(ctx.doc.sel, 0, 0)
+  const r = ctx.doc.sel.mode === "col" ? 0 : sr.r1
+  const c = ctx.doc.sel.mode === "row" ? 0 : sr.c1
   useStore.getState().mutateBlock(file, ctx.doc.sel.sheet, ctx.doc.sel.block, (b) => {
     lines.forEach((cells, dr) => {
       if (r + dr >= rowCount(b)) insertRow(b, ctx.bdef, rowCount(b))
