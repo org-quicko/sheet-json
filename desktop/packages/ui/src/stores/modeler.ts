@@ -157,12 +157,14 @@ export const useModeler = create<State>((set, get) => ({
     }
     if (sheet && block) set({ sel: { sheet, block } })
     set({ view: "schema", nav: "schema" })
+    useStore.setState({ active: null }) // the Edit menu then has nothing to act on
   },
 
   async openData(file, sheet, block) {
     await useStore.getState().loadStandalone(file)
     if (!useStore.getState().docs[file]?.data) return
     set({ dataFile: file, view: "data", nav: "data" })
+    useStore.setState({ active: file }) // so the Edit menu and shortcuts act on this workbook
     if (sheet !== undefined && block !== undefined) useStore.getState().setSel(file, { sheet, block, r: 0, c: 0 })
   },
 

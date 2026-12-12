@@ -167,6 +167,14 @@ try {
   check("and its new row", saved.rows[2][0], "Zed")
   check("the other workbook is untouched", JSON.parse(read("people_2.data.json")).sheets[0].blocks[0].header, ["name", "age"])
 
+  // Menu bar: File, Edit, View and Help, with shortcuts and docs under Help.
+  const menuNames = await page.getByRole("navigation", { name: "Menu" }).getByRole("button").allInnerTexts()
+  check("the menu bar has File, Edit, View and Help", menuNames, ["File", "Edit", "View", "Help"])
+  await page.getByRole("button", { name: "Help", exact: true }).click()
+  const helpItems = (await page.locator('[role="menuitem"]').allInnerTexts()).map((t) => t.split("\n")[0])
+  check("Help has shortcuts and docs", [helpItems.includes("Keyboard shortcuts"), helpItems.includes("Documentation")], [true, true])
+  await page.keyboard.press("Escape")
+
   // 7. A file opened from elsewhere on disk is saved where it is, and nothing is copied into the workspace.
   await rail("Workbooks")
   await page.locator('[data-node$="extra.data.json"]').click()

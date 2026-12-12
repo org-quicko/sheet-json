@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { tinykeys } from "tinykeys"
-import { AlertTriangle, Save, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, FolderCog, Moon, PanelLeft, PanelRight, Pencil, Pin, Search, Sun, Trash2, X } from "lucide-react"
+import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, FolderCog, Moon, PanelLeft, PanelRight, Pencil, Pin, Search, Sun, Trash2, X } from "lucide-react"
 import { toDataFileName } from "@sheet-tools/core"
 import { docTitle, isWorkspaceKey, useStore } from "#stores/workspace"
 import { usePlatform } from "#lib/platform"
@@ -9,6 +9,7 @@ import { isUnpairedSchema, validateDoc, workbookFiles } from "#lib/workbook"
 import { cn, DATA_EXT, extOf, fileKind, formatKeys, isMac, isTypingTarget, stripExt } from "#lib/utils"
 import { Button, Kbd } from "#components/ui"
 import { CommandPalette } from "./command-palette"
+import { MenuBar } from "./menu-bar"
 import { ShortcutsDialog } from "./shortcuts-dialog"
 import { PromptDialog } from "#components/prompt-dialog"
 import { StructurePanel } from "#features/structure"
@@ -40,34 +41,6 @@ function useGlobalShortcuts() {
   }, [])
 }
 
-/** The File menu: open, save and workspace actions, as in VS Code. */
-function FileMenu() {
-  const { menu, open, close } = useContextMenu()
-  const run = (id: string) => getCommands().find((c) => c.id === id)?.run()
-  const enabled = (id: string) => getCommands().find((c) => c.id === id)?.enabled?.() ?? true
-  return (
-    <>
-      <Button
-        variant="ghost"
-        className="no-drag px-2"
-        aria-haspopup="menu"
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect()
-          open({ preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom + 4 } as unknown as React.MouseEvent, [
-            { label: "Open file…", icon: <FolderOpen />, keys: "$mod+o", run: () => void useModeler.getState().importFile() },
-            "separator",
-            { label: "Save", icon: <Save />, keys: "$mod+s", disabled: !enabled("file.save"), run: () => run("file.save") },
-            { label: "Save all", keys: "$mod+Alt+s", run: () => run("file.save-all") },
-          ])
-        }}
-      >
-        File
-      </Button>
-      <ContextMenu menu={menu} onClose={close} />
-    </>
-  )
-}
-
 function Titlebar() {
   const platform = usePlatform()
   const theme = useStore((s) => s.theme)
@@ -90,7 +63,7 @@ function Titlebar() {
         <PanelLeft />
       </Button>
       <span className="w-28 font-semibold tracking-tight">Sheet Tools</span>
-      <FileMenu />
+      <MenuBar />
       <div className="flex flex-1 justify-center">
         <button
           className="no-drag flex h-7 w-full max-w-md items-center justify-between rounded-md border border-input bg-background px-2.5 text-muted-foreground hover:bg-muted"
