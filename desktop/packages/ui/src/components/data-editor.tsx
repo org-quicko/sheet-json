@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { AlertCircle, CheckCircle2, ChevronsDown, Plus } from "lucide-react"
-import type { CellIssue } from "@sheet-tools/core"
+import type { BlockData, BlockDef, CellIssue } from "@sheet-tools/core"
 import { useStore, type Doc } from "../lib/store"
 import { addRow, editCell, jumpToProblem, pasteCells, removeRows } from "../lib/actions"
 import { blockDefOf, cellValue, displayValue, gridCols, issueMap, rowCount, toTsv, validateWithSchemas } from "../lib/grid"
@@ -9,6 +9,12 @@ import { cn, formatKeys } from "../lib/utils"
 import { Badge, Button, Kbd, Select } from "./ui"
 
 const ROW_H = 30
+
+function itemType(block: BlockData, r: number, bdef: BlockDef | undefined): string | undefined {
+  if (block["@entity"] !== "list" || bdef?.kind !== "list") return undefined
+  const key = Object.keys(block.items[r] ?? {})[0]
+  return bdef.items.find((i) => i.name === key)?.type
+}
 
 export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: CellIssue[]; schemaFile?: string }) {
   const data = doc.data!
@@ -24,6 +30,8 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
   const cols = useMemo(() => (block ? gridCols(block, bdef) : []), [block, bdef])
   const nRows = block ? rowCount(block) : 0
   const nCols = cols.length
+  const isList = block?.["@entity"] === "list"
+  const tmpl = isList ? "48px minmax(160px, 280px) minmax(200px, 1fr)" : `48px repeat(${nCols}, minmax(150px, 1fr))`
   const errs = useMemo(() => (sheet && block ? issueMap(issues, sheet.name, block.name) : new Map<string, string>()), [issues, sheet, block])
 
   const r = Math.min(doc.sel.r, Math.max(0, nRows - 1))
@@ -144,7 +152,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
         </Select>
         <Badge>{block["@entity"]}</Badge>
         <span className="text-muted-foreground">
-          {nRows} rows × {nCols} columns
+          {isList ? `${nRows} ${nRows === 1 ? "item" : "items"}` : `${nRows} rows × ${nCols} columns`}
         </span>
         <div className="flex-1" />
         {schemaFile ? (
@@ -159,12 +167,12 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
           <ChevronsDown /> Next problem <Kbd>F8</Kbd>
         </Button>
         <Button variant="default" onClick={() => addRow(doc.file, true)}>
-          <Plus /> Add row <Kbd className="border-primary-foreground/40 bg-transparent text-primary-foreground">{formatKeys("$mod+Enter")}</Kbd>
+          <Plus /> {isList ? "Add item" : "Add row"} <Kbd className="border-primary-foreground/40 bg-transparent text-primary-foreground">{formatKeys("$mod+Enter")}</Kbd>
         </Button>
       </div>
 
       <div className="flex items-center gap-3 border-b border-border bg-surface px-3 py-1.5">
-        <span className="w-32 shrink-0 font-mono text-xs text-muted-foreground">{nRows ? `R${r + 1} · ${colName}` : "—"}</span>
+        <span className="w-32 shrink-0 font-mono text-xs text-muted-foreground">{nRows ? (isList ? `Item ${r + 1} · ${c === 0 ? "key" : "value"}` : `R${r + 1} · ${colName}`) : "—"}</span>
         <input
           aria-label="Cell value"
           className="h-7 flex-1 rounded-md border border-input bg-background px-2.5 font-mono text-xs"
@@ -185,7 +193,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
         ref={gridRef}
         tabIndex={0}
         role="grid"
-        aria-label={`${block.name} data`}
+        aria-label={`${block.name} ${isList ? "items" : "data"}`}
         aria-rowcount={nRows}
         aria-colcount={nCols}
         className="flex min-h-0 flex-1 flex-col outline-none"
@@ -207,19 +215,22 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
           void pasteCells(doc.file, e.clipboardData.getData("text/plain"))
         }}
       >
-        <div className="grid shrink-0 border-b border-border bg-muted" style={{ gridTemplateColumns: `48px repeat(${nCols}, minmax(150px, 1fr))` }} role="row">
-          <div className="border-r border-border" />
-          {cols.map((col, i) => (
-            <div key={i} role="columnheader" className="flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold">
-              <span className="truncate">{col.name}</span>
-              {col.type && <Kbd>{col.type}</Kbd>}
-            </div>
-          ))}
-        </div>
+        {!isList && (
+          <div className="grid shrink-0 border-b border-border bg-muted" style={{ gridTemplateColumns: tmpl }} role="row">
+            <div className="border-r border-border" />
+            {cols.map((col, i) => (
+              <div key={i} role="columnheader" className="flex items-center justify-between gap-2 border-r border-border px-3 py-1.5 font-semibold">
+                <span className="truncate">{col.name}</span>
+                {col.type && <Kbd>{col.type}</Kbd>}
+              </div>
+            ))}
+          </div>
+        )}
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
           {nRows === 0 ? (
             <div className="p-10 text-center text-muted-foreground">
-              No rows yet. Press <Kbd>{formatKeys("$mod+Enter")}</Kbd> to add one, or paste from a spreadsheet.
+              {isList ? "No items yet. Press " : "No rows yet. Press "}
+              <Kbd>{formatKeys("$mod+Enter")}</Kbd> to add one{isList ? "." : ", or paste from a spreadsheet."}
             </div>
           ) : (
             <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
@@ -231,7 +242,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                     role="row"
                     aria-rowindex={ri + 1}
                     className="absolute left-0 top-0 grid w-full"
-                    style={{ height: ROW_H, transform: `translateY(${vi.start}px)`, gridTemplateColumns: `48px repeat(${nCols}, minmax(150px, 1fr))` }}
+                    style={{ height: ROW_H, transform: `translateY(${vi.start}px)`, gridTemplateColumns: tmpl }}
                   >
                     <button
                       tabIndex={-1}
@@ -239,9 +250,9 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                       onClick={() => setSel(doc.file, { r: ri })}
                       onContextMenu={(e) => {
                         e.preventDefault()
-                        if (window.confirm(`Delete row ${ri + 1}?`)) removeRows(doc.file, ri, ri)
+                        if (window.confirm(`Delete ${isList ? "item" : "row"} ${ri + 1}?`)) removeRows(doc.file, ri, ri)
                       }}
-                      aria-label={`Row ${ri + 1}`}
+                      aria-label={`${isList ? "Item" : "Row"} ${ri + 1}`}
                     >
                       {ri + 1}
                     </button>
@@ -267,6 +278,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                           }}
                           className={cn(
                             "relative flex items-center overflow-hidden whitespace-nowrap border-b border-r border-border px-3",
+                            isList && ci === 0 && "bg-surface font-mono text-xs font-medium",
                             err && "bg-destructive-soft text-destructive underline decoration-wavy decoration-1 underline-offset-4",
                             selected && "bg-accent shadow-[inset_0_0_0_2px_var(--ring)]",
                           )}
@@ -290,6 +302,7 @@ export function DataEditor({ doc, issues, schemaFile }: { doc: Doc; issues: Cell
                           ) : (
                             <span className="truncate">{displayValue(v)}</span>
                           )}
+                          {isList && ci === 1 && !isEditing && itemType(block, ri, bdef) && <Kbd className="ml-auto shrink-0">{itemType(block, ri, bdef)}</Kbd>}
                         </div>
                       )
                     })}
