@@ -1,8 +1,8 @@
 import { useState } from "react"
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FilePlus2, FileJson, FileSpreadsheet, FolderOpen, List, Pencil, Table2, Trash2 } from "lucide-react"
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FilePlus2, FileJson, FileSpreadsheet, FolderOpen, List, Pencil, Table2, Trash2, X } from "lucide-react"
 import { useModeler } from "#stores/modeler"
-import { useStore } from "#stores/workspace"
-import { cn, fileKind, stripExt } from "#lib/utils"
+import { docTitle, useStore } from "#stores/workspace"
+import { cn, stripExt } from "#lib/utils"
 import { Button } from "#components/ui"
 import { ContextMenu, useContextMenu, type MenuItem } from "#components/context-menu"
 import { ResizeHandle, usePanelWidth } from "#components/resizable"
@@ -54,13 +54,16 @@ export function Explorer() {
   const nav = useModeler((s) => s.nav)
   const dataFile = useModeler((s) => s.dataFile)
   const docs = useStore((s) => s.docs)
-  const files = useStore((s) => s.files)
+  const workbooks = useModeler((s) => s.workbooks)
+  const openedSchemas = useModeler((s) => s.openedSchemas)
+  const openedWorkbooks = useModeler((s) => s.openedWorkbooks)
+  const opened = [...openedSchemas, ...openedWorkbooks]
   const { menu, open, close } = useContextMenu()
   const [closed, setClosed] = useState<Set<string>>(new Set())
   const panel = usePanelWidth("modeler-tree", 260, 180, 520)
   const toggle = (k: string) => setClosed((c) => (c.has(k) ? new Set([...c].filter((x) => x !== k)) : new Set(c).add(k)))
   const m = useModeler.getState()
-  const dataFiles = files.filter((f) => fileKind(f) === "data").sort((a, b) => a.localeCompare(b))
+  const dataFiles = workbooks
 
   // Every folder that can be folded; one button folds them all, or unfolds them when they already are.
   const foldKeys = [...schemas.map((f) => `schema:${f}`), ...(schema?.def.sheets.map((x) => `s:${x.name}`) ?? []), ...dataFiles.map((f) => `data:${f}`), ...(dataFile ? (docs[dataFile]?.data?.sheets ?? []).map((x) => `ds:${dataFile}:${x.name}`) : [])]
@@ -78,11 +81,15 @@ export function Explorer() {
     { label: "Rename…", icon: <Pencil />, run: () => ask("Rename block", "Name", block, "Rename", (to) => run({ t: "renameBlock", sheet, block, to })) },
     { label: "Remove", icon: <Trash2 />, danger: true, run: () => run({ t: "removeBlock", sheet, block }) },
   ]
-  const fileOps = (f: string): MenuItem[] => [
-    { label: "Rename", icon: <Pencil />, run: () => ask("Rename file", "Name", stem(f), "Rename", (n) => void m.rename(f, n)) },
-    { label: "Duplicate", icon: <Copy />, run: () => void m.duplicate(f) },
-    { label: "Delete", icon: <Trash2 />, danger: true, run: () => void m.remove(f) },
-  ]
+  // A file opened from disk is only closed here; renaming, copying and deleting are for the workspace's own files.
+  const fileOps = (f: string): MenuItem[] =>
+    opened.includes(f)
+      ? [{ label: "Close", icon: <X />, run: () => m.closeOpened(f) }]
+      : [
+          { label: "Rename", icon: <Pencil />, run: () => ask("Rename file", "Name", stem(f), "Rename", (n) => void m.rename(f, n)) },
+          { label: "Duplicate", icon: <Copy />, run: () => void m.duplicate(f) },
+          { label: "Delete", icon: <Trash2 />, danger: true, run: () => void m.remove(f) },
+        ]
   const dataMenu = (f: string): MenuItem[] => fileOps(f)
   const schemaMenu = (f: string): MenuItem[] => [{ label: "New empty workbook from this schema", icon: <FilePlus2 />, run: () => void m.dataFromSchema(f) }, "separator", ...fileOps(f)]
 
@@ -127,7 +134,7 @@ export function Explorer() {
             <div key={f}>
               <Row depth={0} node={`schema:${f}`} selected={isOpen && view === "schema" && !sel} expanded={isOpen ? !closed.has(`schema:${f}`) : undefined} onToggle={() => toggle(`schema:${f}`)} onClick={() => (isOpen ? toggle(`schema:${f}`) : void m.openSchema(f))} onContextMenu={(e) => open(e, schemaMenu(f))}>
                 <FileJson className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="truncate" title={f}>{f}</span>
+                <span className="truncate" title={f}>{docTitle(f)}</span>
                 {isOpen && schema.dirty && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}
               </Row>
               {isOpen && blocksOf(f)}
@@ -143,7 +150,7 @@ export function Explorer() {
             <div key={f}>
               <Row depth={0} node={`file:${f}`} expanded={isOpen ? !closed.has(`data:${f}`) : undefined} onToggle={() => toggle(`data:${f}`)} onClick={() => (isOpen ? toggle(`data:${f}`) : void m.openData(f, 0, 0))} onContextMenu={(e) => open(e, dataMenu(f))}>
                 <FileSpreadsheet className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="truncate" title={f}>{f}</span>
+                <span className="truncate" title={f}>{docTitle(f)}</span>
                 {doc?.dirty && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-ring" aria-label="Unsaved changes" />}
               </Row>
               {isOpen && !closed.has(`data:${f}`) &&

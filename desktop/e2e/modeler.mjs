@@ -129,14 +129,14 @@ try {
   await page.getByRole("button", { name: "File", exact: true }).click()
   await page.getByRole("menuitem", { name: /^Open file/ }).click()
   await page.waitForTimeout(800)
-  check("Open file… adds the workbook under Workbooks", await page.locator('[data-node="file:extra.data.json"]').isVisible(), true)
+  check("Open file… opens the workbook in place", await page.locator('[data-node$="extra.data.json"]').isVisible(), true)
   // The folder icon in the Explorer opens a file of the list being shown.
   fs.writeFileSync(path.join(outside, "more.data.json"), fs.readFileSync(path.join(dir, "people.data.json")))
   await app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }) }, path.join(outside, "more.data.json"))
   await rail("Workbooks")
   await page.getByRole("button", { name: "Open workbook…" }).click()
   await page.waitForTimeout(600)
-  check("the Explorer's Open workbook… adds the file", await page.locator('[data-node="file:more.data.json"]').isVisible(), true)
+  check("the Explorer's Open workbook… opens the file in place", await page.locator('[data-node$="more.data.json"]').isVisible(), true)
   await rail("Schemas")
   await page.getByRole("button", { name: "Open schema…" }).click()
   await page.waitForTimeout(600)
@@ -166,6 +166,20 @@ try {
   check("the edited workbook was saved with its columns", saved.header, ["name", "age"])
   check("and its new row", saved.rows[2][0], "Zed")
   check("the other workbook is untouched", JSON.parse(read("people_2.data.json")).sheets[0].blocks[0].header, ["name", "age"])
+
+  // 7. A file opened from elsewhere on disk is saved where it is, and nothing is copied into the workspace.
+  await rail("Workbooks")
+  await page.locator('[data-node$="extra.data.json"]').click()
+  await page.waitForTimeout(400)
+  if (!(await page.getByRole("gridcell").nth(4).isVisible())) await page.locator('[data-node$="extra.data.json"]').click()
+  await page.getByRole("gridcell").nth(4).click()
+  await page.keyboard.type("Yan")
+  await page.keyboard.press("Enter")
+  await page.waitForTimeout(300)
+  await page.keyboard.press("Control+s")
+  await page.waitForTimeout(800)
+  check("the opened file was saved in place", fs.readFileSync(path.join(outside, "extra.data.json"), "utf8").includes("Yan"), true)
+  check("and not copied into the workspace", fs.existsSync(path.join(dir, "extra.data.json")), false)
 } catch (e) {
   failures++
   console.log("FAIL", e.message)

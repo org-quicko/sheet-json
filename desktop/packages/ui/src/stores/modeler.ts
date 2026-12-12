@@ -4,7 +4,7 @@
  */
 import { create } from "zustand"
 import { applyOp, createEmptyData, toDataFileName, toSchemaFileName, jsonSchemaToWorkbook, opError, parseWorkbookDataText, workbookToJsonSchemaText, type ModelOp, type WorkbookDef } from "@sheet-tools/core"
-import { useStore } from "#stores/workspace"
+import { docTitle, useStore } from "#stores/workspace"
 import { fileKind, stripExt, DATA_EXT, SCHEMA_EXT } from "#lib/utils"
 
 export interface Schema {
@@ -20,8 +20,13 @@ export type View = "schema" | "data"
 interface State {
   /** Whether the app shows this workbench instead of the older file editor. */
   active: boolean
-  /** Schema files in the workspace. */
+  /** Schema files: those opened from disk, then the workspace ones. */
   schemas: string[]
+  /** Workbook files: those opened from disk, then the workspace ones. */
+  workbooks: string[]
+  /** Files opened from anywhere on disk. They are read and written in place, never copied into the workspace. */
+  openedSchemas: string[]
+  openedWorkbooks: string[]
   /** The schema open in the Schema view. */
   schema: Schema | null
   /** The selected block of the open schema. */
@@ -40,8 +45,13 @@ interface State {
   openSchema(file: string, sheet?: string, block?: string): Promise<void>
   openData(file: string, sheet?: number, block?: number): Promise<void>
   newSchema(name: string): Promise<void>
-  /** Pick a .json file from disk, work out whether it is a schema or a workbook, copy it into the workspace and open it. */
+  /**
+   * Pick .json files from disk, work out whether each is a schema or a workbook, and open it where it is: Save writes back to the
+   * same file. Where the platform cannot keep a handle to the file (Firefox, Safari) it is copied into browser storage instead.
+   */
   importFile(expect?: "schema" | "workbook"): Promise<void>
+  /** Stop listing a file that was opened from disk. The file itself is untouched. */
+  closeOpened(file: string): void
   /** A new schema that describes a workbook. A copy: the two are not linked afterwards. */
   /** A new, empty workbook with the structure of a schema. A copy: the two are not linked afterwards. */
   dataFromSchema(schemaFile: string): Promise<void>
@@ -61,7 +71,21 @@ const toast = (m: string, tone: "info" | "error" = "info") => useStore.getState(
 const platform = () => useStore.getState().platform
 const serialize = (def: WorkbookDef) => workbookToJsonSchemaText(def) + "\n"
 const clean = (name: string) => name.trim().replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "")
-const stem = (file: string) => stripExt(stripExt(file))
+const stem = (file: string) => stripExt(stripExt(docTitle(file)))
+/** Browsers that can open and save files in place (Chromium): files live on disk, so browser storage is not used. */
+const webFileSystem = () => platform()?.kind === "web" && !!platform()?.openFromDisk
+
+/** Browsers without in-place file access: a .json file is picked, and a copy goes into the workspace (browser storage) under the right name. */
+async function openCopy(p: NonNullable<ReturnType<typeof platform>>): Promise<{ key: string; text: string }[] | null> {
+  const picked = await p.openFileDialog()
+  if (!picked) return null
+  if (!/\.json$/i.test(picked.name)) return [{ key: picked.name, text: picked.text }]
+  const looksLikeSchema = picked.name.endsWith(SCHEMA_EXT)
+  const key = looksLikeSchema ? toSchemaFileName(picked.name) : picked.name.endsWith(DATA_EXT) ? picked.name : toDataFileName(picked.name)
+  if (useStore.getState().files.includes(key) && !window.confirm(`${key} already exists in browser storage. Overwrite it?`)) return null
+  await p.writeFile(key, picked.text)
+  return [{ key, text: picked.text }]
+}
 
 /** `base` + ext, or base_2, base_3… when taken. */
 function freeName(base: string, ext: string): string {
@@ -80,6 +104,9 @@ export const useModeler = create<State>((set, get) => ({
     }
   })(),
   schemas: [],
+  workbooks: [],
+  openedSchemas: [],
+  openedWorkbooks: [],
   schema: null,
   sel: null,
   dataFile: null,
@@ -103,9 +130,14 @@ export const useModeler = create<State>((set, get) => ({
   async refresh() {
     if (!platform()) return
     await useStore.getState().refreshFiles()
-    const files = useStore.getState().files
-    const schemas = files.filter((f) => fileKind(f) === "schema")
-    set({ schemas, dataFile: get().dataFile && files.includes(get().dataFile!) ? get().dataFile : null })
+    // Where the workspace is only browser storage and the browser can open files in place, the workspace is not shown at all.
+    const hideWorkspace = webFileSystem()
+    const files = hideWorkspace ? [] : useStore.getState().files
+    const { openedSchemas, openedWorkbooks } = get()
+    const unique = (l: string[]) => [...new Set(l)]
+    const schemas = unique([...openedSchemas, ...files.filter((f) => fileKind(f) === "schema")])
+    const workbooks = unique([...openedWorkbooks, ...files.filter((f) => fileKind(f) === "data")])
+    set({ schemas, workbooks, dataFile: get().dataFile && workbooks.includes(get().dataFile!) ? get().dataFile : null })
     const { schema } = get()
     if (schema && !schemas.includes(schema.file)) set({ schema: null, sel: null })
     if (!get().schema && schemas[0]) await get().openSchema(schemas[0])
@@ -137,37 +169,65 @@ export const useModeler = create<State>((set, get) => ({
   async newSchema(name) {
     const base = clean(name)
     if (!base) return
+    const text = serialize({ name: base, sheets: [{ name: "sheet_1", blocks: [] }] })
+    const p = platform()!
+    if (webFileSystem() && p.saveAs) {
+      // choose where it goes on disk
+      const saved = await p.saveAs(base + SCHEMA_EXT, text)
+      if (!saved) return
+      set((s) => ({ openedSchemas: [...s.openedSchemas, saved.key] }))
+      await get().refresh()
+      return get().openSchema(saved.key)
+    }
     const file = base + SCHEMA_EXT
     if (useStore.getState().files.includes(file)) return toast(`${file} already exists`, "error")
-    await platform()!.writeFile(file, serialize({ name: base, sheets: [{ name: "sheet_1", blocks: [] }] }))
+    await p.writeFile(file, text)
     await get().refresh()
     await get().openSchema(file)
   },
 
   async importFile(expect) {
     const p = platform()!
-    const picked = await p.openFileDialog()
-    if (!picked) return
-    if (!/\.json$/i.test(picked.name)) return toast(`${picked.name} is not a .json file. Only .json files can be opened.`, "error")
-    // TODO: validate against the sheet-json core schema. For now the file must parse as JSON and be readable as a schema or workbook.
-    let kind: "schema" | "workbook"
-    try {
-      const json = JSON.parse(picked.text)
-      // A file named .schema.json or .data.json says what it is; otherwise a JSON Schema has "$schema" or "properties".
-      const looksLikeSchema = picked.name.endsWith(SCHEMA_EXT) || (!picked.name.endsWith(DATA_EXT) && json !== null && typeof json === "object" && ("$schema" in json || "properties" in json))
-      kind = looksLikeSchema ? "schema" : "workbook"
-      if (expect && kind !== expect) return toast(`${picked.name} looks like a ${kind}, not a ${expect}.`, "error")
-      if (kind === "schema") jsonSchemaToWorkbook(json)
-      else parseWorkbookDataText(picked.text)
-    } catch (e) {
-      return toast(`Could not read ${picked.name}: ${(e as Error).message}`, "error")
+    const picked = p.openFromDisk ? await p.openFromDisk() : await openCopy(p)
+    if (!picked?.length) return
+    let last: { key: string; kind: "schema" | "workbook" } | null = null
+    for (const { key, text } of picked) {
+      const name = docTitle(key)
+      if (!/\.json$/i.test(name)) {
+        toast(`${name} is not a .json file. Only .json files can be opened.`, "error")
+        continue
+      }
+      // TODO: validate against the sheet-json core schema. For now the file must parse as JSON and be readable as a schema or workbook.
+      let kind: "schema" | "workbook"
+      try {
+        const json = JSON.parse(text)
+        // A file named .schema.json or .data.json says what it is; otherwise a JSON Schema has "$schema" or "properties".
+        const looksLikeSchema = name.endsWith(SCHEMA_EXT) || (!name.endsWith(DATA_EXT) && json !== null && typeof json === "object" && ("$schema" in json || "properties" in json))
+        kind = looksLikeSchema ? "schema" : "workbook"
+        if (expect && kind !== expect) {
+          toast(`${name} looks like a ${kind}, not a ${expect}.`, "error")
+          continue
+        }
+        if (kind === "schema") jsonSchemaToWorkbook(json)
+        else parseWorkbookDataText(text)
+      } catch (e) {
+        toast(`Could not read ${name}: ${(e as Error).message}`, "error")
+        continue
+      }
+      // A file inside the workspace comes back as a bare name and is already listed; anything else is opened where it is.
+      if (/[\\/]/.test(key)) set((s) => (kind === "schema" ? { openedSchemas: [...new Set([...s.openedSchemas, key])] } : { openedWorkbooks: [...new Set([...s.openedWorkbooks, key])] }))
+      last = { key, kind }
     }
-    const file = kind === "schema" ? toSchemaFileName(picked.name) : toDataFileName(picked.name)
-    if (useStore.getState().files.includes(file) && !window.confirm(`${file} already exists in this workspace. Overwrite it?`)) return
-    await p.writeFile(file, picked.text)
+    if (!last) return
     await get().refresh()
-    if (kind === "schema") await get().openSchema(file)
-    else await get().openData(file, 0, 0)
+    if (last.kind === "schema") await get().openSchema(last.key)
+    else await get().openData(last.key, 0, 0)
+  },
+
+  closeOpened(file) {
+    set((s) => ({ openedSchemas: s.openedSchemas.filter((f) => f !== file), openedWorkbooks: s.openedWorkbooks.filter((f) => f !== file) }))
+    if (get().dataFile === file) set({ dataFile: null })
+    void get().refresh()
   },
 
   async dataFromSchema(schemaFile) {
@@ -175,8 +235,19 @@ export const useModeler = create<State>((set, get) => ({
       // the open schema may have changes that are not saved yet: the copy follows what is on screen
       const open = get().schema
       const def = open?.file === schemaFile ? open.def : jsonSchemaToWorkbook(JSON.parse(await platform()!.readFile(schemaFile)))
+      const text = JSON.stringify(createEmptyData(def), null, 2) + "\n"
+      const p = platform()!
+      // A schema from somewhere else on disk (or no workspace folder at all) means the new workbook goes where the person says.
+      if (p.saveAs && (webFileSystem() || /[\\/]/.test(schemaFile))) {
+        const saved = await p.saveAs(stem(schemaFile) + DATA_EXT, text)
+        if (!saved) return
+        if (/[\\/]/.test(saved.key)) set((s) => ({ openedWorkbooks: [...new Set([...s.openedWorkbooks, saved.key])] }))
+        await get().refresh()
+        await get().openData(saved.key)
+        return toast(`Created empty workbook ${docTitle(saved.key)}`)
+      }
       const file = freeName(stem(schemaFile), DATA_EXT)
-      await platform()!.writeFile(file, JSON.stringify(createEmptyData(def), null, 2) + "\n")
+      await p.writeFile(file, text)
       await get().refresh()
       await get().openData(file)
       toast(`Created empty workbook ${file}`)
