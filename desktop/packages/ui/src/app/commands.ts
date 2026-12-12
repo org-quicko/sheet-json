@@ -103,32 +103,6 @@ export function getCommands(): Command[] {
     { id: "edit.redo", group: "Edit", label: "Redo", keys: "$mod+Shift+z", alt: ["$mod+y"], enabled: () => !!activeDoc(), run: () => st().redo() },
 
     {
-      id: "mcp.toggle",
-      group: "MCP",
-      label: "Start or stop the MCP server",
-      enabled: () => !!st().platform?.mcp,
-      run: async () => {
-        const m = st().platform?.mcp
-        if (!m) return
-        const now = await m.status()
-        const next = await m.setEnabled(!now.running)
-        st().toast(next.running ? `MCP server running at ${next.url}` : "MCP server stopped")
-      },
-    },
-    {
-      id: "mcp.writes",
-      group: "MCP",
-      label: "Allow or block MCP writes",
-      enabled: () => !!st().platform?.mcp,
-      run: async () => {
-        const m = st().platform?.mcp
-        if (!m) return
-        const now = await m.status()
-        const next = await m.setWriteEnabled(!now.writeEnabled)
-        st().toast(next.writeEnabled ? "MCP clients may now change files" : "MCP clients are read-only")
-      },
-    },
-    {
       id: "mcp.copy-code",
       group: "MCP",
       label: "Copy Claude Code connect command",

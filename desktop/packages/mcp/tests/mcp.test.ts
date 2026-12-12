@@ -19,7 +19,6 @@ const data = {
 }
 
 let dir: string
-let writes = false
 let confirm = true
 let asked: string[] = []
 let outside: string
@@ -30,7 +29,6 @@ const makeServer = () => {
   return createSheetToolsServer({
     files: ws,
     external: { read: (p) => readFile(p, "utf8"), write: (p, t) => writeFile(p, t, "utf8") },
-    writesAllowed: () => writes,
     confirm: async (m) => (asked.push(m), confirm),
     onActivity: (a) => activity.push(`${a.tool}:${a.ok}`),
   })
@@ -53,7 +51,6 @@ beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "st-mcp-"))
   await writeFile(join(dir, "wb.schema.json"), schema)
   await writeFile(join(dir, "wb.data.json"), JSON.stringify(data))
-  writes = false
   confirm = true
   asked = []
   outside = await mkdtemp(join(tmpdir(), "st-out-"))
@@ -102,22 +99,7 @@ describe("tools", () => {
     expect(v.schema).toBe("wb.schema.json")
   })
 
-  it("refuses every write until enabled", async () => {
-    const client = await connect()
-    for (const [name, args] of [
-      ["data_update_rows", { file: "wb.data.json", sheet: "s", table: "t", updates: [{ row: 0, values: { amt: 1 } }] }],
-      ["data_add_sheet", { file: "wb.data.json", name: "x" }],
-      ["file_delete", { file: "wb.data.json" }],
-      ["file_import", { path: join(outside, "a.json") }],
-    ] as const) {
-      const r = await call(client, name, args as any)
-      expect(r.isError, name).toBe(true)
-      expect(r.text).toMatch(/Writes are disabled/)
-    }
-  })
-
   it("edits tables: rows by name or array, coercion and problems", async () => {
-    writes = true
     const client = await connect()
     const up = json(await call(client, "data_update_rows", { file: "wb.data.json", sheet: "s", table: "t", updates: [{ row: 1, values: { amt: "7", ref: "P-2" } }] }))
     expect(up.problemCount).toBe(0)
@@ -132,7 +114,6 @@ describe("tools", () => {
   })
 
   it("adds, renames and removes sheets, tables, columns and lists", async () => {
-    writes = true
     const client = await connect()
     await call(client, "data_add_sheet", { file: "wb.data.json", name: "s2" })
     expect((await call(client, "data_add_sheet", { file: "wb.data.json", name: "s2" })).text).toMatch(/already exists/)
@@ -154,7 +135,6 @@ describe("tools", () => {
   })
 
   it("asks before removing and respects a refusal", async () => {
-    writes = true
     const client = await connect()
     confirm = false
     for (const [name, args] of [
@@ -176,7 +156,6 @@ describe("tools", () => {
   })
 
   it("removes list items", async () => {
-    writes = true
     const client = await connect()
     await call(client, "data_add_list", { file: "wb.data.json", sheet: "s", name: "l", items: [{ a: 1 }, { b: 2 }, { c: 3 }] })
     expect(json(await call(client, "data_remove_items", { file: "wb.data.json", sheet: "s", list: "l", items: [0, 2] }))).toEqual({ removed: 2, remaining: 1 })
@@ -197,7 +176,6 @@ describe("tools", () => {
   })
 
   it("creates workbooks and schemas, asking before overwriting", async () => {
-    writes = true
     const client = await connect()
     confirm = false
     expect((await call(client, "schema_create", { from_data_file: "wb.data.json" })).isError).toBe(true)
@@ -220,7 +198,6 @@ describe("tools", () => {
   })
 
   it("keeps a data file's own schema next to it and in step with the data", async () => {
-    writes = true
     confirm = true
     const client = await connect()
     await call(client, "data_create_workbook", { file: "own.data.json", name: "own", sheets: ["s"] })
@@ -235,7 +212,6 @@ describe("tools", () => {
   })
 
   it("imports and exports through the file system, always asking", async () => {
-    writes = true
     const client = await connect()
     const src = join(outside, "in.json")
     await writeFile(src, JSON.stringify({ ...data, name: "other" }))
@@ -260,7 +236,6 @@ describe("tools", () => {
   })
 
   it("imports and exports CSV", async () => {
-    writes = true
     const client = await connect()
     const csv = join(outside, "pay.csv")
     await writeFile(csv, 'ref,amt\r\nP-9,12\r\n"P-1,x",oops\r\n')
@@ -278,7 +253,6 @@ describe("tools", () => {
   })
 
   it("edits schemas: sheets, blocks, fields, and validation follows", async () => {
-    writes = true
     const client = await connect()
     const out = json(await call(client, "schema_get", { file: "wb.schema.json" }))
     expect(out.sheets[0].blocks[0]).toMatchObject({ name: "t", kind: "table", fields: [{ name: "ref", type: "string", pattern: "^P-" }, { name: "amt", type: "number", minimum: 0 }] })
@@ -332,7 +306,6 @@ describe("tools", () => {
   })
 
   it("creates schemas empty or from data", async () => {
-    writes = true
     const client = await connect()
     await call(client, "schema_create", { file: "blank.schema.json", name: "blank", sheets: ["one"] })
     expect(json(await call(client, "schema_get", { file: "blank.schema.json" }))).toMatchObject({ workbook: "blank", sheets: [{ name: "one", blocks: [] }] })

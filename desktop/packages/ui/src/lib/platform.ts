@@ -30,8 +30,6 @@ export interface Platform {
   /** Desktop: MCP server information. */
   mcp?: {
     status(): Promise<McpStatus>
-    setEnabled(enabled: boolean): Promise<McpStatus>
-    setWriteEnabled(enabled: boolean): Promise<McpStatus>
   }
   /** Copy text to the system clipboard. */
   copyText?(text: string): Promise<void>
@@ -46,7 +44,6 @@ export interface McpActivity {
 
 export interface McpStatus {
   running: boolean
-  writeEnabled: boolean
   url: string
   token: string
   requests: number

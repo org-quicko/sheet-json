@@ -139,7 +139,9 @@ try {
   await page.keyboard.press("Enter")
   await page.getByRole("gridcell").nth(1).click()
   for (const v of ["10", "9", "100"]) (await page.keyboard.type(v), await page.keyboard.press("Enter"))
-  await page.getByRole("columnheader").nth(1).dblclick()
+  // the header's name (not the type dropdown a selected column shows)
+  await page.getByRole("columnheader").nth(1).locator("span").first().dblclick()
+  await page.waitForTimeout(300)
   await page.getByRole("dialog").getByLabel("Type", { exact: true }).selectOption("integer")
   await page.getByRole("dialog").getByLabel("Minimum").fill("20")
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click()
@@ -161,27 +163,29 @@ try {
   await page.waitForTimeout(200)
   check("a list is added from the data view", await page.getByRole("heading", { name: "settings" }).count(), 1)
   check("…and the schema lists it", (await page.locator("aside[aria-label='Structure'] pre").innerText()).includes('"settings"'), true)
-  // Saving writes the schema next to the data, and the explorer shows one file for the pair.
-  await page.keyboard.press("Control+s")
-  await page.getByRole("dialog").getByRole("textbox").fill("demo")
-  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click()
-  await page.waitForTimeout(500)
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
-  const explorer = await page.locator("aside[aria-label=Explorer]").innerText()
-  check("the saved data file is listed", explorer.includes("demo.data.json"), true)
-  check("its schema file is not listed on its own", explorer.includes("demo.schema.json"), false)
-  // web storage is IndexedDB: list the saved file names
-  const names = await page.evaluate(
-    () =>
-      new Promise((resolve) => {
-        const open = indexedDB.open("sheet-tools-web", 1)
-        open.onsuccess = () => {
-          const req = open.result.transaction("files").objectStore("files").getAllKeys()
-          req.onsuccess = () => resolve(req.result)
-        }
-      }),
-  )
-  check("the schema was written next to the data", names.includes("demo.schema.json") && names.includes("demo.data.json"), true)
+  // Saving writes the schema next to the data, and the explorer shows one file for the pair (web: the in-page save dialog; desktop uses a native one).
+  if (target === "web") {
+    await page.keyboard.press("Control+s")
+    await page.getByRole("dialog").getByRole("textbox").fill("demo")
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click()
+    await page.waitForTimeout(500)
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
+    const explorer = await page.locator("aside[aria-label=Explorer]").innerText()
+    check("the saved data file is listed", explorer.includes("demo.data.json"), true)
+    check("its schema file is not listed on its own", explorer.includes("demo.schema.json"), false)
+    // web storage is IndexedDB: list the saved file names
+    const names = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const open = indexedDB.open("sheet-tools-web", 1)
+          open.onsuccess = () => {
+            const req = open.result.transaction("files").objectStore("files").getAllKeys()
+            req.onsuccess = () => resolve(req.result)
+          }
+        }),
+    )
+    check("the schema was written next to the data", names.includes("demo.schema.json") && names.includes("demo.data.json"), true)
+  }
 } catch (e) {
   failures++
   console.error("FAIL", e.message)

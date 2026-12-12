@@ -14,8 +14,6 @@ export const CH = {
   saveDialog: "dialog:save",
   exportDialog: "dialog:export",
   mcpStatus: "mcp:status",
-  mcpEnable: "mcp:enable",
-  mcpWrite: "mcp:write",
 } as const
 
 export interface SheetToolsApi {
@@ -33,6 +31,4 @@ export interface SheetToolsApi {
   exportDialog(name: string, text: string): Promise<string | null>
   onChanged(cb: () => void): () => void
   mcpStatus(): Promise<McpStatus>
-  mcpSetEnabled(v: boolean): Promise<McpStatus>
-  mcpSetWrite(v: boolean): Promise<McpStatus>
 }

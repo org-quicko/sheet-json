@@ -6,16 +6,17 @@ import { createSheetToolsServer, startHttp, type RunningHttp, type Workspace } f
 import type { McpStatus } from "@sheet-tools/ui"
 
 interface Config {
-  enabled: boolean
-  writeEnabled: boolean
   token: string
 }
 
 const PORT = 7421
 
-/** Owns the local MCP server: opt-in, localhost only, bearer token, writes off by default. */
+/**
+ * Owns the local MCP server. It runs for as long as the app is open: localhost only, protected by a bearer token the user never
+ * has to see. Destructive steps (deleting, overwriting, reaching outside the workspace) still ask in a dialog.
+ */
 export class McpManager {
-  private cfg: Config = { enabled: false, writeEnabled: false, token: "" }
+  private cfg: Config = { token: "" }
   private http: RunningHttp | null = null
   private activity: McpStatus["activity"] = []
   private requests = 0
@@ -41,7 +42,7 @@ export class McpManager {
       this.cfg.token = randomBytes(24).toString("base64url")
       await this.persist()
     }
-    if (this.cfg.enabled) await this.start()
+    await this.start()
   }
 
   private async persist() {
@@ -66,7 +67,6 @@ export class McpManager {
               remove: (n) => this.getWorkspace().remove(n),
             },
             external: { read: (p) => fs.readFile(p, "utf8"), write: (p, t) => fs.writeFile(p, t, "utf8") },
-            writesAllowed: () => this.cfg.writeEnabled,
             confirm: async (message, detail) => {
               const win = this.getWindow()
               const opts = { type: "question" as const, buttons: ["Allow", "Cancel"], defaultId: 1, cancelId: 1, message, detail: detail ?? "" }
@@ -88,26 +88,11 @@ export class McpManager {
     this.http = null
   }
 
-  async setEnabled(enabled: boolean) {
-    this.cfg.enabled = enabled
-    await this.persist()
-    if (enabled) await this.start()
-    else await this.stop()
-    return this.status()
-  }
-
-  async setWrite(v: boolean) {
-    this.cfg.writeEnabled = v
-    await this.persist()
-    return this.status()
-  }
-
   status(): McpStatus {
     const url = this.http?.url ?? `http://127.0.0.1:${PORT}/mcp`
     const token = this.cfg.token
     return {
       running: !!this.http,
-      writeEnabled: this.cfg.writeEnabled,
       url,
       token,
       requests: this.requests,

@@ -24,8 +24,6 @@ export interface McpHost {
   files: { list(): Promise<string[]>; read(name: string): Promise<string>; write(name: string, text: string): Promise<void>; remove(name: string): Promise<void> }
   /** Files elsewhere on disk, by absolute path. Only used after `confirm` approves the exact path. */
   external: { read(path: string): Promise<string>; write(path: string, text: string): Promise<void> }
-  /** Whether tools that change files may run. */
-  writesAllowed(): boolean
   /** Ask a human before something destructive or outside the workspace. Resolve false to refuse. */
   confirm(message: string, detail?: string): Promise<boolean>
   /** Called after every tool call, for the activity log. */
@@ -129,9 +127,6 @@ export function createToolContext(server: McpServer, host: McpHost) {
   const unique = (names: string[], name: string, what: string) => {
     if (names.includes(name)) throw new ToolError(`A ${what} named "${name}" already exists.`)
   }
-  const requireWrites = () => {
-    if (!host.writesAllowed()) throw new ToolError("Writes are disabled. Turn on “Allow MCP writes” in Sheet Tools to let tools change files.")
-  }
   const ask = async (message: string, detail?: string) => {
     if (!(await host.confirm(message, detail))) throw new ToolError(`Declined: ${message}`)
   }
@@ -172,7 +167,7 @@ export function createToolContext(server: McpServer, host: McpHost) {
     })),
   })
 
-  /** Registers a tool: logs activity, gates writes, and turns thrown errors into MCP tool errors. */
+  /** Registers a tool: logs activity and turns thrown errors into MCP tool errors. */
   const tool = <S extends z.ZodRawShape>(
     name: string,
     config: { title: string; description: string; inputSchema: S; write?: boolean; destructive?: boolean },
@@ -188,7 +183,6 @@ export function createToolContext(server: McpServer, host: McpHost) {
       },
       (async (args: z.objectOutputType<S, z.ZodTypeAny>) => {
         try {
-          if (config.write) requireWrites()
           const { summary, result } = await handler(args)
           host.onActivity?.({ tool: name, ok: true, summary })
           return text(result)
@@ -201,7 +195,7 @@ export function createToolContext(server: McpServer, host: McpHost) {
     )
   }
 
-  return { server, host, loadData, loadSchemaFile, findSchemaFor, getSheet, getBlock, getTable, getList, blockDefOf, columnRules, itemRule, unique, requireWrites, ask, exists, writeFile, save, issuesOut, check, outline, tool }
+  return { server, host, loadData, loadSchemaFile, findSchemaFor, getSheet, getBlock, getTable, getList, blockDefOf, columnRules, itemRule, unique, ask, exists, writeFile, save, issuesOut, check, outline, tool }
 }
 
 export type ToolContext = ReturnType<typeof createToolContext>

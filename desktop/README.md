@@ -47,13 +47,9 @@ typed IPC surface that accepts bare `*.json` file names inside the workspace fol
 
 ## MCP server
 
-The desktop app can run a local MCP server over the workspace folder. It is **off by default**: switch it on from the
-sidebar card or the command palette ("Start or stop the MCP server"). It listens on `127.0.0.1:7421` only, requires a
-bearer token, and rejects browser origins.
+The desktop app runs a local MCP server over the workspace folder for as long as it is open; there is nothing to switch on. It listens on `127.0.0.1:7421` only, requires a bearer token (kept in the app's settings, never shown; the **Claude Code** and **Claude Desktop** buttons in the sidebar card copy a ready-made connect command or config that includes it), and rejects browser origins.
 
-**Safety model.** Read tools always work. Every tool that changes a file is blocked until you turn on **Allow writes**.
-On top of that the app asks you (a native dialog) before: overwriting a file, any `remove_*` or `delete_*`, removing table
-columns, and every import or export that touches a path outside the workspace (the dialog names the exact path).
+**Safety model.** The server only reaches the workspace folder, and the app asks you (a native dialog) before the steps that cannot be undone: overwriting a file, any `remove_*` or `delete_*`, removing table columns, and every import or export that touches a path outside the workspace (the dialog names the exact path). Declining changes nothing.
 
 **Tools** (43), in three groups named by prefix. Rows, items and indexes are zero-based.
 
@@ -70,7 +66,7 @@ calls. Files edited through MCP appear live in the app.
 Without the desktop app you can run the same tools over stdio against any folder:
 
 ```bash
-pnpm --filter @sheet-tools/mcp stdio -- --workspace /path/to/folder [--allow-writes] [--yes]
+pnpm --filter @sheet-tools/mcp stdio -- --workspace /path/to/folder [--yes]
 ```
 
 There is no human in a stdio session to click Allow, so confirmations are refused unless you pass `--yes` to approve them up front.

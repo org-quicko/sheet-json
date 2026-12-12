@@ -81,8 +81,6 @@ function registerIpc() {
   })
   ipcMain.handle(CH.remove, (_e, name: string) => workspace.remove(name))
   ipcMain.handle(CH.mcpStatus, () => mcp.status())
-  ipcMain.handle(CH.mcpEnable, (_e, v: boolean) => mcp.setEnabled(!!v))
-  ipcMain.handle(CH.mcpWrite, (_e, v: boolean) => mcp.setWrite(!!v))
   ipcMain.handle(CH.choose, async () => {
     const res = await dialog.showOpenDialog(win!, { title: "Choose workspace folder", properties: ["openDirectory", "createDirectory"] })
     if (res.canceled || !res.filePaths[0]) return false
