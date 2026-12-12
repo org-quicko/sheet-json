@@ -38,12 +38,12 @@ const headers = async () => (await page.getByRole("columnheader").allInnerTexts(
 
 try {
   // 1. Reverse engineering: a model generated from a data file.
-  await page.getByRole("button", { name: "Generate from a workbook" }).click()
+  await page.getByRole("button", { name: "Generate a schema from a workbook" }).click()
   await page.getByRole("menuitem", { name: "people.data.json" }).click()
   await page.waitForTimeout(800)
-  check("the model is in the tree", await page.getByRole("treeitem", { name: /people\b/ }).first().isVisible(), true)
-  check("both data files with the same workbook name are bound", await page.getByRole("treeitem", { name: /people_2\.data\.json/ }).isVisible(), true)
-  await page.locator('[data-node="block:sheet_1/people"]').click()
+  check("the schema is in the Explorer", await page.getByRole("treeitem", { name: /people\.schema\.json/ }).isVisible(), true)
+  check("both workbooks are listed under Data", await page.getByRole("treeitem", { name: /people_2\.data\.json/ }).isVisible(), true)
+  await page.locator('[data-node="block:schema:sheet_1/people"]').click()
   check("Schema lists the fields", await fieldNames(), ["name", "age"])
   await shot("1-schema")
 
@@ -57,13 +57,17 @@ try {
   check("the field is renamed in the model", await fieldNames(), ["name", "years"])
 
   // 3. Data tab: the grid shows the migrated data, with the model's fields.
-  await page.getByRole("tab", { name: "Data" }).click()
+  await page.locator('[data-node="file:people.data.json"]').click()
+  await page.waitForTimeout(500)
+  await page.locator('[data-node="block:data:sheet_1/people"]').click()
   await page.waitForTimeout(500)
   check("the grid header follows the model", (await headers()).slice(0, 2), ["name", "years"])
   check("values were carried over", (await page.getByRole("gridcell").allInnerTexts()).includes("31"), true)
   await shot("3-data")
-  await page.getByLabel("Workbook", { exact: true }).selectOption("people_2.data.json")
-  await page.waitForTimeout(400)
+  await page.locator('[data-node="file:people_2.data.json"]').click()
+  await page.waitForTimeout(500)
+  await page.locator('[data-node="block:data:sheet_1/people"]').click()
+  await page.waitForTimeout(500)
   check("the other bound file was migrated too", (await headers()).slice(0, 2), ["name", "years"])
 
   // 4. A new header typed in the grid offers "Add field to model".
@@ -79,7 +83,7 @@ try {
 
   // 5. The grid cannot change the model's fields behind its back.
   await page.getByRole("gridcell").nth(3).click()
-  await page.getByRole("tab", { name: "Schema" }).click()
+  await page.locator('[data-node="block:schema:sheet_1/people"]').click()
   check("Schema has the new field", await fieldNames(), ["name", "years", "email"])
   await page.getByLabel("Required: name").check()
 

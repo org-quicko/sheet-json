@@ -1,23 +1,18 @@
 import { List, Save, Table2 } from "lucide-react"
-import { useModeler, type BlockTab } from "#stores/modeler"
+import { useModeler } from "#stores/modeler"
 import { blockDefOf } from "#lib/workbook"
-import { cn, formatKeys } from "#lib/utils"
+import { formatKeys } from "#lib/utils"
 import { Badge, Button, Kbd } from "#components/ui"
 import type { RenderGrid } from "#lib/model-bindings"
 import { SchemaTable } from "./schema-table"
 import { DataTab } from "./data-tab"
 
-const TABS: { id: BlockTab; label: string }[] = [
-  { id: "schema", label: "Schema" },
-  { id: "data", label: "Data" },
-]
-
-/** One block of the model with its two faces: the Schema of its fields, and the Data of a bound file. */
+/** The open block: its fields when a schema is open (Schema view), or its grid when a workbook is open (Data view). */
 export function BlockView({ renderGrid }: { renderGrid: RenderGrid }) {
   const model = useModeler((s) => s.model)!
   const sel = useModeler((s) => s.sel)
   const tab = useModeler((s) => s.tab)
-  const setTab = useModeler((s) => s.setTab)
+  const dataFile = useModeler((s) => s.dataFile)
   const saveAll = useModeler((s) => s.saveAll)
   const block = sel ? blockDefOf(model.def, sel.sheet, sel.block) : undefined
   if (!sel || !block)
@@ -29,24 +24,11 @@ export function BlockView({ renderGrid }: { renderGrid: RenderGrid }) {
         <div className="flex min-w-0 items-center gap-2 pb-2">
           {block.kind === "list" ? <List className="size-4 shrink-0 text-muted-foreground" /> : <Table2 className="size-4 shrink-0 text-muted-foreground" />}
           <span className="truncate text-muted-foreground">
-            {model.def.name} › {sel.sheet} ›
+            {tab === "data" ? dataFile : model.file} › {sel.sheet} ›
           </span>
           <h2 className="truncate text-base font-semibold">{block.name}</h2>
           <Badge>{block.kind}</Badge>
-          <span className="text-muted-foreground">{fields.length} {fields.length === 1 ? "field" : "fields"}</span>
-        </div>
-        <div role="tablist" aria-label="Block views" className="ml-4 flex self-end">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className={cn("border-b-2 border-transparent px-4 py-2 font-medium text-muted-foreground hover:text-foreground", tab === t.id && "border-ring text-foreground")}
-            >
-              {t.label}
-            </button>
-          ))}
+          {tab === "schema" && <span className="text-muted-foreground">{fields.length} {fields.length === 1 ? "field" : "fields"}</span>}
         </div>
         <div className="flex-1" />
         <Button className="mb-2" onClick={() => void saveAll()} title="Save the model and its workbooks">

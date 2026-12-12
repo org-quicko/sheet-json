@@ -43,6 +43,8 @@ interface ModelerState {
   model: Model | null
   /** Schema files in the workspace: the models one can open. */
   models: string[]
+  /** The workbook name each schema file declares: how a data file finds its schema. */
+  schemaNames: Record<string, string>
   /** Workspace data files whose workbook is named like the model: its instances. */
   instances: string[]
   sel: { sheet: string; block: string } | null
@@ -55,6 +57,10 @@ interface ModelerState {
   setActive(on: boolean): void
   refresh(): Promise<void>
   openModel(file: string): Promise<void>
+  /** Opens a schema file (and one of its blocks) in the Schema view. */
+  openSchema(file: string, sheet?: string, block?: string): Promise<void>
+  /** Opens a data file (and one of its blocks) in the Data view, bound to the schema that has its workbook name. */
+  openData(file: string, sheet?: string, block?: string): Promise<void>
   newModel(name: string): Promise<void>
   /** Reverse engineering: a model inferred from an existing data file, which becomes its first instance. */
   generateFromData(dataFile: string): Promise<void>
@@ -118,6 +124,7 @@ export const useModeler = create<ModelerState>((set, get) => {
     })(),
     model: null,
     models: [],
+    schemaNames: {},
     instances: [],
     sel: null,
     tab: "schema",
@@ -156,7 +163,15 @@ export const useModeler = create<ModelerState>((set, get) => {
           }
         }
       }
-      set({ models, instances, dataFile: get().dataFile && instances.includes(get().dataFile!) ? get().dataFile : null })
+      const schemaNames: Record<string, string> = {}
+      for (const f of models) {
+        try {
+          schemaNames[f] = model?.file === f ? model.def.name : (await loadDef(f)).def.name
+        } catch {
+          /* not a readable schema */
+        }
+      }
+      set({ models, schemaNames, instances, dataFile: get().dataFile && instances.includes(get().dataFile!) ? get().dataFile : null })
     },
 
     async openModel(file) {
@@ -165,6 +180,38 @@ export const useModeler = create<ModelerState>((set, get) => {
         const first = def.sheets.find((s) => s.blocks.length)
         set({ model: { file, def, saved: text, dirty: false }, sel: first ? { sheet: first.name, block: first.blocks[0]!.name } : null, tab: "schema", dataFile: null, preview: null })
         await get().refresh()
+      } catch (e) {
+        toast(`Could not open ${file}: ${(e as Error).message}`, "error")
+      }
+    },
+
+    async openSchema(file, sheet, block) {
+      if (get().model?.file !== file) {
+        if (get().model?.dirty) await get().saveAll()
+        await get().openModel(file)
+      }
+      const { model } = get()
+      if (model && sheet && block) set({ sel: { sheet, block } })
+      set({ tab: "schema" })
+    },
+
+    async openData(file, sheet, block) {
+      const p = platform()
+      if (!p) return
+      try {
+        const name = parseWorkbookDataText(await p.readFile(file)).name
+        await get().refresh()
+        const schema = Object.entries(get().schemaNames).find(([, n]) => n === name)?.[0]
+        if (!schema) return toast(`There is no schema for “${name}”. Right-click ${file} and choose “Generate schema from this workbook”.`, "error")
+        if (get().model?.file !== schema) {
+          if (get().model?.dirty) await get().saveAll()
+          await get().openModel(schema)
+        }
+        const { model, instances } = get()
+        if (!model || !instances.includes(file)) return toast(`${file} does not belong to ${schema}.`, "error")
+        await get().setDataFile(file)
+        if (sheet && block) set({ sel: { sheet, block } })
+        set({ tab: "data" })
       } catch (e) {
         toast(`Could not open ${file}: ${(e as Error).message}`, "error")
       }
