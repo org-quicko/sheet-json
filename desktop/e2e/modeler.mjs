@@ -44,6 +44,17 @@ const headers = async () => (await page.getByRole("columnheader").allInnerTexts(
 
 try {
   // 1. A new schema, built in the Schema view.
+  // The Welcome screen shows on a first launch, offers both ways to begin, and Esc skips it without opening anything.
+  check("welcome: the screen guides with two ways to begin", [await page.getByText("Welcome to Sheet Tools").isVisible(), await page.getByRole("button", { name: /Design your first schema/ }).isVisible(), await page.getByRole("button", { name: /Import a workbook/ }).isVisible()], [true, true, true])
+  await page.getByRole("button", { name: "Next slide" }).click()
+  check("welcome: the carousel moves on", await page.getByRole("heading", { name: "Fill workbooks from it" }).isVisible(), true)
+  await page.keyboard.press("Escape")
+  check("welcome: Esc skips it", await page.getByText("Welcome to Sheet Tools").count(), 0)
+  await page.keyboard.press("Control+Shift+p")
+  await page.getByPlaceholder(/command/i).fill("Welcome")
+  await page.keyboard.press("Enter")
+  check("welcome: the palette brings it back", await page.getByText("Welcome to Sheet Tools").isVisible(), true)
+  await page.getByRole("button", { name: /Skip for now/ }).click()
   check("nothing open: New schema and Open schema in the middle", [await page.getByText("No schema open").isVisible(), await page.getByRole("button", { name: "Open schema…" }).count() >= 2], [true, true])
   await page.getByRole("button", { name: "New schema", exact: true }).first().click()
   await page.getByRole("dialog").getByRole("textbox").fill("people")

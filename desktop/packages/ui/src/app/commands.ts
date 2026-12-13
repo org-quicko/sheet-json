@@ -4,6 +4,7 @@ import { stripExt } from "#lib/utils"
 import { activeDoc } from "#stores/workspace"
 import { jumpToProblem } from "#lib/problems"
 import { promptNewSchema } from "#features/modeler"
+import { useWelcome } from "#stores/welcome"
 import { setZoom, zoomBy } from "#lib/zoom"
 import { addDataSheet, addRow, copyCell, deleteDataBlock, fillCellDown, pasteCells, promptAddBlock, promptRenameBlock, removeRows, selectedRect } from "#features/data-editor"
 
@@ -36,6 +37,7 @@ export function getCommands(): Command[] {
   return [
     { id: "palette", group: "General", label: "Command palette", keys: "$mod+Shift+p", alt: ["$mod+k"], inInput: true, run: () => st().setPalette("commands") },
     { id: "goto", group: "General", label: "Go to file or block…", keys: "$mod+p", inInput: true, run: () => st().setPalette("goto") },
+    { id: "welcome", group: "General", label: "Welcome", run: () => useWelcome.getState().show() },
     { id: "help", group: "General", label: "Keyboard shortcuts", keys: "?", alt: ["Shift+?"], run: () => st().setHelp(true) },
 
     { id: "file.new", group: "File", label: "New data file", keys: "$mod+n", inInput: true, run: () => (useModeler.getState().active ? promptNewSchema() : st().newData()) },
