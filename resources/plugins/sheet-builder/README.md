@@ -11,6 +11,8 @@ This first version ships skills only. Later versions will add the GitHub connect
 | `sheet-json-from-xlsx` | Turn a messy real-world report into a schema plus a `*.data.json`. |
 | `sheet-json-to-xlsx` | Export a workbook to `.xlsx`, one tab per sheet, with a lossless round trip. |
 | `sheet-json-schema-to-code` | Generate typed TypeScript or Java classes from a schema. |
+| `sheet-json-synthesize` | Generate realistic sample workbooks from a schema: happy path, edge cases or deliberately invalid data. Deterministic, checked with `workbook_validate`. |
+| `sheet-json-test-author` | Write tests that feed sheet-json in and assert sheet-json out: golden files, row-level assertions, rejection cases (TypeScript and Java). |
 
 ## Try it locally
 
