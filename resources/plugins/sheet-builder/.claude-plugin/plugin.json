@@ -1,6 +1,6 @@
 {
   "name": "sheet-builder",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Design, convert and generate code for sheet-json, a spreadsheet-shaped JSON format (workbooks, sheets, tables and lists).",
   "author": { "name": "Quicko" },
   "homepage": "https://github.com/org-quicko/sheet-json",

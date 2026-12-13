@@ -13,6 +13,7 @@
     "setup:electron": "node apps/desktop/node_modules/electron/install.js",
     "e2e:web": "node e2e/grid-drag.mjs web",
     "e2e:desktop": "node e2e/grid-drag.mjs desktop",
+    "build:plugin-mcp": "pnpm --filter @sheet-tools/mcp bundle",
     "e2e:modeler": "node e2e/modeler.mjs",
     "lint": "eslint packages apps --max-warnings 0"
   },
