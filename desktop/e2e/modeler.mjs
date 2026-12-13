@@ -47,8 +47,8 @@ try {
   // The Welcome screen shows on a first launch, offers both ways to begin, and Esc skips it without opening anything.
   check("welcome: the screen guides with two ways to begin", [await page.getByText("you can ship.").isVisible(), await page.getByRole("button", { name: /Design your first schema/ }).isVisible(), await page.getByRole("button", { name: /Import a workbook/ }).isVisible()], [true, true, true])
   check("welcome: it takes over the window (no Explorer behind it)", await page.getByText("EXPLORER", { exact: true }).count(), 0)
-  await page.getByRole("tab", { name: /Rows type in/ }).click()
-  check("welcome: a step of the demo can be picked", await page.getByRole("tab", { name: /Rows type in/ }).getAttribute("aria-selected"), "true")
+  await page.getByRole("tab", { name: /Read\/Write workbook/ }).click()
+  check("welcome: a step of the demo can be picked", await page.getByRole("tab", { name: /Read\/Write workbook/ }).getAttribute("aria-selected"), "true")
   await page.keyboard.press("Escape")
   check("welcome: Esc skips it", await page.getByText("you can ship.").count(), 0)
   await page.keyboard.press("Control+Shift+p")
