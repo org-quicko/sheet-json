@@ -1,6 +1,8 @@
 appId: org.quicko.sheet-tools
 productName: Sheet Tools
 copyright: Copyright © Quicko
+# Keep only the English Chromium language packs (saves about 40 MB on disk).
+electronLanguages: [en-US]
 # No version in the file names, so releases/latest/download/<file> links stay stable across releases.
 artifactName: Sheet-Tools-${os}-${arch}.${ext}
 directories:
