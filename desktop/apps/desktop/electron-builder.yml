@@ -1,16 +1,41 @@
 appId: org.quicko.sheet-tools
 productName: Sheet Tools
+copyright: Copyright © Quicko
+artifactName: Sheet-Tools-${version}-${os}-${arch}.${ext}
 directories:
   buildResources: build
   output: release
+# The main process, preload and renderer are bundled into out/ by electron-vite, so nothing else ships.
 files:
   - out/**
   - package.json
+publish:
+  provider: github
+  owner: org-quicko
+  repo: sheet-json
+  releaseType: draft
 mac:
   category: public.app-category.developer-tools
-  target: [dmg, zip]
+  target:
+    - { target: dmg, arch: [arm64, x64] }
+    - { target: zip, arch: [arm64, x64] }
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # Notarization runs only when the APPLE_* environment variables are present.
+  notarize: true
 win:
-  target: [nsis]
+  target:
+    - { target: nsis, arch: [x64, arm64] }
+    - { target: portable, arch: [x64] }
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
 linux:
-  target: [AppImage, deb]
   category: Development
+  maintainer: Quicko
+  target:
+    - { target: AppImage, arch: [x64, arm64] }
+    - { target: deb, arch: [x64] }
