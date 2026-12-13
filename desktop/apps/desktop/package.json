@@ -5,6 +5,7 @@
   "private": true,
   "description": "Sheet Tools desktop app",
   "author": "Quicko",
+  "homepage": "https://github.com/org-quicko/sheet-json",
   "license": "AGPL-3.0-only",
   "main": "./out/main/index.js",
   "scripts": {
