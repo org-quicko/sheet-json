@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/sheet-json-icon-dark.svg">
+    <img src="branding/sheet-json-icon-light.svg" alt="sheet-json logo" width="96" height="96">
+  </picture>
+</p>
+
 # Sheet JSON
 
 Sheet JSON represents a workbook as JSON. A workbook contains sheets, and each
