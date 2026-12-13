@@ -129,10 +129,10 @@ interface Scene {
 }
 
 const SCENES: Scene[] = [
-  { id: "schema", step: "Schema builds itself", file: "invoice.schema.json", View: Tree },
-  { id: "rows", step: "Rows type in", file: "invoice.data.json", View: (p) => <Grid {...p} /> },
-  { id: "problems", step: "Problems appear", file: "invoice.data.json", View: (p) => <Grid {...p} problems /> },
-  { id: "palette", step: `${formatKeys("$mod+k")} for everything`, file: "invoice.data.json", View: Palette },
+  { id: "schema", step: "Design Schema", file: "invoice.schema.json", View: Tree },
+  { id: "rows", step: "Read/Write workbook", file: "invoice.data.json", View: (p) => <Grid {...p} /> },
+  { id: "problems", step: "Verify Schema", file: "invoice.data.json", View: (p) => <Grid {...p} problems /> },
+  { id: "palette", step: "Shortcuts for everything", file: "invoice.data.json", View: Palette },
 ]
 
 /** The product, playing itself: four short scenes in a window. Hovering pauses it, the chips below jump to a scene. */
