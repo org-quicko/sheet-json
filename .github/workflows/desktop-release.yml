@@ -69,10 +69,12 @@ jobs:
       - name: Package installers
         working-directory: desktop/apps/desktop
         shell: bash
-        run: >
-          pnpm exec electron-builder ${{ matrix.flags }}
-          ${{ steps.version.outputs.args }}
-          --publish ${{ env.IS_RELEASE == 'true' && 'always' || 'never' }}
+        run: |
+          # An empty secret arrives as an empty variable, which electron-builder reads as a real (invalid) path.
+          for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || unset "$v"
+          done
+          pnpm exec electron-builder ${{ matrix.flags }} ${{ steps.version.outputs.args }} --publish ${{ env.IS_RELEASE == 'true' && 'always' || 'never' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ matrix.os == 'windows-latest' && secrets.WIN_CSC_LINK || matrix.os == 'macos-latest' && secrets.MAC_CSC_LINK || '' }}
