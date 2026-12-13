@@ -118,4 +118,4 @@ If the server is not connected, edit the JSON files directly and follow the shap
 
 - Node: `@org-quicko/sheet` (`Workbook`, `Sheet`, `Table`, `List`, `Item`; `Workbook.fromXlsx(buffer)`, `Workbook.toXlsx(workbook)`).
 - Java: `in.org.quicko.sheet:core` (Jackson `JsonMapper`, `WorkbookUtil.toExcel`).
-- Generators: `@org-quicko/sheet-generator` (CLI) and `in.org.quicko.sheet:generator` (Maven plugin). See the `schema-to-code` skill.
+- Generators: `@org-quicko/sheet-generator` (CLI) and `in.org.quicko.sheet:generator` (Maven plugin). See the `sheet-json-schema-to-code` skill.

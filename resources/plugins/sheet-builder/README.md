@@ -7,10 +7,10 @@ This first version ships skills only. Later versions will add the GitHub connect
 | Skill | Use it to |
 |---|---|
 | `sheet-json-format` | Look up the format: workbook, sheet, table, list, `@entity`, naming, dates. The other skills load it. |
-| `schema-author` | Design a schema from a description or a sample report. |
-| `xlsx-to-sheet-json` | Turn a messy real-world report into a schema plus a `*.data.json`. |
+| `sheet-json-schema-author` | Design a schema from a description or a sample report. |
+| `sheet-json-from-xlsx` | Turn a messy real-world report into a schema plus a `*.data.json`. |
 | `sheet-json-to-xlsx` | Export a workbook to `.xlsx`, one tab per sheet, with a lossless round trip. |
-| `schema-to-code` | Generate typed TypeScript or Java classes from a schema. |
+| `sheet-json-schema-to-code` | Generate typed TypeScript or Java classes from a schema. |
 
 ## Try it locally
 

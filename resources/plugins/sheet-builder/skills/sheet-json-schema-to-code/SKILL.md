@@ -1,5 +1,5 @@
 ---
-name: schema-to-code
+name: sheet-json-schema-to-code
 description: Generate typed TypeScript or Java classes from a sheet-json schema so code calls getTotalIncome() instead of row[7]. Wraps the repo's real generators (@org-quicko/sheet-generator CLI, in.org.quicko.sheet:generator Maven plugin). Use when someone wants typed access to sheet-json in an application.
 ---
 
@@ -7,7 +7,15 @@ description: Generate typed TypeScript or Java classes from a sheet-json schema 
 
 Load `sheet-json-format` first. This skill runs the repo's real generators. It does not generate code by hand, because hand-written classes drift from the schema and from the library's decorators.
 
-Input: a `*.schema.json` in the sheet-json shape. Check it first (`schema_get` in the `sheet-tools` MCP server, or read it). If the person only has data, build a schema with `schema-author` or `xlsx-to-sheet-json`.
+Input: a `*.schema.json` in the sheet-json shape. With the `sheet-tools` MCP server (`mcp__sheet-tools__<tool>`):
+
+1. `file_list` to find the schema, or `file_open` with its absolute path.
+2. `schema_get` with format `outline` to check names and types, and with `json_schema` for the exact text the generators read.
+3. Fix anything that makes poor code in the schema with `schema_update_field` (type, `format`, rename) before generating. See "Make the types good" below.
+4. `file_save_as` with `to` set to the project's schema folder (for example `src/main/resources/schema/<name>.schema.json` or `schema/<name>.schema.json`) so the generator reads the same file the person edits. Without the server, read the file.
+5. After generating, `workbook_create` with `schema_file` makes an empty sample workbook, and `workbook_validate` checks a real data file against the schema, which is a quick test that the typed classes will read it.
+
+ If the person only has data, build a schema with `sheet-json-schema-author` or `sheet-json-from-xlsx`.
 
 Ask which language, and where the generated code goes, if the project does not make that obvious. Look at the target project first: `package.json` or `pom.xml`, and any existing generated folder.
 
