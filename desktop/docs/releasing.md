@@ -23,7 +23,7 @@ To try the build without publishing, run the workflow by hand (Actions, Desktop 
 | macOS | DMG and zip (arm64, x64) |
 | Linux | AppImage (x64, arm64) and deb (x64) |
 
-Files are named `Sheet-Tools-<version>-<os>-<arch>.<ext>`. Build locally for your own OS with `pnpm --filter @sheet-tools/desktop dist` (add `dist:dir` for an unpacked folder).
+Files are named `Sheet-Tools-<os>-<arch>.<ext>` with no version, so `https://github.com/org-quicko/sheet-json/releases/latest/download/<file>` always points at the newest release (for example `Sheet-Tools-win-x64.exe`). Build locally for your own OS with `pnpm --filter @sheet-tools/desktop dist` (add `dist:dir` for an unpacked folder).
 
 ## Auto-update
 
