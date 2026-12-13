@@ -35,7 +35,7 @@ The expected workbook is the thing under test's contract, so it must not come fr
 1. Make an empty workbook from the output schema: `workbook_create` with `schema_file` set to the output schema.
 2. Fill it by hand from the rules in the requirements, with `workbook_add_rows` and `workbook_add_items`, passing `schema_file` so values are typed and checked.
 3. Check it with `workbook_validate`. It must report `problemCount: 0`.
-4. `file_save_as` it as `<case>.expected.data.json` in the fixtures folder.
+4. `file_save_as` it with `to` set to the absolute path of `<case>.expected.data.json` in the fixtures folder. Over stdio the server declines writes outside the workspace unless it was started with `--yes`. If it is declined, tell the person and give them the `cp` command from the workspace file instead.
 
 Compute totals and derived columns yourself, from the input rows, and double-check them. Do not paste the program's output into the expected file and call it a test. If the person asks for snapshot tests, say plainly that a snapshot only proves nothing changed, and keep at least one hand-built expectation.
 

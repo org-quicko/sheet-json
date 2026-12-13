@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "sheet-tools": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server/sheet-tools-mcp.mjs",
+        "--workspace",
+        "${SHEET_TOOLS_WORKSPACE:-./sheet-json}"
+      ]
+    }
+  }
+}

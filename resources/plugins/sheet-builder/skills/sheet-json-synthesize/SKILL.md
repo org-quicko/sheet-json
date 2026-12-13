@@ -49,7 +49,7 @@ Value rules, by the schema:
 | `string` with `pattern` | A value that matches the pattern, such as a PAN `ABCDE1234F` or an ISIN `INE009A01021` |
 | `string` with `minLength` or `maxLength` | Lengths inside the range, edges for `edge` |
 | `number` or `integer` | Inside `minimum` and `maximum`. Money keeps two decimals (`81250.50`), never a formatted string |
-| `format: bigdecimal` or `long` | Same numbers, with the decimals or magnitude the format implies |
+| `format: BigDecimal` or `Long` | Same numbers, with the decimals or magnitude the format implies |
 | name contains `epoch` | Epoch milliseconds from the fixed base date |
 | identifiers with leading zeros (folio, account, ISIN) | Strings, never numbers |
 | optional field (`["string","null"]`) | Mostly filled, with a few `null` cells so readers meet them |
@@ -64,7 +64,7 @@ Mode specifics:
 
 ## 5. Fill and check
 
-1. `workbook_add_rows` (table) and `workbook_add_items` (list) with `schema_file` set, in batches of up to 5000. An item is a single-key object such as `{"currency": "INR"}`. Passing `schema_file` converts values to the column types and returns the problems for the rows just added.
+1. `workbook_add_rows` (table) and `workbook_add_items` (list) with `schema_file` set, in batches of up to 5000. An item is a single-key object such as `{"currency": "INR"}`. Passing `schema_file` converts values to the column types and returns the problems for the rows just added. The rows are saved even when they have problems, which is how `invalid` files are made.
 2. `workbook_validate` with `schema_file` on each finished file.
    - `happy` and `edge` must report `problemCount: 0`. Fix the data and re-run, never loosen the schema.
    - `invalid` must report exactly the faults you planted, at the locations you expected, and nothing else. If an extra problem shows up, the fixture is more broken than intended, so fix it.
@@ -74,7 +74,7 @@ Without the server, write the JSON by hand in the shapes from `sheet-json-format
 
 ## 6. Save and report
 
-`file_save_as` puts each file next to the tests, for example `src/test/resources/fixtures/` or `test/fixtures/`. Leave the workspace copy alone.
+`file_save_as` with `to` set to an absolute path puts each file next to the tests, for example `src/test/resources/fixtures/` or `test/fixtures/`. Leave the workspace copy alone. The workspace is a flat folder, so this is the only way to place a file elsewhere. Over stdio the server declines writes outside the workspace unless it was started with `--yes`. If `file_save_as` is declined, do not look for a workaround: tell the person, and give them the `cp` command from the workspace file to the fixtures folder.
 
 Reply with the files, the seed, the row counts per table, and for each invalid file the one fault it holds and where. Do not paste the data.
 
