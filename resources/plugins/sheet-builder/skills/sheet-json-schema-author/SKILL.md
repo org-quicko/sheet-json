@@ -1,5 +1,5 @@
 ---
-name: schema-author
+name: sheet-json-schema-author
 description: Design a sheet-json schema (*.schema.json) from a plain-language description or a sample report, deciding which parts become tables and which become lists. Use when someone wants to model a report, statement or dataset as a sheet-json workbook.
 ---
 
@@ -9,7 +9,7 @@ Load the `sheet-json-format` skill first for the shapes and naming rules.
 
 ## Inputs
 
-A description ("a broker P&L with trades and a summary"), a sample file (xlsx, csv, json), or both. If the sample is a messy spreadsheet, use `xlsx-to-sheet-json`, which builds the schema and the data together.
+A description ("a broker P&L with trades and a summary"), a sample file (xlsx, csv, json), or both. If the sample is a messy spreadsheet, use `sheet-json-from-xlsx`, which builds the schema and the data together.
 
 ## Steps
 
@@ -43,13 +43,16 @@ Common cases: trades, transactions, holdings, line items → table. Report perio
 
 ## Writing it
 
-With the `sheet-tools` MCP server connected, build it with tools so the file is valid:
+Use the `sheet-tools` MCP server tools (`mcp__sheet-tools__<tool>`) so the file is always valid. Do not hand-write the JSON Schema when the server is connected.
 
-1. `schema_create` with `file` (`<name>.schema.json`), `name` and the sheet names.
-2. `schema_add_table` and `schema_add_list` per sheet. Each takes `fields` (name, type, required, description, format, pattern, enum, minimum, maximum, min_length, max_length, examples).
-3. `schema_get` (format `outline`) to review it, or `json_schema` for the raw draft-07 text.
-4. `schema_update_field`, `schema_add_fields`, `schema_remove_fields` for corrections.
-5. Optionally `workbook_create` with `schema_file` to produce an empty `*.data.json` so the person can see the layout.
+1. `file_list` to see what already exists, so you extend instead of duplicating. `file_open` brings in a schema from elsewhere on disk.
+2. `schema_create` with `file` (`<name>.schema.json`), `name` and the sheet names. Add sheets later with `schema_add_sheet`.
+3. `schema_add_table` and `schema_add_list` per sheet. Each takes `fields` (name, type, required, description, format, pattern, enum, minimum, maximum, min_length, max_length, examples).
+4. `schema_get` with format `outline` to review it, or `json_schema` for the raw draft-07 text.
+5. Corrections: `schema_update_field`, `schema_add_fields`, `schema_remove_fields`, `schema_update_table`, `schema_update_list`, `schema_update_sheet`, `schema_update_workbook` (renames and descriptions), and `schema_remove_table`, `schema_remove_list`, `schema_remove_sheet`.
+6. `workbook_create` with `schema_file` to produce an empty `*.data.json` so the person can see the layout.
+7. If sample data exists, add its rows (`workbook_add_rows`, `workbook_add_items`) with `schema_file` set, then `workbook_validate`. The problems it reports show where the schema is wrong (a type too strict, an enum too small), so fix the schema and recreate the workbook.
+8. `file_save_as` to copy the schema to a project folder when the person wants it outside the workspace.
 
 Without the server, write the draft-07 shape from `sheet-json-format` directly. Optional fields are `["<type>", "null"]`. Read it back and check that every header name matches its column schema position.
 

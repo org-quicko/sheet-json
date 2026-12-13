@@ -19,13 +19,17 @@ Load `sheet-json-format` first. This skill follows the layout of the real conver
 
 ## Steps
 
-1. **Read the workbook.** With the `sheet-tools` MCP server: `workbook_get` for the outline, then `workbook_read_block` (`offset`, `limit` up to 500) for rows. Otherwise read the `*.data.json` file directly. Check it against the schema with `workbook_validate` first if a schema exists, because invalid data exports without complaint.
+1. **Read the workbook.** With the `sheet-tools` MCP server (`mcp__sheet-tools__<tool>`): `file_list` to find it (or `file_open` with an absolute path), `workbook_get` for the outline, then `workbook_read_block` (`offset`, `limit` up to 500) for rows. Check it against its schema with `workbook_validate` (`schema_file` is required) first, because invalid data exports without complaint. Without the server, read the `*.data.json` file directly. The server has no xlsx export, so step 2 does the conversion.
 2. **Pick the converter**, best first:
    - Node: `@org-quicko/sheet` has `Workbook.toXlsx(workbook)`, which returns a SheetJS workbook. Write it with `XLSX.writeFile`. Load the JSON with `plainToInstance(Workbook, json)` from `class-transformer` (with `reflect-metadata` imported). This is the exact layout above.
    - Java: `WorkbookUtil.toExcel(workbook)` returns an `XSSFWorkbook`.
    - Neither available: write the layout yourself with a short script using `openpyxl` (Python) or `xlsx` (Node), following the rules above to the letter, and say you did.
 3. **Write the file** next to the source as `<name>.xlsx`, unless the person names a path. Do not overwrite an existing file without asking.
 4. **Verify the round trip** when the Node library is available: read the file back with `Workbook.fromXlsx(buffer)`, serialise with `instanceToPlain`, and compare with the original JSON. Report differences instead of hiding them.
+
+## When one table is enough
+
+For a single table or list, `workbook_export_csv` writes it to a CSV file (a list becomes key,value rows). Use it when the person only needs CSV, or as the input to a spreadsheet tool. It asks for confirmation naming the path.
 
 ## Round-trip limits to tell the person about
 
