@@ -9,6 +9,7 @@ import { isUnpairedSchema, validateDoc, workbookFiles } from "#lib/workbook"
 import { cn, DATA_EXT, extOf, fileKind, formatKeys, isMac, isTypingTarget, stripExt } from "#lib/utils"
 import { Button, Kbd } from "#components/ui"
 import { CommandPalette } from "./command-palette"
+import { Logo } from "./logo"
 import { MenuBar } from "./menu-bar"
 import { initZoom } from "#lib/zoom"
 import { ShortcutsDialog } from "./shortcuts-dialog"
@@ -63,7 +64,10 @@ function Titlebar() {
       <Button variant="ghost" size="icon" className="no-drag" aria-label="Toggle sidebar" onClick={() => (modeler ? useModeler.getState().showNav(useModeler.getState().nav) : toggleSidebar())}>
         <PanelLeft />
       </Button>
-      <span className="mr-1 font-semibold tracking-tight">Sheet Tools</span>
+      <span className="mr-1 flex items-center gap-1.5 font-semibold tracking-tight">
+        <Logo className="size-4 text-emerald-600 dark:text-emerald-400" />
+        Sheet Tools
+      </span>
       <MenuBar desktop={platform.kind === "desktop"} />
       <div className="flex flex-1 justify-center">
         <button
@@ -330,6 +334,7 @@ function Welcome() {
   ]
   return (
     <div className="m-auto flex w-80 flex-col gap-1">
+      <Logo className="mb-2 size-10 text-emerald-600 dark:text-emerald-400" />
       <h1 className="mb-2 text-lg font-semibold">Sheet Tools</h1>
       {rows.map(([label, id, keys]) => (
         <button key={id} onClick={() => run(id)} className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-muted">

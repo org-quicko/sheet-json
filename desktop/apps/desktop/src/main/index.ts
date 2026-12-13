@@ -171,6 +171,8 @@ function createWindow() {
     show: false,
     backgroundColor: "#09090b",
     title: "Sheet Tools",
+    // Packaged builds take the icon from build/icon.png; this covers dev runs on Windows and Linux.
+    ...(isDev && !isMac ? { icon: join(app.getAppPath(), "build/icon.png") } : {}),
     // No native title bar or menu row: the app draws its own, and on Windows and Linux the window buttons are drawn into it.
     ...(isMac
       ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 14, y: 12 } }
