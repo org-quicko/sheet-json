@@ -1,19 +1,46 @@
 name: Desktop release
 
 # Tag desktop-vX.Y.Z to build installers for Windows, macOS and Linux and attach them to a draft GitHub Release.
-# Run it by hand to try the build: installers are then kept as workflow artifacts and nothing is published.
+# Run it by hand with a version (for example 0.1.0) to do the same without a tag.
+# Run it by hand with the version left empty to try the build: installers are kept as workflow artifacts only.
 on:
   push:
     tags:
       - 'desktop-v*'
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (for example 0.1.0). Leave empty for a test build that publishes nothing.'
+        required: false
+        default: ''
 
 permissions:
   contents: write
 
+env:
+  # The version being released: from the tag desktop-v1.2.3, or the manual input. Empty for a test build.
+  RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/desktop-v') && github.ref_name || inputs.version }}
+
 jobs:
+  # The three builds would each create their own draft release and split the files between them,
+  # so one draft is created here first and the builds upload into it.
+  draft-release:
+    name: Create draft release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create the draft if it does not exist
+        if: env.RELEASE_VERSION != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${RELEASE_VERSION#desktop-v}"
+          gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "v$version" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$version" --notes "Sheet Tools desktop $version"
+
   build:
     name: Build ${{ matrix.name }}
+    needs: draft-release
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -26,7 +53,7 @@ jobs:
       run:
         working-directory: desktop
     env:
-      IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/desktop-v') }}
+      IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/desktop-v') || inputs.version != '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -56,13 +83,13 @@ jobs:
       - name: Build the app
         run: pnpm --filter @sheet-tools/desktop build
 
-      # The tag desktop-v1.2.3 sets the app version to 1.2.3. Manual runs keep the version in package.json.
+      # The release version sets the app version. Test builds keep the version in package.json.
       - name: Work out the app version
         id: version
         shell: bash
         run: |
           if [ "$IS_RELEASE" = "true" ]; then
-            echo "args=-c.extraMetadata.version=${GITHUB_REF_NAME#desktop-v}" >> "$GITHUB_OUTPUT"
+            echo "args=-c.extraMetadata.version=${RELEASE_VERSION#desktop-v}" >> "$GITHUB_OUTPUT"
           fi
 
       # Signing is optional. Without these secrets the installers are built unsigned (see desktop/docs/releasing.md).
