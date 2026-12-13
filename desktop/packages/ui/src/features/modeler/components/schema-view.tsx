@@ -1,5 +1,6 @@
 import { FileJson, FolderOpen, List, Plus, Table2 } from "lucide-react"
 import { useModeler } from "#stores/modeler"
+import { useWelcome } from "#stores/welcome"
 import { blockDefOf } from "#lib/workbook"
 import { docTitle } from "#stores/workspace"
 import { Badge, Button } from "#components/ui"
@@ -24,6 +25,9 @@ export function SchemaView() {
         </Button>
         <Button onClick={() => void importFile("schema")}>
           <FolderOpen /> Open schema…
+        </Button>
+        <Button variant="ghost" onClick={() => useWelcome.getState().show()}>
+          Welcome
         </Button>
       </EmptyState>
     )

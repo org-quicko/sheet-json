@@ -73,6 +73,7 @@ const buildMenus = (desktop: boolean): { name: string; items: () => MenuItem[] }
   {
     name: "Help",
     items: () => [
+      cmd("welcome", "Welcome"),
       cmd("help", "Keyboard shortcuts"),
       { label: "Documentation", run: link(DOCS_URL) },
       "separator",

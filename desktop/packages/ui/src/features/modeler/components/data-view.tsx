@@ -1,5 +1,6 @@
 import { useStore } from "#stores/workspace"
 import { useModeler } from "#stores/modeler"
+import { useWelcome } from "#stores/welcome"
 import type { RenderGrid } from "#lib/render-grid"
 import { FileSpreadsheet, FolderOpen } from "lucide-react"
 import { Button } from "#components/ui"
@@ -15,6 +16,9 @@ export function DataView({ renderGrid }: { renderGrid: RenderGrid }) {
       <EmptyState icon={<FileSpreadsheet />} title="No workbook open" hint="Pick one in the Explorer, or open a file. New workbooks are made from a schema: right-click it in the Schemas list.">
         <Button onClick={() => void importFile("workbook")}>
           <FolderOpen /> Open workbook…
+        </Button>
+        <Button variant="ghost" onClick={() => useWelcome.getState().show()}>
+          Welcome
         </Button>
       </EmptyState>
     )

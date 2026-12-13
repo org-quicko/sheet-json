@@ -20,6 +20,8 @@ import { ProblemsPanel } from "#features/problems"
 import { McpCard } from "#features/mcp"
 import { ModelerView, ModelerStatus } from "#features/modeler"
 import { useModeler } from "#stores/modeler"
+import { useWelcome } from "#stores/welcome"
+import { Welcome as WelcomeScreen } from "#features/welcome"
 import { ResizeHandle, usePanelWidth } from "#components/resizable"
 import { ContextMenu, useContextMenu, type MenuItem } from "#components/context-menu"
 import { InlineRename } from "#components/inline-rename"
@@ -399,8 +401,19 @@ export function Workbench() {
   const doc = useStore((s) => (s.active ? s.docs[s.active] : undefined))
   const sidebar = useStore((s) => s.sidebar)
   const modeler = useModeler((s) => s.active)
+  const welcome = useWelcome((s) => s.open)
+  // Load the workspace first, so the Welcome screen only opens when there is nothing to show.
+  const [booted, setBooted] = useState(!modeler)
+  useEffect(() => {
+    if (modeler) void useModeler.getState().refresh().then(() => (useWelcome.getState().showAtStart(), setBooted(true)))
+  }, [modeler])
+  if (!booted) return <div className="h-full bg-background" />
   return (
     <div className="flex h-full flex-col bg-background text-foreground">
+      {welcome && modeler ? (
+        <WelcomeScreen />
+      ) : (
+        <>
       <Titlebar />
       {modeler ? (
         <ModelerView renderGrid={(doc) => <DataEditor doc={doc} issues={[]} />} />
@@ -423,6 +436,8 @@ export function Workbench() {
       </div>
       )}
       <StatusBar modeler={modeler} />
+        </>
+      )}
       <CommandPalette />
       <ShortcutsDialog />
       <PromptDialog />
