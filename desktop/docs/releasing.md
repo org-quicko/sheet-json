@@ -13,7 +13,9 @@ Installers are built by `.github/workflows/desktop-release.yml` with electron-bu
 3. The workflow builds on Windows, macOS and Linux and attaches the installers to a **draft** GitHub Release.
 4. Check the draft, then publish it. Installed apps only see an update once the release is published.
 
-To try the build without publishing, run the workflow by hand (Actions, Desktop release, Run workflow). The installers are kept as workflow artifacts.
+You can also start a release without a tag: Actions, Desktop release, Run workflow, and enter the version (for example `0.2.0`). Run from `main`.
+
+To try the build without publishing (leave the version empty), run the workflow by hand (Actions, Desktop release, Run workflow). The installers are kept as workflow artifacts.
 
 ## What gets built
 
