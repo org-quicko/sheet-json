@@ -1,0 +1,95 @@
+---
+name: schema-to-code
+description: Generate typed TypeScript or Java classes from a sheet-json schema so code calls getTotalIncome() instead of row[7]. Wraps the repo's real generators (@org-quicko/sheet-generator CLI, in.org.quicko.sheet:generator Maven plugin). Use when someone wants typed access to sheet-json in an application.
+---
+
+# Generate typed classes from a schema
+
+Load `sheet-json-format` first. This skill runs the repo's real generators. It does not generate code by hand, because hand-written classes drift from the schema and from the library's decorators.
+
+Input: a `*.schema.json` in the sheet-json shape. Check it first (`schema_get` in the `sheet-tools` MCP server, or read it). If the person only has data, build a schema with `schema-author` or `xlsx-to-sheet-json`.
+
+Ask which language, and where the generated code goes, if the project does not make that obvious. Look at the target project first: `package.json` or `pom.xml`, and any existing generated folder.
+
+## TypeScript (`@org-quicko/sheet-generator`, needs Node 22.12+)
+
+1. Install the runtime and generator: `npm install @org-quicko/sheet reflect-metadata class-transformer` and `npm install -D @org-quicko/sheet-generator`.
+2. Put the schema in the project, for example `schema/<name>.schema.json`. The CLI takes a file or a directory of `.json` files.
+3. Add a script and run it:
+
+```json
+{ "scripts": { "generate": "schema-to-objects --input schema --output src/generated" } }
+```
+
+```bash
+npm run generate
+```
+
+4. Check the output. One class per node, in folders:
+   `workbook/<Name>Workbook.ts`, `sheets/<name-sheet>/<Name>Sheet.ts`, `tables/<name-table>/<Name>Table.ts` and `<Name>Row.ts`, `lists/<name-list>/<Name>List.ts`, plus `index.ts`.
+5. The TypeScript project needs `experimentalDecorators`, `emitDecoratorMetadata` and `import 'reflect-metadata'` once at startup. Run `tsc --noEmit` to prove the generated code compiles.
+
+What you get:
+
+- Table rows: `getOrderId(): string`, `getAmount(): number`, with matching setters. The method name is the column name in PascalCase.
+- Lists: `valueOfTotalOrders(): number` and `addGeneratedBy(value)`.
+- Types come from the schema: `integer` and `number` → `number`, `object` → `JSONObject`, `array` → `JSONArray`. A nullable field (`["number","null"]`) is typed as a union with `null`.
+
+Use it:
+
+```ts
+import 'reflect-metadata'
+import { plainToInstance } from 'class-transformer'
+import { CapitalGainsWorkbook } from './generated'
+
+const workbook = plainToInstance(CapitalGainsWorkbook, json)
+const trade = (workbook.getSheet(0).getBlock('trades_table') as TradesTable).getRow(0)
+trade.getSellValue()
+```
+
+Confirm the exact accessors against the generated files before writing usage code, since the names follow the schema.
+
+## Java (`in.org.quicko.sheet:generator` Maven plugin)
+
+1. Put the schema in `src/main/resources/schema/`.
+2. Add the plugin and the core library (`in.org.quicko.sheet:core`) to `pom.xml`. The `schema-to-pojo` goal runs in `generate-sources`:
+
+```xml
+<plugin>
+  <groupId>in.org.quicko.sheet</groupId>
+  <artifactId>generator</artifactId>
+  <configuration>
+    <sourcePath>src/main/resources/schema/workbook.json</sourcePath>
+    <targetPackage>com.example.tax.capitalgains</targetPackage>
+  </configuration>
+  <executions>
+    <execution><goals><goal>schema-to-pojo</goal></goals></execution>
+  </executions>
+</plugin>
+```
+
+   `sourcePath` and `targetPackage` are required. `outputDirectory` defaults to `${project.build.directory}/generated-sources/main/java`. Take the current plugin and core versions from the repository's `pom.xml` files or Maven Central. Do not guess them.
+3. Run `mvn generate-sources` (or `mvn compile`) and read the generated sources.
+4. Read data with the core library's mapper, which reads decimals as `BigDecimal`:
+
+```java
+JsonMapper mapper = new in.org.quicko.sheet.mapper.JsonMapper();
+CapitalGainsWorkbook workbook = mapper.readValue(json, CapitalGainsWorkbook.class);
+```
+
+Generated Java row classes expose typed getters and setters (`getString`, `getBigDecimal`, `getLong` underneath, by the schema's `type` and `format`). A `number` with `"format": "BigDecimal"` becomes `java.math.BigDecimal`, an `integer` with `"format": "Long"` becomes `Long`, and a plain `integer` becomes `Integer`.
+
+## Make the types good
+
+The generator can only be as precise as the schema. Before generating, check:
+
+- Money columns have `"format": "BigDecimal"` (Java) and are `number`, not `string`.
+- Date columns are named `*_epoch` and are numeric.
+- Column and key names are the names you want as method names, since `buy_value` becomes `getBuyValue`.
+- Names are unique within a block, and valid as identifiers.
+
+Fix these in the schema, then regenerate. Never edit generated files, which carry an auto-generated header. Commit the schema, and either commit generated output or generate in the build, following what the project already does.
+
+## Other generator commands
+
+`json-to-schema` (`j2s`) derives a schema from a sample data file. `excel-to-schema` (`e2s`) reads a *definition* spreadsheet with `null_allowed`, `type`, `enum` and similar columns. Use them only when that is the input the person has.
