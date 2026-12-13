@@ -1,0 +1,21 @@
+# sheet-builder
+
+A Claude Code plugin for working with [sheet-json](../../../README.md).
+
+This first version ships skills only. Later versions will add the GitHub connector and the Sheet Tools MCP server (`desktop/packages/mcp`) as plugin components.
+
+| Skill | Use it to |
+|---|---|
+| `sheet-json-format` | Look up the format: workbook, sheet, table, list, `@entity`, naming, dates. The other skills load it. |
+| `schema-author` | Design a schema from a description or a sample report. |
+| `xlsx-to-sheet-json` | Turn a messy real-world report into a schema plus a `*.data.json`. |
+| `sheet-json-to-xlsx` | Export a workbook to `.xlsx`, one tab per sheet, with a lossless round trip. |
+| `schema-to-code` | Generate typed TypeScript or Java classes from a schema. |
+
+## Try it locally
+
+```bash
+claude --plugin-dir resources/plugins/sheet-builder
+```
+
+Skills that can use the Sheet Tools MCP server say so and fall back to plain files when it is not connected. To connect it, open the Sheet Tools desktop app and use the **Claude Code** button in its sidebar.
