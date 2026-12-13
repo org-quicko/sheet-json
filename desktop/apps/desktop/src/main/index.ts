@@ -4,6 +4,7 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path"
 import { CH } from "../shared"
 import { Workspace } from "@sheet-tools/mcp"
 import { McpManager } from "./mcp-manager"
+import { initAutoUpdate } from "./updater"
 
 const isMac = process.platform === "darwin"
 const isDev = !app.isPackaged
@@ -221,6 +222,7 @@ if (!lock) {
     registerIpc()
     buildMenu()
     createWindow()
+    initAutoUpdate(() => win)
     workspace.watch(notifyChanged)
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
