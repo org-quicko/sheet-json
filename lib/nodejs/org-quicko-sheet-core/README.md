@@ -1,33 +1,156 @@
-# sheet
-TypeScript toolkit featuring spreadsheet-like data structure &amp; related utilities for modern internet applications.
+# @org-quicko/sheet
+
+TypeScript toolkit with [zod](https://zod.dev) schemas and utils for spreadsheet-like workbook JSON.
+
+A workbook has sheets. A sheet has blocks. A block is a table or a list. All data is plain JSON. You can send it from a server to a browser as it is.
 
 ## Why?
 
-- **Data Portability**: JSON is a lightweight and language-independent format. Using JSON to represent spreadsheet data allows easy sharing, exporting, or transforming data across different platforms.
-- **Interoperability**: Applications or APIs that need to handle spreadsheet data programmatically can leverage this format to process data from various sources.
-- **Automation**: Sheet JSON allows for easy automation and manipulation of complex data structures (such as large tradebooks or reports) by transforming or merging data without manual spreadsheet manipulation.
-- **Standardized Structure**: This ensures that the data layout (headers, rows) and any metadata (sheet names, discriminators) are clearly defined and accessible in a programmatic manner.
+- **Data portability**: JSON is a light format that all languages can read. You can share, export and change spreadsheet data on different platforms.
+- **Interoperability**: Applications and APIs can process spreadsheet data from different sources in one format.
+- **Automation**: You can change and merge large reports in code. You do not have to edit a spreadsheet manually.
+- **Standard structure**: Each workbook, sheet and block has a name. Each table has a header. Code can find each part by its name.
 
-## 📦 Installation
+## Installation
 
 ```bash
-npm install @org-quicko/sheet
+npm install @org-quicko/sheet @org-quicko/core zod
 ```
 
-## Zod schemas and utils
+- `zod` `^4.1` is a required peer dependency.
+- The package needs Node.js 22 or later.
+- All exports come from the root entry point, `@org-quicko/sheet`.
 
-`@org-quicko/sheet/zod` has the same structure as the classes, for plain JSON. `Table`, `List`, `Sheet` and `Workbook` validate workbook JSON with [zod](https://zod.dev). `TableUtils`, `ListUtils`, `SheetUtils` and `WorkbookUtils` have the same methods as the classes, and return new objects, so the data can pass from a server to a browser as it is. Install `zod` to use it.
+## Beans
+
+Each bean is a zod schema and a TypeScript type with the same name. `Table.parse(json)` returns a `Table`.
+
+| Bean | Accepts |
+|---|---|
+| `BaseObject` | The keys of all workbooks, sheets and blocks: `@entity`, `name`, `id`, `metadata`, and the keys of the core `BaseObject` |
+| `Workbook` | `@entity: "workbook"` and `sheets` |
+| `Sheet` | `@entity: "sheet"` and `blocks` |
+| `Block` | A `Table` or a `List`. `@entity` selects the schema. |
+| `Table` | `@entity: "table"`, `header` and `rows` |
+| `List` | `@entity: "list"` and `items` |
+| `Row` | One table row: a JSON array |
+| `Item` | One list item: a JSON object with one key |
+
+Use these functions to define the beans of your workbook:
+
+| Function | Result |
+|---|---|
+| `defineRow(columns, tableName?, columnOrder?)` | A row `schema`, its `header`, `create`, and a getter and a setter for each column |
+| `defineItem(items)` | An item `schema`, and a `valueOf` and an `add` function for each key |
+| `defineBlocks(schemas)` | A `blocks` array schema. It selects a schema by block name and keeps other blocks. |
+| `defineSheets(schemas)` | A `sheets` array schema. It selects a schema by sheet name and keeps other sheets. |
 
 ```typescript
 import { z } from "zod";
-import { TableUtils, defineRow, Table } from "@org-quicko/sheet/zod";
+import { defineBlocks, defineItem, defineRow, List, Sheet, Table, TableUtils } from "@org-quicko/sheet";
 
-const PaymentRow = defineRow({ reference: z.string(), amount: z.number() });
+const PaymentRow = defineRow({
+	reference: z.string(),
+	amount: z.number(),
+	paid_epoch: z.number().nullable(),
+});
+
+const SettingsItem = defineItem({ currency: z.string() });
+
 const PaymentTable = Table.extend({ name: z.literal("payment_table"), rows: z.array(PaymentRow.schema) });
+const SettingsList = List.extend({ name: z.literal("settings_list"), items: z.array(SettingsItem.schema) });
 
-const table = PaymentTable.parse(json);
+const SummarySheet = Sheet.extend({
+	name: z.literal("summary_sheet"),
+	blocks: defineBlocks({ payment_table: PaymentTable, settings_list: SettingsList }),
+});
+
+const table = PaymentTable.parse(json); // throws a ZodError if the JSON does not match
 const row = PaymentRow.setAmount(TableUtils.getRow(table, 0), 175);
 PaymentRow.getAmount(row); // 175
 ```
 
-See [docs/guides/zod.mdx](docs/guides/zod.mdx).
+## Utils
+
+`WorkbookUtils`, `SheetUtils`, `TableUtils` and `ListUtils` read and change plain JSON.
+
+- No util changes the object that it gets. A util that changes data returns a new object.
+- Sheet, block and item names match without regard to case.
+
+```typescript
+import { SheetUtils, TableUtils, WorkbookUtils } from "@org-quicko/sheet";
+
+const sheet = WorkbookUtils.getSheet<SummarySheet>(workbook, "summary_sheet")!; // null if missing
+const table = SheetUtils.getBlock<PaymentTable>(sheet, "payment_table")!;
+const row = PaymentRow.setAmount(TableUtils.getRow(table, 0), 175);
+
+const updated = WorkbookUtils.replaceSheet(
+	workbook,
+	SheetUtils.replaceBlock(sheet, TableUtils.replaceRow(table, 0, row)),
+);
+// `workbook` keeps the old amount.
+```
+
+`NameUtils` has the name rules that the beans use, such as `NameUtils.isSameName(a, b)`.
+
+## XLSX files
+
+`WorkbookConverter` reads an XLSX file into a plain-JSON `Workbook` and writes a `Workbook` to a SheetJS workbook.
+
+```typescript
+import { readFileSync } from "node:fs";
+import * as XLSX from "xlsx";
+import { WorkbookConverter } from "@org-quicko/sheet";
+
+const converter = new WorkbookConverter();
+
+const workbook = converter.toWorkbook(readFileSync("report.xlsx")); // plain JSON
+const report = ReportWorkbook.parse(workbook); // check it with your schema
+
+XLSX.writeFile(converter.toXlsx(report), "copy.xlsx");
+```
+
+- `toWorkbook(buffer, name?)` uses `name` as the workbook name. If you do not supply it, it uses the file title, then `"workbook"`.
+- Each block starts after a blank line. The first cell of a block is its name.
+- A block with a name that ends in `list` (any case) is a list. All other blocks are tables.
+- In a column or key with `epoch` in its name, the converter writes epoch milliseconds as ISO dates in Asia/Kolkata. It reads ISO dates back as epoch milliseconds.
+- In other table columns, the converter reads `MM/dd/yyyy` text as epoch milliseconds at midnight in Asia/Kolkata.
+- The XLSX sheet name is the part of the sheet name after the last period. It keeps the last 31 characters.
+
+## Generated beans
+
+Write a JSON Schema for your workbook. Then use `schema-to-objects` of `@org-quicko/sheet-generator` v3 to generate the beans:
+
+```bash
+schema-to-objects --input <schema-file-or-directory> --output <output-directory>
+```
+
+The generator writes one zod bean for each workbook, sheet, table, row and list. It also writes a util for each bean, such as `SalesWorkbookUtil.getSummarySheet(workbook)` and `OrdersTableUtil.addRow(table, row)`.
+
+## Migrate from 2.x
+
+Version 3 removes the classes. It has only zod beans and utils.
+
+| 2.x | 3.x |
+|---|---|
+| Classes `Workbook`, `Sheet`, `Table`, `List`, `Item`, `Row`, `Column` | Zod beans with the same names, and the utils. There is no `Column` bean. Use `TableUtils.getColumns(table)`. |
+| `table.getRow(0)`, `sheet.getBlock("payment_table")` | `TableUtils.getRow(table, 0)`, `SheetUtils.getBlock(sheet, "payment_table")` |
+| `plainToInstance(Workbook, json)` | `Workbook.parse(json)` |
+| `@org-quicko/sheet/beans` | Removed |
+| `new WorkbookConverter().toWorkbook(buffer, Class)` | `new WorkbookConverter().toWorkbook(buffer, name?)`. It returns plain JSON. |
+| `Workbook.fromXlsx(buffer)`, `Workbook.toXlsx(workbook)` | `new WorkbookConverter().toWorkbook(buffer)`, `new WorkbookConverter().toXlsx(workbook)` |
+| `SheetJsonEntityType` | The `@entity` text values: `"workbook"`, `"sheet"`, `"table"`, `"list"` |
+| `reflect-metadata`, `class-transformer`, `class-validator` | Not necessary. Install `zod`. |
+
+Do these steps:
+
+1. Install `zod` `^4.1`.
+2. Remove `reflect-metadata`, `class-transformer` and `class-validator` if no other code uses them.
+3. Remove the decorator options `experimentalDecorators` and `emitDecoratorMetadata` from `tsconfig.json` if no other code uses them.
+4. Change each import from `@org-quicko/sheet/beans` to `@org-quicko/sheet`.
+5. Generate your beans again with `@org-quicko/sheet-generator` v3.
+6. Change each method call on a class to a call on a util or a generated util.
+
+## Documentation
+
+See the [docs](docs/) folder for the full guides and the API reference.

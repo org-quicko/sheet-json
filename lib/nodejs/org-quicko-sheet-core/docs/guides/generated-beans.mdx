@@ -1,0 +1,79 @@
+---
+title: "Use generated beans"
+sidebarTitle: "Generated Beans"
+description: "Generate the zod beans and utils of your workbook with @org-quicko/sheet-generator v3, and use them on plain JSON."
+---
+
+You can write your beans manually. For a large workbook, generate them with `@org-quicko/sheet-generator` version 3.
+
+## Generate the beans
+
+1. Write a JSON Schema for your workbook. To make a schema from a sample workbook JSON file, use `json-to-schema`:
+
+   ```bash
+   json-to-schema --input <json-file-or-directory> --output <schema-directory>
+   ```
+
+2. Generate the beans from the schema:
+
+   ```bash
+   schema-to-objects --input <schema-file-or-directory> --output <output-directory>
+   ```
+
+Version 3 of the generator writes zod beans only. Each generated file imports from `@org-quicko/sheet` and `zod`.
+
+## What the generator writes
+
+For a workbook `sales_workbook` with a sheet `summary_sheet`, a table `orders_table` and a list `totals_list`, the generator writes:
+
+| Export | Description |
+|---|---|
+| `OrdersRow` | A `defineRow` result with the table name and the column order. `OrdersRow` is also the row type. |
+| `OrdersTable`, `OrdersTableUtil` | The table schema and type, and a util with `create`, `getRow`, `addRow` and `replaceRow` |
+| `TotalsItem` | A `defineItem` result |
+| `TotalsList`, `TotalsListUtil` | The list schema and type, and a util with `create`, and a `valueOf` and an `add` function for each key |
+| `SummarySheet`, `SummarySheetUtil` | The sheet schema and type, and a util with `create`, and a `get` and an `add` function for each block |
+| `SalesWorkbook`, `SalesWorkbookUtil` | The workbook schema and type, and a util with `create`, and a `get` and an `add` function for each sheet |
+
+The generated schemas have these rules:
+
+- A table, list or sheet schema matches its name without regard to case.
+- A table schema accepts a header that starts with the schema columns in order.
+- A sheet schema uses `defineBlocks`. A workbook schema uses `defineSheets`. They check known blocks and sheets, and keep other blocks and sheets.
+- Each util `create` function returns an empty object with the correct `@entity`, `name` and, for a table, `header`.
+
+## Use the generated beans
+
+```typescript
+import { ListUtils, SheetUtils, WorkbookUtils } from "@org-quicko/sheet";
+import { OrdersRow, OrdersTableUtil, SalesWorkbook, SalesWorkbookUtil, SummarySheetUtil, TotalsListUtil } from "./generated";
+
+// 1. Check the JSON. `parse` throws a ZodError if it does not match.
+const workbook = SalesWorkbook.parse(json);
+
+// 2. Read values. Each `get` function returns null if the sheet or block is missing.
+const sheet = SalesWorkbookUtil.getSummarySheet(workbook)!;
+const orders = SummarySheetUtil.getOrdersTable(sheet)!;
+const totals = SummarySheetUtil.getTotalsList(sheet)!;
+
+OrdersRow.getCustomer(OrdersTableUtil.getRow(orders, 1));
+TotalsListUtil.valueOfCurrency(totals);
+
+// 3. Change values. Each function returns a new object.
+const paidOrder = OrdersRow.setPaidEpoch(OrdersRow.setIsPaid(OrdersTableUtil.getRow(orders, 1), true), 1764633600000);
+const newOrder = OrdersRow.create({ order_id: "ORD-3", customer: "Meera", amount: 300, is_paid: false });
+const updatedOrders = OrdersTableUtil.addRow(OrdersTableUtil.replaceRow(orders, 1, paidOrder), newOrder);
+
+// For other changes, use the utils of @org-quicko/sheet.
+const updatedTotals = ListUtils.replaceItem(totals, { order_count: 3 });
+const updated = WorkbookUtils.replaceSheet(
+	workbook,
+	SheetUtils.replaceBlock(SheetUtils.replaceBlock(sheet, updatedOrders), updatedTotals),
+);
+```
+
+A full example is in `examples/zod` of the `org-quicko-sheet-generator` package.
+
+## Generate the beans again
+
+Generate the beans again after you change the JSON Schema. Do not edit the generated files manually. The next generation replaces your changes.

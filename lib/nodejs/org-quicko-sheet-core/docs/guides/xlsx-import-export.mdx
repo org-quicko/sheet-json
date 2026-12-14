@@ -1,127 +1,98 @@
 ---
-title: "Importing and Exporting XLSX Files with Sheet.js"
+title: "Import and export XLSX files"
 sidebarTitle: "XLSX Import & Export"
-description: "Learn how to parse .xlsx files into a typed Workbook object and convert a Sheet.js Workbook back to an .xlsx buffer for download or file storage."
+description: "Read an XLSX file into workbook JSON with WorkbookConverter.toWorkbook, and write workbook JSON to XLSX with toXlsx."
 ---
 
-Sheet.js provides a complete round-trip between `.xlsx` files and the typed `Workbook` object model. `Workbook.fromXlsx` parses a raw file buffer into a fully-typed hierarchy of `Sheet`, `Table`, and `List` objects. `Workbook.toXlsx` takes that same workbook and produces an `XLSX.WorkBook` that you can write to disk or stream to a client. Both directions handle epoch date conversion automatically.
+`WorkbookConverter` converts between XLSX files and workbook JSON. It does not use your beans. Check the result of `toWorkbook` with your workbook schema.
 
-## Importing an XLSX File
-
-Read the file into a `Buffer` with Node's `fs.readFileSync`, then pass it to the static method `Workbook.fromXlsx(buffer)`. The converter inspects every Excel worksheet, detects blocks, and returns a populated `Workbook` instance.
+## Import an XLSX file
 
 ```typescript
-import { Workbook, Sheet, Table, List } from '@org-quicko/sheet';
-import * as fs from 'fs';
+import { readFileSync } from "node:fs";
+import { WorkbookConverter } from "@org-quicko/sheet";
+import { ReportWorkbook } from "./beans";
 
-// Read the raw file bytes
-const buffer = fs.readFileSync('./report.xlsx');
+const converter = new WorkbookConverter();
 
-// Parse into a typed Workbook
-const workbook = Workbook.fromXlsx(buffer);
-
-// Navigate the object tree
-const sheet: Sheet = workbook.getSheet(0);
-
-const salesTable = sheet.getBlock('sales') as Table;
-console.log(salesTable.getHeader()); // JSONArray of column names
-
-const summaryList = sheet.getBlock('summary list') as List;
-console.log(summaryList.getItem('total')?.getValue());
+const json = converter.toWorkbook(readFileSync("./report.xlsx"));
+const workbook = ReportWorkbook.parse(json); // throws a ZodError if the file does not match
 ```
 
-## How Blocks Are Detected During Import
+`toWorkbook(fileBuffer, name?)` accepts a `Buffer`, an `ArrayBuffer` or a `Uint8Array`. It sets the workbook name to the first of these values:
 
-The converter scans each Excel worksheet row-by-row and uses the following rules to discover and classify blocks:
+1. The `name` argument.
+2. The title in the XLSX file properties.
+3. `"workbook"`.
 
-1. **Block boundaries** — a contiguous group of non-empty rows forms one block; a blank row signals the end of the current block.
-2. **Block name** — the very first row of each group is treated as the block's name.
-3. **Block type** — if the block name ends with `'list'` (case-insensitive), the block is parsed as a `List`; otherwise it is parsed as a `Table`.
-4. **Table structure** — the row immediately after the name row becomes the header; every subsequent row becomes a data row.
-5. **List structure** — every row after the name row is read as a key-value pair from columns 0 and 1.
+`toWorkbook` throws a `ConverterException` from `@org-quicko/core/exceptions` if it cannot read the file.
+
+## How the converter finds blocks
+
+The converter reads each XLSX sheet line by line:
+
+1. A blank line ends a block. The next line that is not blank starts a new block.
+2. The first cell of a block is the block name. It must be text. If it is not text, `toWorkbook` throws a `ConverterException`.
+3. If the block name ends in `list` (any case), the block is a list. All other blocks are tables.
+4. In a table, the second line is the header. The converter keeps only the text cells of the header and removes spaces at the two ends. Each line after the header is a row.
+5. In a list, each line after the name is one item. The first cell is the key and the second cell is the value. The converter ignores a line with an empty key or an empty value.
+
+The name of each sheet in the result is the name of its XLSX tab.
 
 <Note>
-  Name your Excel blocks deliberately. A block named `"Summary List"` or `"config_list"` is imported as a `List`. A block named `"Orders"` or `"User Data"` is imported as a `Table`. The suffix check is case-insensitive.
+  The converter reads each row with the header length. It removes cells after the last header column.
 </Note>
 
-## Epoch Date Handling
+## Dates
 
-Sheet.js performs automatic date conversion for any column (in a `Table`) or key (in a `List`) whose name contains the substring `'epoch'` (case-insensitive).
+The converter changes some cells when it reads a file:
 
-| Direction      | Behavior |
-|----------------|----------|
-| **Import**     | ISO 8601 strings in an epoch column are converted to epoch milliseconds (`number`). |
-| **Export**     | Numeric epoch milliseconds in an epoch column are converted to ISO 8601 strings. |
+| Cell | Result |
+|---|---|
+| ISO date text in a table column with `epoch` in its name | Epoch milliseconds |
+| ISO date text in a list item with `epoch` in its key | Epoch milliseconds |
+| `MM/dd/yyyy` text in another table column | Epoch milliseconds at midnight in Asia/Kolkata |
 
-```typescript
-// Table header that triggers epoch conversion on the second column
-import { Table } from '@org-quicko/sheet';
-import { JSONArray } from '@org-quicko/core';
+The converter changes some values when it writes a file:
 
-const table = new Table();
-table.setHeader(new JSONArray(['order_id', 'placed_epoch', 'shipped_epoch']));
+| Value | Result |
+|---|---|
+| A number in a table column with `epoch` in its name | ISO date in Asia/Kolkata, such as `2026-11-04T01:45:00+05:30` |
+| A number in a list item with `epoch` in its key | ISO date with milliseconds in Asia/Kolkata, such as `2026-11-04T01:45:00.000+05:30` |
 
-// Store epoch milliseconds in your data
-table.addRow(new JSONArray([1001, 1700000000000, 1700172800000]));
+The check for `epoch` is case-sensitive. Use the lowercase word `epoch` in the name. Other text stays as it is.
 
-// When exported to XLSX, placed_epoch and shipped_epoch become ISO strings.
-// When re-imported, those ISO strings are converted back to milliseconds.
-```
+## Export to XLSX
 
-The same logic applies to `List` items whose **key** contains `'epoch'`:
+`toXlsx(workbook)` returns a SheetJS `WorkBook`. Write it with `XLSX.writeFile` or `XLSX.write` from the `xlsx` package. Refer to [Installation](/installation#write-xlsx-files).
 
 ```typescript
-import { List, Item } from '@org-quicko/sheet';
+import * as XLSX from "xlsx";
+import { WorkbookConverter } from "@org-quicko/sheet";
 
-const timeline = new List();
-timeline.addItem(new Item('created_epoch', 1700000000000));
-// Exported as ISO string; re-imported as epoch milliseconds
+const xlsxWorkbook = new WorkbookConverter().toXlsx(workbook);
+
+XLSX.writeFile(xlsxWorkbook, "./report.xlsx");
+
+const buffer: Buffer = XLSX.write(xlsxWorkbook, { type: "buffer", bookType: "xlsx" });
 ```
 
-## Exporting to XLSX
+`toXlsx` writes the workbook in this layout:
 
-Pass any `Workbook` instance to the static method `Workbook.toXlsx(workbook)`. It returns an `XLSX.WorkBook` object from the [SheetJS](https://sheetjs.com/) library. Use `XLSX.writeFile` to save it directly to the filesystem, or `XLSX.write` to produce an in-memory buffer for streaming.
+- The workbook name becomes the title in the file properties. Thus `toWorkbook` reads the same name back.
+- Each sheet becomes one XLSX tab.
+- Each block starts with a line that has its name.
+- A table has a header line and then one line for each row.
+- A list has one line for each item, with the key and the value.
+- Two blank lines come after each block.
 
-```typescript
-import { Workbook } from '@org-quicko/sheet';
-import * as XLSX from 'xlsx';
-import * as fs from 'fs';
+`toXlsx` does not write `metadata` or `id`.
 
-// Build or load your workbook however you like, then export:
-const xlsxWorkbook = Workbook.toXlsx(workbook);
+## XLSX tab names
 
-// Save to a file
-XLSX.writeFile(xlsxWorkbook, './output.xlsx');
+An XLSX tab name can have a maximum of 31 characters. `toXlsx` makes the tab name from the sheet name:
 
-// — or — get a Buffer for HTTP responses / further processing
-const buffer: Buffer = XLSX.write(xlsxWorkbook, {
-  type: 'buffer',
-  bookType: 'xlsx',
-});
-fs.writeFileSync('./output.xlsx', buffer);
-```
+1. It uses the part of the sheet name after the last period. `com.example.reports.orders_sheet` gives `orders_sheet`.
+2. It keeps the last 31 characters of that part.
 
-## XLSX Sheet Name Constraints
-
-Excel limits worksheet names to **31 characters**. Sheet.js respects this constraint automatically: when writing a sheet to XLSX, it takes the last segment of the sheet's name after the final `.` (dot), then trims that segment to a maximum of 31 characters from the right.
-
-For example, a sheet named `"com.example.app.salesReport"` becomes the worksheet name `"salesReport"`. A sheet named `"verylongsheetnamethatiswaytolong_truncated"` becomes the rightmost 31 characters.
-
-Keep sheet names short and meaningful to avoid unexpected truncation in the generated file.
-
-## Subclassing Workbook for Custom Titles
-
-Extending `Workbook` and decorating the subclass with `@Reflect.metadata('name', '...')` sets the workbook title that appears in the XLSX file properties and is used as the workbook name during import.
-
-```typescript
-import { Workbook } from '@org-quicko/sheet';
-import 'reflect-metadata';
-
-@Reflect.metadata('name', 'Monthly Sales Report')
-@Reflect.metadata('@entity', 'workbook')
-class SalesWorkbook extends Workbook {}
-
-// When imported back with fromXlsx, the name 'Monthly Sales Report' is preserved.
-const xlsxWorkbook = Workbook.toXlsx(new SalesWorkbook());
-XLSX.writeFile(xlsxWorkbook, './sales-report.xlsx');
-```
+Use short sheet names. Then `toWorkbook` reads the same sheet names back.

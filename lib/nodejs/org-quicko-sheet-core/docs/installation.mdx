@@ -1,104 +1,62 @@
 ---
-title: "Installing @org-quicko/sheet in your TypeScript project"
+title: "Install @org-quicko/sheet"
 sidebarTitle: "Installation"
-description: "Step-by-step instructions to install @org-quicko/sheet, configure TypeScript decorator support, and set up reflect-metadata for your Node.js or browser project."
+description: "Install @org-quicko/sheet with its peer dependency zod, and import the beans, utils and converter from the root entry point."
 ---
 
-Getting `@org-quicko/sheet` running in a TypeScript project requires three things: the package itself (along with its bundled dependencies), two TypeScript compiler flags that enable decorator support, and a single `reflect-metadata` import at the top of your application entry point. This page covers each step in full.
+## Requirements
 
-### Package installation
+- Node.js 22 or later.
+- `zod` `^4.1`. It is a required peer dependency.
 
-Install `@org-quicko/sheet` from the npm registry using your preferred package manager:
+## Install the package
+
+Install the package, `@org-quicko/core` and `zod`:
 
 <CodeGroup>
 ```bash npm
-npm install @org-quicko/sheet
+npm install @org-quicko/sheet @org-quicko/core zod
 ```
 
 ```bash yarn
-yarn add @org-quicko/sheet
+yarn add @org-quicko/sheet @org-quicko/core zod
 ```
 
 ```bash pnpm
-pnpm add @org-quicko/sheet
+pnpm add @org-quicko/sheet @org-quicko/core zod
 ```
 </CodeGroup>
 
-### Peer dependencies
+`@org-quicko/core` has the JSON types `JSONValue`, `JSONObject` and `JSONArray`. Import them from `@org-quicko/core/types` when your code uses them.
 
-All required runtime dependencies are declared as `dependencies` in the package manifest, so they are installed automatically. No separate install step is needed. The full list is included here for transparency:
+## Import
 
-| Package | Version | Purpose |
-|---|---|---|
-| `@org-quicko/core` | `^1.1.0` | Provides `JSONArray`, `JSONObject`, and `JSONValue` types used throughout the library |
-| `class-transformer` | `^0.5.1` | Powers `instanceToPlain` and `plainToInstance` for JSON serialization |
-| `class-validator` | `^0.14.0` | Validates bean properties via decorator-based rules |
-| `reflect-metadata` | `^0.2.2` | Enables decorator metadata emission required by `class-transformer` |
-
-### TypeScript configuration
-
-Sheet.js uses TypeScript decorators and decorator metadata to drive its serialization layer. Add `experimentalDecorators` and `emitDecoratorMetadata` to the `compilerOptions` in your `tsconfig.json`. Setting `useDefineForClassFields` to `false` is also required to prevent the native class-fields proposal from overwriting decorator-applied property descriptors:
-
-```json tsconfig.json
-{
-  "compilerOptions": {
-    "target": "ES2022",
-    "module": "commonjs",
-    "strict": true,
-    "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
-    "useDefineForClassFields": false,
-    "skipLibCheck": true
-  }
-}
-```
-
-If your project already has a `tsconfig.json`, you only need to add or update the three options listed above — all other existing settings remain unchanged.
-
-### Entry point setup
-
-`reflect-metadata` must be imported **once**, as the very first import in your application entry file, before any Sheet.js class is loaded by the module system. Importing it anywhere else — or importing it after a Sheet.js module — will cause decorator metadata to be missing at runtime, leading to silent serialization failures.
-
-```typescript src/main.ts
-// Must be first — before any other import in the application
-import 'reflect-metadata';
-
-import { Workbook, Sheet, Table, List, Item } from '@org-quicko/sheet';
-import { JSONArray, JSONValue } from '@org-quicko/core';
-
-// Your application code follows
-const workbook = new Workbook();
-```
-
-### Module formats
-
-`@org-quicko/sheet` ships a dual CJS + ESM build. The correct format is selected automatically based on your project's module system — no configuration is needed on your end.
-
-**ESM (recommended for modern Node.js and bundlers):**
+All exports come from the root entry point:
 
 ```typescript
-import { Workbook, Sheet, Table, List, Item } from '@org-quicko/sheet';
-import { JSONArray, JSONObject, JSONValue } from '@org-quicko/core';
+import {
+	defineItem,
+	defineRow,
+	List,
+	ListUtils,
+	Table,
+	TableUtils,
+	WorkbookConverter,
+} from "@org-quicko/sheet";
 ```
 
-**CJS (for CommonJS environments):**
+The package has CommonJS and ES module builds.
 
-```typescript
-const { Workbook, Sheet, Table, List, Item } = require('@org-quicko/sheet');
+<Note>
+  Version 3 does not use `reflect-metadata`, `class-transformer`, `class-validator` or decorators. You do not have to change `tsconfig.json`.
+</Note>
+
+## Write XLSX files
+
+`WorkbookConverter.toXlsx` returns a SheetJS workbook. To write it to a file or a buffer, import `xlsx` in your code. Install the same SheetJS version as the package:
+
+```bash
+npm install https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
 ```
 
-The package also exposes a `./beans` subpath export for importing the data classes directly, without pulling in the full index:
-
-```typescript
-import { Workbook, Sheet, Table, List, Item } from '@org-quicko/sheet/beans';
-```
-
-TypeScript declaration files are located at `dist/types/index.d.ts` for the root export and `dist/types/beans/index.d.ts` for the beans subpath.
-
-### Node.js version requirement
-
-`@org-quicko/sheet` requires **Node.js 18.0.0 or later** is recommended, though the `engines` field in `package.json` declares a minimum of **Node.js >= 8.0.0**. Using a current LTS release ensures full compatibility with the ES2022 compilation target used by the library.
-
-<Tip>
-  See the [Quickstart](/quickstart) page for a complete working example that builds a `Workbook` with a `Table` and `List` block, serializes it to JSON, and exports it to an XLSX buffer.
-</Tip>
+You do not have to install `xlsx` to read XLSX files with `toWorkbook`.

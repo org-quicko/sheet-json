@@ -1,99 +1,60 @@
 ---
-title: "Sheet.js: Spreadsheet-Like Data Structures for TypeScript"
-sidebarTitle: "Home"
-description: "Sheet.js is a TypeScript toolkit for building and manipulating spreadsheet-like data structures in JSON, with XLSX import/export and class-transformer integration."
+title: "Sheet.js: zod schemas and utils for workbook JSON"
+sidebarTitle: "Introduction"
+description: "Sheet.js (@org-quicko/sheet) gives zod schemas and utils for spreadsheet-like workbook JSON, and converts workbooks to XLSX and back."
 ---
 
-Sheet.js gives you a structured, code-first way to work with spreadsheet data in TypeScript and Node.js. Model your data as a `Workbook` containing `Sheet` objects, each holding `Table` blocks (columnar data with typed headers and rows) and `List` blocks (key-value item stores). Everything serializes cleanly to and from JSON, and round-trips through `.xlsx` files without losing structure.
+Sheet.js (`@org-quicko/sheet`) is a TypeScript toolkit for spreadsheet-like data in JSON. It has three parts:
+
+- **Beans**: [zod](https://zod.dev) schemas that check workbook JSON. Each bean is also a TypeScript type.
+- **Utils**: functions that read and change workbook JSON. They return new objects.
+- **`WorkbookConverter`**: a converter that reads an XLSX file into workbook JSON and writes workbook JSON to XLSX.
+
+All data stays plain JSON. You can keep it in a database, send it in an API response, or pass it from a server to a browser as it is.
 
 <CardGroup cols={2}>
   <Card title="Quickstart" icon="bolt" href="/quickstart">
-    Create your first Workbook, add a Table, and serialize to JSON in under 5 minutes.
+    Define a table, check JSON with it, and change one cell.
   </Card>
-  <Card title="Data Model" icon="sitemap" href="/concepts/data-model">
-    Understand the Workbook → Sheet → Block hierarchy and how Tables and Lists differ.
+  <Card title="JSON structure" icon="brackets-curly" href="/concepts/json-structure">
+    Learn the shape of a workbook, a sheet, a table and a list.
   </Card>
-  <Card title="XLSX Import & Export" icon="file-excel" href="/guides/xlsx-import-export">
-    Read spreadsheet files into a Workbook and write Workbooks back to .xlsx.
+  <Card title="XLSX import and export" icon="file-excel" href="/guides/xlsx-import-export">
+    Read an XLSX file into workbook JSON and write it back.
   </Card>
-  <Card title="API Reference" icon="code" href="/api/workbook">
-    Full method signatures and parameter docs for every public class.
+  <Card title="Generated beans" icon="wand-magic-sparkles" href="/guides/generated-beans">
+    Generate the beans of your workbook from a JSON Schema.
   </Card>
 </CardGroup>
 
-## Why Sheet.js?
+## The structure of a workbook
 
-Most applications that handle spreadsheet data either pull it into raw arrays and lose structure, or couple tightly to file-format-specific libraries. Sheet.js provides a clean middle layer:
+- A **workbook** has an ordered list of sheets. One workbook is one XLSX file.
+- A **sheet** has an ordered list of blocks. One sheet is one tab in an XLSX file.
+- A **block** is a table or a list.
+  - A **table** has a header and rows. Each row is a JSON array. Each cell belongs to the header column at the same index.
+  - A **list** has items. Each item is a JSON object with one key and its value.
+
+| | Table | List |
+|---|---|---|
+| Structure | A header and zero or more rows | An ordered list of one-key objects |
+| Use it for | Records, such as orders or transactions | Named values, such as settings or totals |
+| Read a value | `TableUtils.getRow(table, 0)` and a row getter | `ListUtils.getItem(list, "currency")` or an item `valueOf` function |
+
+## When to use Sheet.js
+
+- Build a report in code and export it to XLSX.
+- Read an XLSX file that a user uploads, and check each table with a zod schema.
+- Send structured table data in an API response.
+- Keep workbook data in React state. Each util returns a new object, so React renders again.
+
+## Next steps
 
 <CardGroup cols={2}>
-  <Card title="JSON-native" icon="brackets-curly">
-    The entire data model serializes to plain JSON. Share, store, or transmit spreadsheet data with any transport or database.
+  <Card title="Installation" icon="download" href="/installation">
+    Install the package and its peer dependency.
   </Card>
-  <Card title="Typed hierarchy" icon="layer-group">
-    Named Workbooks, Sheets, Tables, and Lists — no magic indices, no ambiguity about what data lives where.
-  </Card>
-  <Card title="XLSX round-trip" icon="arrows-rotate">
-    Parse `.xlsx` files into the structured model and write them back out. Epoch date columns are converted automatically.
-  </Card>
-  <Card title="class-transformer ready" icon="wand-magic-sparkles">
-    Built on `class-transformer` decorators, so `plainToInstance` and `instanceToPlain` work out of the box.
+  <Card title="Migrate from 2.x" icon="arrow-right-arrow-left" href="/migrate-from-2">
+    Change your code from the 2.x classes to the 3.x beans and utils.
   </Card>
 </CardGroup>
-
-## How it works
-
-<Steps>
-  <Step title="Install the package">
-    Add `@org-quicko/sheet` to your project with npm, yarn, or pnpm.
-
-    ```bash
-    npm install @org-quicko/sheet
-    ```
-  </Step>
-  <Step title="Build your data model">
-    Construct a `Workbook`, add `Sheet` objects, and populate them with `Table` or `List` blocks.
-
-    ```typescript
-    import { Workbook, Sheet, Table } from '@org-quicko/sheet';
-    import { JSONArray } from '@org-quicko/core';
-
-    const workbook = new Workbook();
-    const sheet = new Sheet();
-    const table = new Table();
-
-    table.setHeader(new JSONArray(['name', 'score']));
-    table.addRow(new JSONArray(['Alice', 95]));
-
-    sheet.addBlock(table);
-    workbook.addSheet(sheet);
-    ```
-  </Step>
-  <Step title="Serialize to JSON">
-    Use `instanceToPlain` from `class-transformer` to convert to a portable JSON object.
-
-    ```typescript
-    import { instanceToPlain } from 'class-transformer';
-
-    const json = instanceToPlain(workbook);
-    console.log(JSON.stringify(json, null, 2));
-    ```
-  </Step>
-  <Step title="Import or export XLSX">
-    Use the static helpers on `Workbook` to read and write `.xlsx` files directly.
-
-    ```typescript
-    import fs from 'fs';
-
-    // Import
-    const buffer = fs.readFileSync('report.xlsx');
-    const wb = Workbook.fromXlsx(buffer);
-
-    // Export
-    const xlsxWorkbook = Workbook.toXlsx(wb);
-    ```
-  </Step>
-</Steps>
-
-<Note>
-  Sheet.js requires Node.js 8 or later and TypeScript 5+. It ships dual CJS and ESM builds so it works in both CommonJS and ESM projects.
-</Note>

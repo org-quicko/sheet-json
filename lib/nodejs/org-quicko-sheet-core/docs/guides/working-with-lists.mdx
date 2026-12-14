@@ -1,138 +1,85 @@
 ---
-title: "Working with List Blocks in Sheet.js"
+title: "Work with list blocks"
 sidebarTitle: "Lists"
-description: "Learn how to use List blocks and Item objects in Sheet.js for key-value data storage, including adding, retrieving, replacing, and removing items."
+description: "Define the items of a list with defineItem, check items with zod, and read and change items with ListUtils."
 ---
 
-A `List` is Sheet.js's key-value block type. Where a `Table` models uniform rows of columnar data, a `List` is ideal for heterogeneous records: configuration settings, report summaries, metadata fields, or any collection of named values that don't share a schema. Each entry in a `List` is an `Item` — a typed key-value pair that can hold any `JSONValue`.
+A list block has `items`. Each item is a JSON object with one key and its value, such as `{ "currency": "INR" }`. Use a list for named values, such as settings or totals.
 
-## Creating a List
+## Define the items
 
-Instantiate a `List` with `new List()` and attach it to a sheet with `addBlock`. You can give it any name, but if the block name ends with `'list'` (case-insensitive), the XLSX converter will automatically detect it as a `List` block when importing — see [XLSX Import & Export](/guides/xlsx-import-export) for details.
-
-```typescript
-import { Workbook, Sheet, List } from '@org-quicko/sheet';
-
-const workbook = new Workbook();
-const sheet = new Sheet();
-
-const summary = new List();
-sheet.addBlock(summary);
-workbook.addSheet(sheet);
-```
-
-## Adding Items
-
-Construct an `Item` with a string key and any `JSONValue` — string, number, boolean, or `null`. Add a single item with `addItem`, or supply multiple items at once with `addItems`.
+`defineItem` takes each item key and the zod schema of its value.
 
 ```typescript
-import { List } from '@org-quicko/sheet';
-import { Item } from '@org-quicko/sheet';
+import { z } from "zod";
+import { defineItem, List } from "@org-quicko/sheet";
 
-const config = new List();
-
-// Individual additions
-config.addItem(new Item('environment', 'production'));
-config.addItem(new Item('version',     3));
-config.addItem(new Item('debugMode',   false));
-config.addItem(new Item('notes',       null));
-
-// Bulk addition
-config.addItems([
-  new Item('owner',    'engineering-team'),
-  new Item('maxRetry', 5),
-]);
-```
-
-`JSONValue` encompasses `string | number | boolean | null | JSONObject | JSONArray`, giving you full flexibility for any scalar or structured value.
-
-## Retrieving Items
-
-Retrieve a single item by its key with `getItem(key)`. The lookup is **case-insensitive**, so `'environment'`, `'Environment'`, and `'ENVIRONMENT'` all resolve to the same item. The method returns `null` when no match is found. Use `getItems()` to retrieve all items as an ordered array.
-
-```typescript
-// Case-insensitive key lookup
-const env = config.getItem('environment');
-console.log(env?.getValue()); // 'production'
-
-const same = config.getItem('ENVIRONMENT');
-console.log(same?.getValue()); // 'production'
-
-// Not found
-const missing = config.getItem('nonExistent');
-console.log(missing); // null
-
-// All items
-const allItems = config.getItems();
-allItems.forEach(item => {
-  console.log(`${item.getKey()}: ${item.getValue()}`);
+export const SettingsItem = defineItem({
+	currency: z.string(),
+	max_retries: z.number(),
 });
+
+export const SettingsList = List.extend({
+	name: z.literal("settings_list"),
+	items: z.array(SettingsItem.schema),
+});
+
+export type SettingsList = z.infer<typeof SettingsList>;
 ```
 
-<Note>
-  When multiple items share the same key, `getItem` returns the **first** match in insertion order.
-</Note>
+The result has these members:
 
-## Item Value Accessors
+| Member | Description |
+|---|---|
+| `schema` | The zod schema of one item |
+| `valueOf<Key>(list)` | Returns the value of the first item with the key, or `undefined` |
+| `add<Key>(list, value)` | Returns a new list with a new item at the end |
 
-`Item` provides typed accessor methods that coerce the stored value without requiring you to cast it manually.
+The function names come from the key. `max_retries` gives `valueOfMaxRetries` and `addMaxRetries`.
+
+`defineItem` throws an `Error` if two keys are the same without regard to case, or if two keys give the same function name.
+
+## How the item schema checks an item
+
+- An item must have exactly one key.
+- The schema finds the value schema by the key, without regard to case. `{ "CURRENCY": "USD" }` must have a text value.
+- The schema keeps the key as it is in the JSON.
+- The schema accepts an item with an unknown key, such as `{ "region": "south" }`, and keeps it.
 
 ```typescript
-const versionItem = new Item('version', 3);
-
-versionItem.getValue();        // 3         (JSONValue — raw)
-versionItem.getStringValue();  // '3'       (String coercion)
-versionItem.getNumberValue();  // 3         (Number coercion; NaN if not numeric)
-versionItem.getBooleanValue(); // true      (Boolean coercion)
-
-const debugItem = new Item('debugMode', false);
-debugItem.getBooleanValue();   // false
-
-const unknownItem = new Item('code', 'abc');
-unknownItem.getNumberValue();  // NaN
+SettingsItem.schema.safeParse({ MAX_RETRIES: "three" }).success; // false
+SettingsItem.schema.safeParse({ region: "south" }).success; // true
 ```
 
-## Replacing and Removing Items
-
-Use `replaceItem(item)` to swap out an existing item for a new one with the same key. If no item with that key exists in the list, the call is silently ignored — it does **not** insert a new item.
+## Read items
 
 ```typescript
-// Replaces the 'version' item in place
-config.replaceItem(new Item('version', 4));
+import { ListUtils } from "@org-quicko/sheet";
 
-// No-op — 'nonExistent' key is not in the list
-config.replaceItem(new Item('nonExistent', 'value'));
-console.log(config.getItem('nonExistent')); // null
+const list = SettingsList.parse(json);
+
+SettingsItem.valueOfCurrency(list); // "INR"
+ListUtils.getItem(list, "Currency"); // { currency: "INR" }, or null if no item has the key
+ListUtils.getItems(list); // all items
+ListUtils.length(list); // number of items
 ```
 
-Remove an item by its zero-based position with `removeItem(index: number)`, or remove all items matching a key with `removeItem(key: string)`. The key-based overload is case-insensitive and removes **all** items that match.
+Keys match without regard to case.
+
+## Change items
+
+No function changes the list that it gets. Each function returns a new list.
 
 ```typescript
-// Remove by index (removes the item at position 0)
-config.removeItem(0);
-
-// Remove all items whose key matches 'debugMode' (case-insensitive)
-config.removeItem('debugMode');
-config.removeItem('DEBUGMODE'); // same effect
+let updated = SettingsItem.addMaxRetries(list, 5);
+updated = ListUtils.addItem(updated, { region: "south" });
+updated = ListUtils.addItems(updated, [{ timeout: 30 }, { retry_delay: 2 }]);
+updated = ListUtils.replaceItem(updated, { currency: "USD" });
+updated = ListUtils.removeItem(updated, "region"); // removes each item with the key
+updated = ListUtils.removeItem(updated, 0); // removes the item at the index
 ```
 
-## Checking Equality
+- `replaceItem` replaces each item with the same key. If no item has the key, the list stays the same.
+- `removeItem` with a key removes each item with that key. With an index, it removes the item at that index.
 
-`item.equals(otherItem)` returns `true` when both the key (compared case-insensitively) and the value (compared by strict equality) match.
-
-```typescript
-const a = new Item('Status', 'active');
-const b = new Item('status', 'active');
-const c = new Item('status', 'inactive');
-
-a.equals(b); // true  — keys match case-insensitively, values match
-a.equals(c); // false — values differ
-```
-
-## Getting the Item Count
-
-`length()` returns the total number of items currently in the list.
-
-```typescript
-console.log(config.length()); // e.g. 5
-```
+To put the new list back in its sheet, use `SheetUtils.replaceBlock(sheet, updated)`. Refer to [Utils](/api/utils).

@@ -102,7 +102,7 @@ it('computes capital gains for the happy path', () => {
 })
 ```
 
-If the code works on typed classes, build the input with `plainToInstance(Workbook, json)` (`import 'reflect-metadata'` once in the test setup), call the code, assert with the generated getters, and serialize with `instanceToPlain` to compare against the golden file. Confirm the exact class and accessor names against the generated files first, since they follow the schema.
+If the code works on generated zod beans, build the input with `OrdersWorkbook.parse(json)`, call the code, assert with the generated row and item accessors (such as `OrdersRow.getAmount(row)`), and compare the plain JSON output with the golden file. Confirm the exact bean and accessor names against the generated files first, since they follow the schema.
 
 For rejection tests, assert the failure the code reports. If the code has no validator of its own, `workbook_validate` is the model of what to expect, but the test has to call the project's code, not the MCP server.
 

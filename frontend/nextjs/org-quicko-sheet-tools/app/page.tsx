@@ -65,9 +65,9 @@ const FAQS = [
       "Import the data and its schema into the Sheet Visualizer. It checks each cell and marks the values that do not match in red, with the error message. The check runs in your browser, so your data is not uploaded.",
   },
   {
-    question: "How do I generate TypeScript classes from a sheet-json schema?",
+    question: "How do I generate TypeScript code from a sheet-json schema?",
     answer:
-      "Run the schema-to-objects command from the @org-quicko/sheet-generator npm package. It creates TypeScript classes with decorators for workbooks, sheets, tables, rows and lists. It needs Node.js 20 or higher.",
+      "Run the schema-to-objects command from the @org-quicko/sheet-generator npm package. It creates zod beans and typed utils for workbooks, sheets, tables, rows and lists, for use with @org-quicko/sheet. It needs Node.js 22.12 or higher.",
   },
   {
     question: "How do I generate Java classes from a sheet-json schema with Maven?",
@@ -256,7 +256,7 @@ export default function LandingPage() {
                   <CardTitle className="text-xl">TypeScript Generator</CardTitle>
                 </div>
                 <CardDescription className="text-base">
-                  Generate TypeScript classes, with decorators, from your sheet JSON schemas
+                  Generate zod beans and typed utils from your sheet JSON schemas
                 </CardDescription>
                 <Link
                   href="https://www.npmjs.com/package/@org-quicko/sheet-generator"

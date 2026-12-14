@@ -1,11 +1,11 @@
 ---
 name: sheet-json-schema-to-code
-description: Generate typed TypeScript or Java classes from a sheet-json schema so code calls getTotalIncome() instead of row[7]. Wraps the repo's real generators (@org-quicko/sheet-generator CLI, in.org.quicko.sheet:generator Maven plugin). Use when someone wants typed access to sheet-json in an application.
+description: Generate typed TypeScript zod beans or Java classes from a sheet-json schema so code calls getTotalIncome() instead of row[7]. Wraps the repo's real generators (@org-quicko/sheet-generator CLI, in.org.quicko.sheet:generator Maven plugin). Use when someone wants typed access to sheet-json in an application.
 ---
 
 # Generate typed classes from a schema
 
-Load `sheet-json-format` first. This skill runs the repo's real generators. It does not generate code by hand, because hand-written classes drift from the schema and from the library's decorators.
+Load `sheet-json-format` first. This skill runs the repo's real generators. It does not generate code by hand, because hand-written code drifts from the schema and from the libraries.
 
 Input: a `*.schema.json` in the sheet-json shape. With the `sheet-tools` MCP server (`mcp__sheet-tools__<tool>`):
 
@@ -21,7 +21,7 @@ Ask which language, and where the generated code goes, if the project does not m
 
 ## TypeScript (`@org-quicko/sheet-generator`, needs Node 22.12+)
 
-1. Install the runtime and generator: `npm install @org-quicko/sheet reflect-metadata class-transformer` and `npm install -D @org-quicko/sheet-generator`.
+1. Install the runtime and generator: `npm install @org-quicko/sheet @org-quicko/core zod` and `npm install -D @org-quicko/sheet-generator`.
 2. Put the schema in the project, for example `schema/<name>.schema.json`. The CLI takes a file or a directory of `.json` files.
 3. Add a script and run it:
 
@@ -33,26 +33,27 @@ Ask which language, and where the generated code goes, if the project does not m
 npm run generate
 ```
 
-4. Check the output. One class per node, in folders:
+4. Check the output. One zod bean per node, in folders:
    `workbook/<Name>Workbook.ts`, `sheets/<name-sheet>/<Name>Sheet.ts`, `tables/<name-table>/<Name>Table.ts` and `<Name>Row.ts`, `lists/<name-list>/<Name>List.ts`, plus `index.ts`.
-5. The TypeScript project needs `experimentalDecorators`, `emitDecoratorMetadata` and `import 'reflect-metadata'` once at startup. Run `tsc --noEmit` to prove the generated code compiles.
+5. Run `tsc --noEmit` to prove the generated code compiles. No decorators or `reflect-metadata` are needed.
 
 What you get:
 
-- Table rows: `getOrderId(): string`, `getAmount(): number`, with matching setters. The method name is the column name in PascalCase.
-- Lists: `valueOfTotalOrders(): number` and `addGeneratedBy(value)`.
-- Types come from the schema: `integer` and `number` → `number`, `object` → `JSONObject`, `array` → `JSONArray`. A nullable field (`["number","null"]`) is typed as a union with `null`.
+- Each workbook, sheet, table and list is a zod schema and a type with the same name. `OrdersWorkbook.parse(json)` checks the JSON and returns plain JSON.
+- Table rows: `OrdersRow.getOrderId(row)`, `OrdersRow.getAmount(row)`, with matching setters that return a new row. The method name is the column name in PascalCase.
+- Lists: `SummaryItem.valueOfTotalOrders(list)` and `SummaryItem.addGeneratedBy(list, value)`.
+- A util per bean, such as `OrdersSheetUtil.getOrdersTable(sheet)` and `OrdersTableUtil.getRow(table, 0)`. No util changes the object it gets.
+- Types come from the schema: `integer` and `number` → `z.number()`, a string `enum` → `z.enum([...])`, `object` → `JSONObject`, `array` → `JSONArray`. Each cell can be `null`.
 
 Use it:
 
 ```ts
-import 'reflect-metadata'
-import { plainToInstance } from 'class-transformer'
-import { CapitalGainsWorkbook } from './generated'
+import { CapitalGainsWorkbook, CapitalGainsWorkbookUtil, TradesRow, TradesSheetUtil, TradesTableUtil } from './generated'
 
-const workbook = plainToInstance(CapitalGainsWorkbook, json)
-const trade = (workbook.getSheet(0).getBlock('trades_table') as TradesTable).getRow(0)
-trade.getSellValue()
+const workbook = CapitalGainsWorkbook.parse(json)
+const sheet = CapitalGainsWorkbookUtil.getTradesSheet(workbook)!
+const trade = TradesTableUtil.getRow(TradesSheetUtil.getTradesTable(sheet)!, 0)
+TradesRow.getSellValue(trade)
 ```
 
 Confirm the exact accessors against the generated files before writing usage code, since the names follow the schema.

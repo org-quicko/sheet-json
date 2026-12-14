@@ -1,0 +1,56 @@
+---
+title: "Migrate from 2.x to 3.x"
+sidebarTitle: "Migrate from 2.x"
+description: "Change your code from the 2.x classes of @org-quicko/sheet to the 3.x zod beans and utils."
+---
+
+Version 3 removes the classes and the `class-transformer` support. It has only zod beans and utils, from the root entry point `@org-quicko/sheet`.
+
+## What changed
+
+| 2.x | 3.x |
+|---|---|
+| Classes `Workbook`, `Sheet`, `Table`, `List`, `Item`, `Row`, `Column` | Zod beans with the same names, and the utils. There is no `Column` bean. Use `TableUtils.getColumns(table)`. |
+| `table.getRow(0)`, `sheet.getBlock("payment_table")` | `TableUtils.getRow(table, 0)`, `SheetUtils.getBlock(sheet, "payment_table")` |
+| A method that changes the object, such as `table.addRow(row)` | A util that returns a new object, such as `TableUtils.addRow(table, row)` |
+| `plainToInstance(Workbook, json)` | `Workbook.parse(json)` |
+| `instanceToPlain(workbook)` | Not necessary. The data is plain JSON. |
+| `@org-quicko/sheet/beans` | Removed |
+| `new WorkbookConverter().toWorkbook(buffer, Class)` | `new WorkbookConverter().toWorkbook(buffer, name?)`. It returns plain JSON. |
+| `Workbook.fromXlsx(buffer)`, `Workbook.toXlsx(workbook)` | `new WorkbookConverter().toWorkbook(buffer)`, `new WorkbookConverter().toXlsx(workbook)` |
+| `SheetJsonEntityType` | The `@entity` text values: `"workbook"`, `"sheet"`, `"table"`, `"list"` |
+| `reflect-metadata`, `class-transformer`, `class-validator` | Not necessary. Install `zod` `^4.1`. |
+| `@org-quicko/sheet-generator` 2.x classes | `@org-quicko/sheet-generator` 3.x zod beans |
+
+## Steps
+
+1. Install `zod` `^4.1` and `@org-quicko/sheet` `^3.0.0`.
+2. Make sure that you use Node.js 22 or later.
+3. Remove `reflect-metadata`, `class-transformer` and `class-validator` if no other code uses them.
+4. Remove `experimentalDecorators` and `emitDecoratorMetadata` from `tsconfig.json` if no other code uses them.
+5. Change each import from `@org-quicko/sheet/beans` to `@org-quicko/sheet`.
+6. Generate your beans again with `@org-quicko/sheet-generator` 3.x. Refer to [Generated beans](/guides/generated-beans).
+7. Change each method call on a class to a call on a util or a generated util.
+8. Change each `toWorkbook(buffer, Class)` call to `toWorkbook(buffer)`. Parse the result with your workbook schema.
+
+## Example
+
+2.x:
+
+```typescript
+const workbook = new WorkbookConverter().toWorkbook(buffer, SalesWorkbook);
+const orders = workbook.getSummarySheet().getOrdersTable();
+orders.addRow(row);
+```
+
+3.x:
+
+```typescript
+import { WorkbookConverter } from "@org-quicko/sheet";
+import { OrdersTableUtil, SalesWorkbook, SalesWorkbookUtil, SummarySheetUtil } from "./generated";
+
+const workbook = SalesWorkbook.parse(new WorkbookConverter().toWorkbook(buffer));
+const sheet = SalesWorkbookUtil.getSummarySheet(workbook)!;
+const orders = SummarySheetUtil.getOrdersTable(sheet)!;
+const updatedOrders = OrdersTableUtil.addRow(orders, row); // `orders` stays the same
+```

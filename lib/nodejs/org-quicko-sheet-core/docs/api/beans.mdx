@@ -1,0 +1,188 @@
+---
+title: "Beans"
+sidebarTitle: "Beans"
+description: "The zod schemas and types of @org-quicko/sheet: BaseObject, Workbook, Sheet, Block, Table, List, Row and Item, and the define functions."
+---
+
+Each bean is a zod schema and a TypeScript type with the same name. Use the schema to check JSON. Use the type in your code.
+
+```typescript
+import { Table } from "@org-quicko/sheet";
+
+const table: Table = Table.parse(json);
+```
+
+## Schemas
+
+### BaseObject
+
+Extends the `BaseObject` of `@org-quicko/core/beans`. It accepts the keys of all workbooks, sheets and blocks.
+
+| Key | Schema |
+|---|---|
+| `@entity` | `z.string()` |
+| `name` | `z.string()` |
+| `id` | `z.string().nullish()` |
+| `metadata` | `JSONObject.nullish()` |
+| `description` | `z.string().optional()`, from the core `BaseObject` |
+| `created_at` | `z.number().optional()`, from the core `BaseObject` |
+| `updated_at` | `z.number().optional()`, from the core `BaseObject` |
+
+`parse` removes keys that the bean does not define.
+
+### Workbook
+
+`BaseObject` with these keys:
+
+| Key | Schema |
+|---|---|
+| `@entity` | `z.literal("workbook")` |
+| `sheets` | `z.array(Sheet)` |
+
+### Sheet
+
+`BaseObject` with these keys:
+
+| Key | Schema |
+|---|---|
+| `@entity` | `z.literal("sheet")` |
+| `blocks` | `z.array(Block)` |
+
+### Block
+
+`z.discriminatedUnion("@entity", [Table, List])`. The `@entity` key selects the `Table` schema or the `List` schema.
+
+### Table
+
+`BaseObject` with these keys:
+
+| Key | Schema |
+|---|---|
+| `@entity` | `z.literal("table")` |
+| `header` | `z.array(z.string())` |
+| `rows` | `z.array(Row)` |
+
+### List
+
+`BaseObject` with these keys:
+
+| Key | Schema |
+|---|---|
+| `@entity` | `z.literal("list")` |
+| `items` | `z.array(Item)` |
+
+### Row
+
+One table row. The type is `JSONArray`. The schema accepts any JSON array.
+
+### Item
+
+One list item. The type is `JSONObject`. The schema accepts any JSON object.
+
+## Extend a schema
+
+Extend a base schema for one table, list, sheet or workbook:
+
+```typescript
+import { z } from "zod";
+import { defineBlocks, defineSheets, Sheet, Table, Workbook } from "@org-quicko/sheet";
+
+const PaymentTable = Table.extend({
+	name: z.literal("payment_table"),
+	rows: z.array(PaymentRow.schema),
+});
+
+const SummarySheet = Sheet.extend({
+	name: z.literal("summary_sheet"),
+	blocks: defineBlocks({ payment_table: PaymentTable }),
+});
+
+const ReportWorkbook = Workbook.extend({
+	sheets: defineSheets({ summary_sheet: SummarySheet }),
+});
+```
+
+## defineRow
+
+```typescript
+function defineRow<C extends Record<string, z.ZodType>, Name extends string | undefined = undefined>(
+	columns: C,
+	tableName?: Name,
+	columnOrder?: readonly string[],
+): RowDefinition<C, Name>;
+```
+
+Defines the row of one table.
+
+| Parameter | Description |
+|---|---|
+| `columns` | Each column name and the zod schema of its cells, in header order |
+| `tableName` | The table name. If you supply it, the row type is specific to that table. |
+| `columnOrder` | The header order. Supply it when a column name is numeric, such as `2024`. |
+
+The result has these members:
+
+| Member | Description |
+|---|---|
+| `schema` | The row schema. Each cell can also be `null`. It adds `null` cells to a short row. It accepts extra JSON cells after the last column. |
+| `header` | The column names, in order |
+| `create(values)` | Returns a row in header order. A column with no value gets `null`. |
+| `get<Column>(row)` | Returns the cell of the column, or `null` |
+| `set<Column>(row, value)` | Returns a new row with the new cell. It adds `null` cells to a short row as necessary. |
+
+Throws an `Error` if:
+
+- A column name is numeric and you do not supply `columnOrder`.
+- `columnOrder` does not include each column exactly one time.
+- Two column names give the same getter name.
+
+## defineItem
+
+```typescript
+function defineItem<I extends Record<string, z.ZodType>>(items: I): ItemDefinition<I>;
+```
+
+Defines the items of one list.
+
+| Parameter | Description |
+|---|---|
+| `items` | Each item key and the zod schema of its value |
+
+The result has these members:
+
+| Member | Description |
+|---|---|
+| `schema` | The item schema. An item must have exactly one key. It checks known keys without regard to case and keeps items with unknown keys. |
+| `valueOf<Key>(list)` | Returns the value of the first item with the key, or `undefined` |
+| `add<Key>(list, value)` | Returns a new list with a new item at the end |
+
+Throws an `Error` if two keys are the same without regard to case, or if two keys give the same function name.
+
+## defineBlocks
+
+```typescript
+function defineBlocks(schemas: Record<string, z.ZodType<Block>>);
+```
+
+Returns an array schema for the `blocks` key of a sheet. For each block, it finds a schema by the block name, without regard to case. It checks the block with that schema. It checks other blocks with the `Block` schema and keeps them.
+
+## defineSheets
+
+```typescript
+function defineSheets(schemas: Record<string, z.ZodType<Sheet>>);
+```
+
+Returns an array schema for the `sheets` key of a workbook. For each sheet, it finds a schema by the sheet name, without regard to case. It checks the sheet with that schema. It checks other sheets with the `Sheet` schema and keeps them.
+
+<Note>
+  If you use `z.array(z.discriminatedUnion("name", [...]))` for `blocks` in place of `defineBlocks`, the schema rejects a block that is not in the list, and it matches names with case.
+</Note>
+
+## Getter and function names
+
+The `get`, `set`, `valueOf` and `add` names come from `NameUtils.toMethodName`. It splits the name at `_`, `.`, `-` and `@`, and makes the first letter of each part uppercase.
+
+| Name | Getter | Setter | Value | Add |
+|---|---|---|---|---|
+| `paid_epoch` | `getPaidEpoch` | `setPaidEpoch` | `valueOfPaidEpoch` | `addPaidEpoch` |
+| `2024` | `get2024` | `set2024` | `valueOf2024` | `add2024` |

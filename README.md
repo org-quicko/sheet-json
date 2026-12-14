@@ -84,8 +84,8 @@ sheet-json/
 |---|---|---|
 | `in.org.quicko.sheet:core` | [Java library](lib/java/org-quicko-sheet-core/) | Read and update workbooks, sheets, tables, and lists; convert workbook JSON into Java objects and back. |
 | `in.org.quicko.sheet:generator` | [Java generator](lib/java/org-quicko-sheet-generator/) | Generate Java classes and Jackson mixins from JSON Schema through a Maven plugin. |
-| `@org-quicko/sheet` | [Node.js library](lib/nodejs/org-quicko-sheet-core/) | Read and update workbook data through TypeScript classes; convert workbook JSON into class instances and back. The `@org-quicko/sheet/zod` entry point validates workbook JSON with zod and reads and updates it without classes. |
-| `@org-quicko/sheet-generator` | [Node.js generator](lib/nodejs/org-quicko-sheet-generator/) | Generate TypeScript classes from JSON Schema through the `schema-to-objects` command. |
+| `@org-quicko/sheet` | [Node.js library](lib/nodejs/org-quicko-sheet-core/) | Validate workbook JSON with zod schemas, read and update it as plain JSON, and convert it to XLSX and back. |
+| `@org-quicko/sheet-generator` | [Node.js generator](lib/nodejs/org-quicko-sheet-generator/) | Generate zod beans for `@org-quicko/sheet` from JSON Schema through the `schema-to-objects` command. |
 | Sheet Tools | [Browser application](frontend/nextjs/org-quicko-sheet-tools/) | Build workbook schemas and view or edit workbook data in a browser. |
 
 Each library has its own build configuration and published package name.
@@ -95,26 +95,26 @@ names.
 ## Generate classes from JSON Schema
 
 JSON Schema defines a workbook's sheets, tables, lists, and data types. The
-generators read that schema and create classes for the workbook, sheets,
-tables, rows, and lists. Application code uses these classes to access sheets
-and blocks and to read or update their values.
+generators read that schema and create code for the workbook, sheets,
+tables, rows, and lists: Java classes, or zod beans for TypeScript.
+Application code uses this code to access sheets and blocks and to read or
+update their values.
 
 For Java, configure the Maven plugin's `schema-to-pojo` goal. Its
 [implementation](lib/java/org-quicko-sheet-generator/src/main/java/in/org/quicko/sheet/generator/mojo/ObjectGeneratorMojo.java)
 defines the schema path, Java package, and output-directory parameters. For
 Node.js, follow the
-[generator setup](lib/nodejs/org-quicko-sheet-generator/README.md#configuration-and-setup)
+[generator workflow](lib/nodejs/org-quicko-sheet-generator/README.md#a-typical-workflow)
 to run `schema-to-objects`.
 
-Make structural changes in the schema and regenerate the classes. Direct
-changes to generated classes can be overwritten by the next generator run.
-After regeneration, compile the Java code or run the application's TypeScript
-check. Then deserialize representative workbook JSON and serialize it again
-to verify the generated name mappings and value conversions.
+Make structural changes in the schema and generate the code again. The next
+generator run can overwrite direct changes to generated code. After you
+generate the code, compile the Java code or run the application's TypeScript
+check. Then parse representative workbook JSON to verify the generated names
+and value types.
 
-For the Node.js library's data structure and JSON conversion, read the
-[data model](lib/nodejs/org-quicko-sheet-core/docs/concepts/data-model.mdx)
-and [serialization guide](lib/nodejs/org-quicko-sheet-core/docs/concepts/serialization.mdx).
+For the Node.js library's beans and utils, read the
+[`@org-quicko/sheet` README](lib/nodejs/org-quicko-sheet-core/README.md).
 
 ## Build the libraries
 

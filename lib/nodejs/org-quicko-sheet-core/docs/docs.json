@@ -26,17 +26,16 @@
           {
             "group": "Get Started",
             "pages": [
-              "introduction",
+              "index",
+              "installation",
               "quickstart",
-              "installation"
+              "migrate-from-2"
             ]
           },
           {
             "group": "Core Concepts",
             "pages": [
-              "concepts/data-model",
-              "concepts/json-structure",
-              "concepts/serialization"
+              "concepts/json-structure"
             ]
           },
           {
@@ -45,8 +44,7 @@
               "guides/working-with-tables",
               "guides/working-with-lists",
               "guides/xlsx-import-export",
-              "guides/metadata",
-              "guides/zod"
+              "guides/generated-beans"
             ]
           }
         ]
@@ -55,22 +53,11 @@
         "tab": "API Reference",
         "groups": [
           {
-            "group": "Data Classes",
+            "group": "API",
             "pages": [
-              "api/workbook",
-              "api/sheet",
-              "api/table",
-              "api/list",
-              "api/item",
-              "api/row",
-              "api/column"
-            ]
-          },
-          {
-            "group": "Utilities",
-            "pages": [
-              "api/workbook-converter",
-              "api/types"
+              "api/beans",
+              "api/utils",
+              "api/workbook-converter"
             ]
           }
         ]

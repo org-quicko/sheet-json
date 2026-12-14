@@ -1,126 +1,115 @@
 ---
-title: "Working with Table Blocks in Sheet.js"
+title: "Work with table blocks"
 sidebarTitle: "Tables"
-description: "Learn how to create, populate, query, and modify Table blocks in Sheet.js, including headers, rows, columns, and row manipulation methods."
+description: "Define the row of a table with defineRow, check rows with zod, and read and change rows with TableUtils."
 ---
 
-A `Table` is the primary columnar data block in Sheet.js. It holds a header row that names each column and an ordered list of data rows, making it the right structure whenever your data fits a grid — think database query results, CSV exports, or any uniform record sets. Each `Table` lives inside a `Sheet`, which in turn belongs to a `Workbook`.
+A table block has a `header` and `rows`. Each row is a JSON array. Each cell belongs to the header column at the same index.
 
-## Creating a Table
+## Define a row
 
-Instantiate a `Table` with `new Table()`, set its header using a `JSONArray` of column name strings, then attach it to a sheet with `addBlock`.
-
-```typescript
-import { Workbook, Sheet, Table } from '@org-quicko/sheet';
-import { JSONArray } from '@org-quicko/core';
-
-const workbook = new Workbook();
-const sheet = new Sheet();
-
-const table = new Table();
-table.setHeader(new JSONArray(['id', 'name', 'email']));
-
-sheet.addBlock(table);
-workbook.addSheet(sheet);
-```
-
-## Adding Rows
-
-Use `addRow` to append a single row, or `addRows` to bulk-append multiple rows at once. Each row is a `JSONArray` whose values correspond positionally to the header columns.
+`defineRow` takes each column name and the zod schema of its cells. Write the columns in header order.
 
 ```typescript
-import { Table } from '@org-quicko/sheet';
-import { JSONArray } from '@org-quicko/core';
+import { z } from "zod";
+import { defineRow, Table } from "@org-quicko/sheet";
 
-const table = new Table();
-table.setHeader(new JSONArray(['id', 'name', 'email']));
+export const PaymentRow = defineRow({
+	reference: z.string(),
+	amount: z.number(),
+	paid_epoch: z.number().nullable(),
+});
 
-// Add a single row
-table.addRow(new JSONArray([1, 'Alice', 'alice@example.com']));
+export const PaymentTable = Table.extend({
+	name: z.literal("payment_table"),
+	rows: z.array(PaymentRow.schema),
+});
 
-// Bulk-add multiple rows
-table.addRows([
-  new JSONArray([2, 'Bob',   'bob@example.com']),
-  new JSONArray([3, 'Carol', 'carol@example.com']),
-]);
+export type PaymentTable = z.infer<typeof PaymentTable>;
 ```
 
-## Reading Rows and Headers
+The result has these members:
 
-Retrieve the header with `getHeader()`, all rows with `getRows()`, and a specific row by zero-based index with `getRow(index)`.
+| Member | Description |
+|---|---|
+| `schema` | The zod schema of one row |
+| `header` | The column names, in order |
+| `create(values)` | Builds a row in header order. A column with no value gets `null`. |
+| `get<Column>(row)` | Returns the cell of the column, or `null` |
+| `set<Column>(row, value)` | Returns a new row with the new cell |
+
+The getter and setter names come from the column name. `paid_epoch` gives `getPaidEpoch` and `setPaidEpoch`. Refer to [`NameUtils.toMethodName`](/api/utils#nameutils).
+
+## How the row schema checks a row
+
+- Each cell can also be `null`.
+- If a row is shorter than the header, `parse` adds `null` cells at the end.
+- A row can have more cells than the header. `parse` accepts each extra cell that is a JSON value.
+- An error has the path of the bad cell, such as `["rows", 0, 1]` for the second cell of the first row.
 
 ```typescript
-const header = table.getHeader();
-console.log(header); // JSONArray ['id', 'name', 'email']
-
-const allRows = table.getRows();
-console.log(allRows.length); // 3
-
-const firstRow = table.getRow(0);
-console.log(firstRow); // JSONArray [1, 'Alice', 'alice@example.com']
+PaymentTable.parse({
+	"@entity": "table",
+	name: "payment_table",
+	header: ["reference", "amount", "paid_epoch"],
+	rows: [["PAY-1", 150]],
+}).rows; // [["PAY-1", 150, null]]
 ```
 
-<Warning>
-  `getRow(index)` throws a `RangeError` if `index` is greater than or equal to the number of rows. Always check `table.length()` before accessing by index when the bounds are not known in advance.
-</Warning>
+## Columns with a numeric name
 
-## Modifying Rows
-
-Replace a row in place with `replaceRow(index, newRow)`, delete a row by index with `removeRow(index)`, or remove and discard the last row with `popRow()`.
+JavaScript puts numeric object keys, such as `2024`, before the other keys. Thus the object order is not the header order. For a numeric column name, supply the table name and the column order:
 
 ```typescript
-// Replace the row at index 1
-table.replaceRow(1, new JSONArray([2, 'Bobby', 'bobby@example.com']));
+const RevenueRow = defineRow({ label: z.string(), 2024: z.number() }, "revenue_table", ["label", "2024"]);
 
-// Remove the row at index 0
-table.removeRow(0);
-
-// Drop the last row
-table.popRow();
+RevenueRow.create({ label: "Revenue", 2024: 150 }); // ["Revenue", 150]
 ```
 
-<Warning>
-  `removeRow(index)` throws a `RangeError` if the index is out of bounds.
-</Warning>
+`defineRow` throws an `Error` in these conditions:
 
-## Working with Columns
+- A column name is numeric and you do not supply the column order.
+- The column order does not include each column exactly one time.
+- Two column names give the same getter, such as `plan_id` and `plan-id`.
 
-`getColumns()` returns an array of `Column` objects, one per header entry. A `Column` extends `Array<JSONValue>`, where the **first element** is the column header and the **remaining elements** are the data values from each row. Use `getColumnHeader()` to read the header string conveniently.
+When you supply the table name, the row type is specific to that table. A generated row does this. Get such a row from a parsed table or from `create`.
+
+## Read rows
 
 ```typescript
-import { Column } from '@org-quicko/sheet';
+import { TableUtils } from "@org-quicko/sheet";
 
-const columns: Column[] = table.getColumns();
+const table = PaymentTable.parse(json);
 
-for (const col of columns) {
-  const header = col.getColumnHeader();   // e.g. 'name'
-  const values = col.slice(1);            // data values only
+TableUtils.getHeader(table); // ["reference", "amount", "paid_epoch"]
+TableUtils.length(table); // number of rows
+const first = TableUtils.getRow(table, 0); // throws a RangeError if the index is out of bounds
 
-  console.log(`Column: ${header}`);
-  values.forEach((val, i) => console.log(`  Row ${i}: ${val}`));
-}
+PaymentRow.getReference(first); // "PAY-1"
+PaymentRow.getPaidEpoch(first); // null
 ```
 
-This is particularly useful when you want to work with a single field across all rows — for example, extracting every email address — without iterating rows manually.
-
-## Epoch Date Columns
-
-Sheet.js recognises any column whose header contains the word `'epoch'` (case-insensitive) as an epoch-millisecond date column. During XLSX **export**, numeric epoch values in that column are automatically converted to ISO 8601 strings. During XLSX **import**, ISO 8601 strings in that column are converted back to epoch milliseconds.
+`TableUtils.getColumns(table)` returns each column as its header name followed by its values:
 
 ```typescript
-table.setHeader(new JSONArray(['name', 'created_epoch', 'updated_epoch']));
-
-table.addRow(new JSONArray(['Alice', 1700000000000, 1700086400000]));
+TableUtils.getColumns(table);
+// [["reference", "PAY-1", "PAY-2"], ["amount", 150, 90], ["paid_epoch", null, 1764547200000]]
 ```
 
-<Tip>
-  Name every timestamp column with `epoch` somewhere in the header (e.g. `created_epoch`, `last_login_epoch`) to get automatic date conversion with no extra code when reading or writing XLSX files.
-</Tip>
+## Change rows
 
-## Getting the Row Count
-
-`length()` returns the total number of data rows in the table, not counting the header.
+No util changes the table that it gets. Each util returns a new table.
 
 ```typescript
-console.log(table.length()); // 1
+const newRow = PaymentRow.create({ reference: "PAY-3", amount: 40 }); // ["PAY-3", 40, null]
+const paid = PaymentRow.setPaidEpoch(TableUtils.getRow(table, 0), 1764633600000);
+
+let updated = TableUtils.addRow(table, newRow);
+updated = TableUtils.replaceRow(updated, 0, paid);
+updated = TableUtils.removeRow(updated, 1);
+updated = TableUtils.popRow(updated); // removes the last row
 ```
+
+`getRow`, `replaceRow` and `removeRow` throw a `RangeError` for an index that is out of bounds.
+
+To put the new table back in its sheet, use `SheetUtils.replaceBlock(sheet, updated)`. Refer to [Utils](/api/utils).
