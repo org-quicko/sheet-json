@@ -1,0 +1,38 @@
+{
+  "name": "@sheet-tools/desktop",
+  "productName": "Sheet Tools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sheet Tools desktop app",
+  "author": "Quicko",
+  "homepage": "https://github.com/org-quicko/sheet-json",
+  "license": "AGPL-3.0-only",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "echo no tests",
+    "dist": "electron-vite build && electron-builder",
+    "dist:dir": "electron-vite build && electron-builder --dir"
+  },
+  "devDependencies": {
+    "@sheet-tools/core": "workspace:*",
+    "@sheet-tools/mcp": "workspace:*",
+    "@sheet-tools/ui": "workspace:*",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
+    "electron-vite": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.0.0"
+  }
+}
