@@ -1,32 +1,33 @@
-import { describe, expect, it } from "vitest";
-import { Item } from "../../src/beans/Item";
+import { describe, expect, it } from 'vitest';
+import { SettingsItem, settingsListJson, SettingsList } from '../fixtures';
 
-describe("Item", () => {
-    it("returns its value as a boolean, number or string", () => {
-        const item = new Item("count", "42");
+describe('defineItem', () => {
+  const settings = () => SettingsList.parse(settingsListJson());
 
-        expect(item.getKey()).toBe("count");
-        expect(item.getValue()).toBe("42");
-        expect(item.getNumberValue()).toBe(42);
-        expect(item.getStringValue()).toBe("42");
-        expect(item.getBooleanValue()).toBe(true);
-    });
+  it('reads a value by its key, without regard to case, like a generated list class', () => {
+    const list = SettingsList.parse({ ...settings(), items: [{ CURRENCY: 'USD' }] });
 
-    it("returns NaN for a value that isn't a number", () => {
-        expect(new Item("name", "first").getNumberValue()).toBeNaN();
-    });
+    expect(SettingsItem.valueOfCurrency(settings())).toBe('INR');
+    expect(SettingsItem.valueOfCurrency(list)).toBe('USD');
+    expect(list.items).toEqual([{ CURRENCY: 'USD' }]);
+    expect(SettingsItem.valueOfMaxRetries({ ...settings(), items: [] })).toBeUndefined();
+  });
 
-    it("treats empty and zero values as false", () => {
-        expect(new Item("a", "").getBooleanValue()).toBe(false);
-        expect(new Item("b", 0).getBooleanValue()).toBe(false);
-        expect(new Item("c", null).getBooleanValue()).toBe(false);
-    });
+  it('adds an item and leaves the given list as it was', () => {
+    const list = { ...settings(), items: [] };
 
-    it("equals another item with the same key, ignoring case, and the same value", () => {
-        const item = new Item("Total", 2);
+    const added = SettingsItem.addMaxRetries(list, 5);
 
-        expect(item.equals(new Item("total", 2))).toBe(true);
-        expect(item.equals(new Item("total", "2"))).toBe(false);
-        expect(item.equals(new Item("count", 2))).toBe(false);
-    });
+    expect(SettingsItem.valueOfMaxRetries(added)).toBe(5);
+    expect(list.items).toEqual([]);
+  });
+
+  it('has a schema that rejects a value of the wrong type', () => {
+    expect(SettingsItem.schema.safeParse({ MAX_RETRIES: 'three' }).success).toBe(false);
+  });
+
+  it('keeps new keys from the backend', () => {
+    const list = SettingsList.parse({ ...settings(), items: [{ region: 'south' }] });
+    expect(list.items).toEqual([{ region: 'south' }]);
+  });
 });

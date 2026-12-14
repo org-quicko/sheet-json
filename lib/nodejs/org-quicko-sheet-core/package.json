@@ -1,7 +1,7 @@
 {
 	"name": "@org-quicko/sheet",
-	"version": "2.1.0",
-	"description": "TypeScript toolkit featuring spreadsheet-like data structure & related utilities for modern internet applications.",
+	"version": "3.0.0",
+	"description": "TypeScript toolkit with zod schemas and utils for spreadsheet-like workbook JSON in modern internet applications.",
 	"author": "Quicko <developer@quicko.org.in>",
 	"main": "dist/cjs/index.cjs",
 	"module": "dist/esm/index.js",
@@ -22,60 +22,24 @@
 	],
 	"exports": {
 		".": {
+			"types": "./dist/types/index.d.ts",
 			"require": "./dist/cjs/index.cjs",
-			"import": "./dist/esm/index.js",
-			"types": "./dist/types/index.d.ts"
-		},
-		"./beans": {
-			"require": "./dist/cjs/beans/index.cjs",
-			"import": "./dist/esm/beans/index.js",
-			"types": "./dist/types/beans/index.d.ts"
-		},
-		"./beans/*": {
-			"require": "./dist/cjs/beans/*.cjs",
-			"import": "./dist/esm/beans/*.js",
-			"types": "./dist/types/beans/*.d.ts"
-		},
-		"./zod": {
-			"require": "./dist/cjs/zod/index.cjs",
-			"import": "./dist/esm/zod/index.js",
-			"types": "./dist/types/src/zod/index.d.ts"
-		}
-	},
-	"typesVersions": {
-		"*": {
-			".": [
-				"./dist/types/index.d.ts"
-			],
-			"./beans": [
-				"./dist/types/src/beans/index.d.ts"
-			],
-			"./zod": [
-				"./dist/types/src/zod/index.d.ts"
-			]
+			"import": "./dist/esm/index.js"
 		}
 	},
 	"directories": {
 		"lib": "./dist"
 	},
 	"engines": {
-		"node": ">=8.0.0"
+		"node": ">=22.0.0"
 	},
 	"dependencies": {
-		"@org-quicko/core": "^2.1.0",
-		"class-transformer": "^0.5.1",
-		"class-validator": "^0.15.1",
-		"reflect-metadata": "^0.2.2",
+		"@org-quicko/core": "^3.0.0",
 		"tslib": "^2.9.1",
 		"xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
 	},
 	"peerDependencies": {
 		"zod": "^4.1.0"
-	},
-	"peerDependenciesMeta": {
-		"zod": {
-			"optional": true
-		}
 	},
 	"devDependencies": {
 		"@rollup/plugin-commonjs": "^29.0.3",
