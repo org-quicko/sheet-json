@@ -1,6 +1,6 @@
 /* eslint-disable no-console */
 import { readFileSync } from "node:fs";
-import { ListUtils, SheetUtils, WorkbookUtils } from "@org-quicko/sheet/zod";
+import { ListUtils, SheetUtils, WorkbookUtils } from "@org-quicko/sheet";
 import { OrdersRow, OrdersTableUtil, SalesWorkbook, SalesWorkbookUtil, SummarySheetUtil, TotalsListUtil } from "./generated";
 
 const json = JSON.parse(readFileSync(new URL("./input/sales_workbook.json", import.meta.url), "utf-8"));
@@ -21,7 +21,7 @@ console.log("currency:", TotalsListUtil.valueOfCurrency(totals));
 
 // 3. Change values. Each util returns a new object and does not change the object it gets.
 // The generated utils have the methods of the generated classes. For other changes, such as
-// replacing a block or an item, use the generic utils of @org-quicko/sheet/zod.
+// replacing a block or an item, use the generic utils of @org-quicko/sheet.
 const paidOrder = OrdersRow.setPaidEpoch(OrdersRow.setIsPaid(OrdersTableUtil.getRow(orders, 1), true), 1764633600000);
 const newOrder = OrdersRow.create({ order_id: "ORD-3", customer: "Meera", amount: 300, is_paid: false });
 const updatedOrders = OrdersTableUtil.addRow(OrdersTableUtil.replaceRow(orders, 1, paidOrder), newOrder);

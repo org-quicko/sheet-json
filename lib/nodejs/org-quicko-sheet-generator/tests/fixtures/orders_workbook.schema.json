@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "enum": ["orders_workbook"]
+    },
+    "@entity": {
+      "type": "string",
+      "enum": ["workbook"]
+    },
+    "sheets": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "enum": ["orders_sheet"]
+              },
+              "@entity": {
+                "type": "string",
+                "enum": ["sheet"]
+              },
+              "blocks": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "enum": ["orders_table"]
+                        },
+                        "@entity": {
+                          "type": "string",
+                          "enum": ["table"]
+                        },
+                        "header": {
+                          "type": "array",
+                          "items": [
+                            {
+                              "type": "string",
+                              "enum": ["order_id"]
+                            },
+                            {
+                              "type": "string",
+                              "enum": ["amount"]
+                            },
+                            {
+                              "type": "string",
+                              "enum": ["is_paid"]
+                            }
+                          ],
+                          "additionalItems": false,
+                          "minItems": 3,
+                          "maxItems": 3
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ],
+                            "additionalItems": false,
+                            "minItems": 3,
+                            "maxItems": 3
+                          }
+                        }
+                      },
+                      "required": ["name", "@entity", "header", "rows"]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "enum": ["summary_list"]
+                        },
+                        "@entity": {
+                          "type": "string",
+                          "enum": ["list"]
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "total_orders": {
+                                "type": "number"
+                              },
+                              "generated_by": {
+                                "type": "string"
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["name", "@entity", "items"]
+                    }
+                  ]
+                }
+              }
+            },
+            "required": ["name", "@entity", "blocks"]
+          }
+        ]
+      }
+    }
+  },
+  "required": ["name", "@entity", "sheets"]
+}

@@ -1,8 +1,6 @@
 import { JsonSchema } from "../beans";
 import { createRequire } from "module";
 
-// import {version} from '../../package.json';
-
 const require = createRequire(import.meta.url);
 const pkg = require("../../package.json");
 
@@ -34,26 +32,29 @@ export class GeneratorUtil {
 	}
 
 	/**
-	 * Converts a snake_case string to camelCase.
-	 * @param str - The snake_case string to convert
-	 * @returns The camelCase string
+	 * Joins the parts of a wire name in PascalCase.
+	 * @param str - The wire name
+	 * @returns The PascalCase name
 	 */
-	public static toCamelCase(str: string): string {
+	public static toPascalCase(str: string): string {
 		return str
-			.split("_")
-			.map((word, index) => (index === 0 ? word : this.capitalize(word)))
+			.split(/[^a-zA-Z0-9]+/)
+			.map((word) => this.capitalize(word))
 			.join("");
 	}
 
 	/**
-	 * Converts a PascalCase, camelCase or snake_case string to kebab-case.
-	 * @param str - The string to convert
+	 * Converts a wire name to a kebab-case folder name.
+	 * @param str - The wire name
 	 * @returns The kebab-case string
 	 */
 	public static toKebabCase(str: string): string {
 		return str
-			.replace(/([a-z0-9])([A-Z])/g, "$1-$2") // handle camelCase or PascalCase
-			.replace(/_/g, "-") // handle snake_case
+			.replace(/([A-Z])([A-Z][a-z])/g, "$1-$2")
+			.replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+			.split(/[^a-zA-Z0-9]+/)
+			.filter(Boolean)
+			.join("-")
 			.toLowerCase();
 	}
 
@@ -71,31 +72,6 @@ export class GeneratorUtil {
 			return name;
 		}
 		return name + suffix;
-	}
-
-	/**
-	 * Converts a JSON Schema type to its TypeScript equivalent.
-	 * @param type - The JSON Schema type to convert
-	 * @returns The corresponding TypeScript type
-	 */
-	public static getTypeScriptType(type: unknown): string {
-		if (Array.isArray(type)) {
-			return type.map((t) => this.getTypeScriptType(t)).join(" | ");
-		}
-
-		const typeMap: Record<string, string> = {
-			integer: "number",
-			number: "number",
-			epoch: "number",
-			long: "number",
-			null: "null",
-			string: "string",
-			boolean: "boolean",
-			object: "JSONObject",
-			array: "JSONArray",
-		};
-
-		return typeMap[type as string] || "unknown";
 	}
 
 	/**

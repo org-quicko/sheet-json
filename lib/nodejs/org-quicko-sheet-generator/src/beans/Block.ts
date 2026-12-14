@@ -1,4 +1,4 @@
-import { JSONArray } from '@org-quicko/core';
+import type { JSONArray } from '@org-quicko/core/types';
 
 export interface Block {
     name: string;

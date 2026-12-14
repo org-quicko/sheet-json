@@ -6,7 +6,7 @@ This example generates zod beans for a sales workbook and uses them on plain JSO
 |---|---|
 | `input/sales_workbook.json` | The workbook JSON: one sheet with an `orders_table` and a `totals_list` |
 | `schema/sales_workbook.schema.json` | The JSON Schema that `json-to-schema` made from the workbook JSON |
-| `generated/` | The zod beans and their utils that `schema-to-objects --target zod` made from the schema |
+| `generated/` | The zod beans and their utils that `schema-to-objects` made from the schema |
 | `demo.ts` | Validates, reads and changes the workbook JSON with the beans, and rejects bad data |
 
 ## Run the example
