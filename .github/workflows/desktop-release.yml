@@ -35,8 +35,48 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version="${RELEASE_VERSION#desktop-v}"
+          # The heredoc is quoted so that the code fences stay fences. The one value it needs is filled in by sed.
+          cat > notes.md <<'EOF'
+          Sheet Tools desktop __VERSION__
+
+          ## Install
+
+          On macOS:
+
+          ```sh
+          brew install --cask org-quicko/tap/sheet-tools
+          ```
+
+          Or download the installer for your platform below.
+
+          ## Verify
+
+          Check the installer against `SHA256SUMS`:
+
+          ```sh
+          sha256sum --ignore-missing --check SHA256SUMS
+          ```
+
+          `SHA256SUMS` itself is signed. With [cosign](https://docs.sigstore.dev/):
+
+          ```sh
+          cosign verify-blob --bundle SHA256SUMS.cosign.bundle \
+            --certificate-identity-regexp '^https://github\.com/org-quicko/sheet-json/\.github/workflows/desktop-release\.yml@' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            SHA256SUMS
+          ```
+
+          Or, with the release GPG key, `gpg --verify SHA256SUMS.asc SHA256SUMS`.
+
+          Each installer also carries build provenance:
+
+          ```sh
+          gh attestation verify Sheet-Tools-mac-arm64.zip --repo org-quicko/sheet-json
+          ```
+          EOF
+          sed -i "s/__VERSION__/$version/g" notes.md
           gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "v$version" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$version" --notes "Sheet Tools desktop $version"
+            || gh release create "v$version" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$version" --notes-file notes.md
 
   build:
     name: Build ${{ matrix.name }}
@@ -122,3 +162,66 @@ jobs:
             desktop/apps/desktop/release/*.AppImage
             desktop/apps/desktop/release/*.deb
           if-no-files-found: error
+
+  # One checksum file over every installer, signed twice, as the silo release does. It is the single
+  # object a user or a package manager (the Homebrew cask) can be pointed at, whatever it can verify.
+  # Runs only for a release, after all three builds have uploaded into the draft.
+  checksums:
+    name: Checksum and sign the installers
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # read the draft and upload to it
+      id-token: write # Sigstore keyless signing, and the provenance attestation
+      attestations: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download the installers from the draft
+        shell: bash
+        run: |
+          version="${RELEASE_VERSION#desktop-v}"
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+          gh release download "v$version" --dir dist \
+            --pattern '*.dmg' --pattern '*.zip' --pattern '*.exe' --pattern '*.AppImage' --pattern '*.deb'
+
+      - name: Checksum every installer
+        working-directory: dist
+        run: sha256sum Sheet-Tools-* | tee SHA256SUMS
+
+      # Sigstore is keyless: the signing identity is this workflow's OIDC token, so there is no private key to leak or rotate.
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign SHA256SUMS with Sigstore
+        working-directory: dist
+        run: cosign sign-blob --yes --bundle SHA256SUMS.cosign.bundle SHA256SUMS
+
+      # Skipped, not failed, when the secret is absent, so releases can go out before the key exists.
+      - name: Sign SHA256SUMS with the release GPG key
+        working-directory: dist
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "::warning::GPG_PRIVATE_KEY is not set, publishing without SHA256SUMS.asc"
+            exit 0
+          fi
+          printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --quiet --import
+          printf '%s' "$GPG_PASSPHRASE" | gpg --batch --yes --quiet \
+            --pinentry-mode loopback --passphrase-fd 0 \
+            --detach-sign --armor --output SHA256SUMS.asc SHA256SUMS
+          gpg --verify SHA256SUMS.asc SHA256SUMS
+
+      # Which workflow, at which commit, built each installer. Verified with `gh attestation verify`.
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/Sheet-Tools-*
+
+      - name: Upload the checksums to the draft
+        working-directory: dist
+        run: |
+          assets=(SHA256SUMS SHA256SUMS.cosign.bundle)
+          if [ -f SHA256SUMS.asc ]; then assets+=(SHA256SUMS.asc); fi
+          gh release upload "$TAG" --clobber "${assets[@]}"

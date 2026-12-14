@@ -1,0 +1,78 @@
+name: Desktop Homebrew cask
+
+# Updates the sheet-tools cask in org-quicko/homebrew-tap when a desktop release is published.
+#
+# Desktop release builds into a draft, and a person publishes it after a check. The cask must not
+# point at a draft, whose files a user cannot download, so this runs on publish, not in that workflow.
+# Run it by hand with a version (for example 2026.12.15) to render the cask again for a published release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Published desktop version (for example 2026.12.15)'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  cask:
+    name: Update the cask
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name || format('v{0}', inputs.version) }}
+    steps:
+      # Other releases of this repository (the website) have no desktop installers and no cask to update.
+      - name: Check that this is a desktop release
+        id: kind
+        run: |
+          if grep -qx 'Sheet-Tools-mac-arm64.zip' <<< "$(gh release view "$TAG" --json assets --jq '.assets[].name')"; then
+            echo "desktop=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$TAG has no macOS installers, so there is no cask to update"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.kind.outputs.desktop == 'true'
+        with:
+          path: sheet-json
+
+      # A token, not GITHUB_TOKEN: the tap is a different repository, and this run's token cannot write to it.
+      - uses: actions/checkout@v7
+        if: steps.kind.outputs.desktop == 'true'
+        with:
+          repository: org-quicko/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+
+      # From the published release, so the checksums in the cask are the ones `brew install` checks against.
+      - name: Fetch the published checksums
+        if: steps.kind.outputs.desktop == 'true'
+        run: gh release download "$TAG" --pattern SHA256SUMS --dir sheet-json
+
+      - name: Render the cask
+        if: steps.kind.outputs.desktop == 'true'
+        run: |
+          mkdir -p tap/Casks
+          node sheet-json/desktop/tools/render-cask.mjs \
+            --version "${TAG#v}" \
+            --checksums sheet-json/SHA256SUMS \
+            --out tap/Casks/sheet-tools.rb
+
+      - name: Commit to the tap
+        if: steps.kind.outputs.desktop == 'true'
+        working-directory: tap
+        run: |
+          if [ -z "$(git status --porcelain -- Casks/sheet-tools.rb)" ]; then
+            echo "::notice::cask already at ${TAG#v}"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/sheet-tools.rb
+          git commit -m "sheet-tools ${TAG#v}"
+          git push
