@@ -1,4 +1,3 @@
-import { JSONObject, JSONValue } from '@org-quicko/core/types';
 import { z } from 'zod';
 import { ListUtils } from '../utils/ListUtils';
 import { MethodName, NameUtils } from '../utils/NameUtils';
@@ -7,12 +6,12 @@ import type { List } from './List';
 /**
  * One list item: an object with one key and its value.
  */
-export type Item = JSONObject;
+export type Item = Record<string, z.core.util.JSONType>;
 
 /**
  * Accepts any item.
  */
-export const Item: z.ZodType<Item> = JSONObject;
+export const Item: z.ZodType<Item> = z.record(z.string(), z.json());
 
 /**
  * The items of one list: their schema, and a `valueOf` and an `add` method for each key,
@@ -78,7 +77,7 @@ export function defineItem<I extends Record<string, z.ZodType>>(items: I): ItemD
       const item = ListUtils.getItem(list, key);
       return item === null ? undefined : Object.values(item)[0];
     };
-    definition[`add${methodName}`] = (list: List, value: JSONValue) =>
+    definition[`add${methodName}`] = (list: List, value: z.core.util.JSONType) =>
       ListUtils.addItem(list, { [key]: value });
   });
   return definition as ItemDefinition<I>;

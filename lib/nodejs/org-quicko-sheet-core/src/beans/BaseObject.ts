@@ -1,5 +1,4 @@
 import { BaseObject as CoreBaseObject } from '@org-quicko/core/beans';
-import { JSONObject } from '@org-quicko/core/types';
 import { z } from 'zod';
 
 /**
@@ -9,7 +8,7 @@ export const BaseObject = CoreBaseObject.extend({
   id: z.string().nullish(),
   '@entity': z.string(),
   name: z.string(),
-  metadata: JSONObject.nullish(),
+  metadata: z.record(z.string(), z.json()).nullish(),
 });
 
 /**

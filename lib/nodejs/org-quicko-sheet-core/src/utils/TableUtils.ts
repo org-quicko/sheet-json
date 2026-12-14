@@ -1,4 +1,4 @@
-import type { JSONValue } from '@org-quicko/core/types';
+import type { z } from 'zod';
 import type { Table } from '../beans/Table';
 
 const checkIndex = (table: Table, index: number): void => {
@@ -65,7 +65,7 @@ export const TableUtils = {
   /**
    * Returns each column as its header name followed by its values, like `Table.getColumns`.
    */
-  getColumns(table: Table): JSONValue[][] {
+  getColumns(table: Table): z.core.util.JSONType[][] {
     return table.header.map((column, columnIndex) => [
       column,
       ...table.rows.map((row) => row[columnIndex] ?? null),

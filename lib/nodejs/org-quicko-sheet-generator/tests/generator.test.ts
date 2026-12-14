@@ -137,4 +137,33 @@ describe("json-to-schema with ZodObjectGeneratorUtil", () => {
 
 		expect(OrdersWorkbook.parse(ORDERS_JSON)).toEqual(ORDERS_JSON);
 	});
+
+	it("generates beans that check object, array and untyped values as JSON, without @org-quicko/core", async () => {
+		const json = {
+			name: "audit_workbook",
+			"@entity": "workbook",
+			sheets: [
+				{
+					name: "audit_sheet",
+					"@entity": "sheet",
+					blocks: [
+						{ name: "events_table", "@entity": "table", header: ["payload", "tags"], rows: [[{ retries: 3 }, ["a", 1]]] },
+						{ name: "info_list", "@entity": "list", items: [{ config: { mode: "fast" } }] },
+					],
+				},
+			],
+		};
+		ZodObjectGeneratorUtil.generate(JsonToSchemaGeneratorUtil.generate(json as any) as any, zodDir);
+		const { AuditWorkbook, EventsRow, InfoItem } = await import(path.join(zodDir, "index.ts"));
+		const generated = fs.readdirSync(zodDir, { recursive: true, encoding: "utf-8" })
+			.filter((file) => file.endsWith(".ts"))
+			.map((file) => fs.readFileSync(path.join(zodDir, file), "utf-8"))
+			.join("\n");
+
+		expect(AuditWorkbook.parse(json)).toEqual(json);
+		expect(EventsRow.schema.safeParse(["not an object", []]).success).toBe(false);
+		expect(EventsRow.schema.safeParse([{}, { not: "an array" }]).success).toBe(false);
+		expect(InfoItem.schema.safeParse({ config: { when: new Date() } }).success).toBe(false);
+		expect(generated).not.toContain("@org-quicko/core");
+	});
 });

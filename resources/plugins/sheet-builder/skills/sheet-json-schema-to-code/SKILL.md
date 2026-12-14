@@ -21,7 +21,7 @@ Ask which language, and where the generated code goes, if the project does not m
 
 ## TypeScript (`@org-quicko/sheet-generator`, needs Node 22.12+)
 
-1. Install the runtime and generator: `npm install @org-quicko/sheet @org-quicko/core zod` and `npm install -D @org-quicko/sheet-generator`.
+1. Install the runtime and generator: `npm install @org-quicko/sheet zod` and `npm install -D @org-quicko/sheet-generator`.
 2. Put the schema in the project, for example `schema/<name>.schema.json`. The CLI takes a file or a directory of `.json` files.
 3. Add a script and run it:
 
@@ -43,7 +43,7 @@ What you get:
 - Table rows: `OrdersRow.getOrderId(row)`, `OrdersRow.getAmount(row)`, with matching setters that return a new row. The method name is the column name in PascalCase.
 - Lists: `SummaryItem.valueOfTotalOrders(list)` and `SummaryItem.addGeneratedBy(list, value)`.
 - A util per bean, such as `OrdersSheetUtil.getOrdersTable(sheet)` and `OrdersTableUtil.getRow(table, 0)`. No util changes the object it gets.
-- Types come from the schema: `integer` and `number` → `z.number()`, a string `enum` → `z.enum([...])`, `object` → `JSONObject`, `array` → `JSONArray`. Each cell can be `null`.
+- Types come from the schema: `integer` and `number` → `z.number()`, a string `enum` → `z.enum([...])`, `object` → `z.record(z.string(), z.json())`, `array` → `z.array(z.json())`. Each cell can be `null`.
 
 Use it:
 

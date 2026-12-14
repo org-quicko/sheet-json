@@ -23,7 +23,7 @@ Extends the `BaseObject` of `@org-quicko/core/beans`. It accepts the keys of all
 | `@entity` | `z.string()` |
 | `name` | `z.string()` |
 | `id` | `z.string().nullish()` |
-| `metadata` | `JSONObject.nullish()` |
+| `metadata` | `z.record(z.string(), z.json()).nullish()` |
 | `description` | `z.string().optional()`, from the core `BaseObject` |
 | `created_at` | `z.number().optional()`, from the core `BaseObject` |
 | `updated_at` | `z.number().optional()`, from the core `BaseObject` |
@@ -73,11 +73,11 @@ Extends the `BaseObject` of `@org-quicko/core/beans`. It accepts the keys of all
 
 ### Row
 
-One table row. The type is `JSONArray`. The schema accepts any JSON array.
+One table row. The schema is `z.array(z.json())`. It accepts any JSON array.
 
 ### Item
 
-One list item. The type is `JSONObject`. The schema accepts any JSON object.
+One list item. The schema is `z.record(z.string(), z.json())`. It accepts any JSON object.
 
 ## Extend a schema
 

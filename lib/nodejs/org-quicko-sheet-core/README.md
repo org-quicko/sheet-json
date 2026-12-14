@@ -14,7 +14,7 @@ A workbook has sheets. A sheet has blocks. A block is a table or a list. All dat
 ## Installation
 
 ```bash
-npm install @org-quicko/sheet @org-quicko/core zod
+npm install @org-quicko/sheet zod
 ```
 
 - `zod` `^4.1` is a required peer dependency.

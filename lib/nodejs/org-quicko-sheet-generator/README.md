@@ -5,10 +5,10 @@ A command-line tool that generates JSON Schemas from workbook JSON or Excel file
 ### Installation
 ```bash
 npm install -D @org-quicko/sheet-generator
-npm install @org-quicko/sheet @org-quicko/core zod
+npm install @org-quicko/sheet zod
 ```
 
-The generated beans need `@org-quicko/sheet` (3.x), `@org-quicko/core` (3.x) and `zod` (4.x).
+The generated beans need `@org-quicko/sheet` (3.x) and `zod` (4.x).
 
 ##### Prerequisites
 - Node.js: v22.12.0 or higher

@@ -18,8 +18,6 @@ type Block = NamedBean & {
 
 type Sheet = NamedBean & { blocks: Block[] };
 
-const CORE_ZOD_TYPES = ['JSONArray', 'JSONObject', 'JSONValue'];
-
 /**
  * Generates zod beans from a workbook JSON Schema, for `@org-quicko/sheet`.
  *
@@ -94,14 +92,14 @@ export class ZodObjectGeneratorUtil {
           epoch: 'z.number()',
           long: 'z.number()',
           boolean: 'z.boolean()',
-          object: 'JSONObject',
-          array: 'JSONArray',
+          object: 'z.record(z.string(), z.json())',
+          array: 'z.array(z.json())',
         };
-        return zodType[type] ?? 'JSONValue';
+        return zodType[type] ?? 'z.json()';
       });
 
     if (zodTypes.length === 0) {
-      return nullable ? 'z.null()' : 'JSONValue';
+      return nullable ? 'z.null()' : 'z.json()';
     }
     const zod = zodTypes.length === 1 ? zodTypes[0] : `z.union([${zodTypes.join(', ')}])`;
     return nullable ? `${zod}.nullable()` : zod;
@@ -206,7 +204,7 @@ ${this.util(className, methods)}`;
       (column, index) => `    [${GeneratorUtil.quote(column)}]: ${this.toZod(cellSchemas[index])},`,
     );
 
-    const row = `${GeneratorUtil.AUTO_GEN_COMMENT}${this.coreImport(columns.join('\n'))}import { defineRow } from '@org-quicko/sheet';
+    const row = `${GeneratorUtil.AUTO_GEN_COMMENT}import { defineRow } from '@org-quicko/sheet';
 import { z } from 'zod';
 
 export const ${rowClassName} = defineRow({
@@ -284,7 +282,7 @@ export const ${block.className} = List.extend({
 
 export type ${block.className} = z.infer<typeof ${block.className}>;
 ${this.util(block.className, methods)}`
-        : `${GeneratorUtil.AUTO_GEN_COMMENT}${this.coreImport(items.join('\n'))}import { defineItem, List, NameUtils } from '@org-quicko/sheet';
+        : `${GeneratorUtil.AUTO_GEN_COMMENT}import { defineItem, List, NameUtils } from '@org-quicko/sheet';
 import { z } from 'zod';
 
 export const ${itemClassName} = defineItem({
@@ -304,13 +302,6 @@ ${this.util(block.className, methods)}`;
       this.folderName(block.name),
     );
     FileUtil.write(path.join(directory, `${block.className}.ts`), content);
-  }
-
-  private static coreImport(code: string): string {
-    const used = CORE_ZOD_TYPES.filter((type) => new RegExp(`\\b${type}\\b`).test(code));
-    return used.length === 0
-      ? ''
-      : `import { ${used.join(', ')} } from '@org-quicko/core/types';\n`;
   }
 
   private static blockDir(block: Block): string {

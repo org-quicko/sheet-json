@@ -11,23 +11,23 @@ description: "Install @org-quicko/sheet with its peer dependency zod, and import
 
 ## Install the package
 
-Install the package, `@org-quicko/core` and `zod`:
+Install the package and `zod`:
 
 <CodeGroup>
 ```bash npm
-npm install @org-quicko/sheet @org-quicko/core zod
+npm install @org-quicko/sheet zod
 ```
 
 ```bash yarn
-yarn add @org-quicko/sheet @org-quicko/core zod
+yarn add @org-quicko/sheet zod
 ```
 
 ```bash pnpm
-pnpm add @org-quicko/sheet @org-quicko/core zod
+pnpm add @org-quicko/sheet zod
 ```
 </CodeGroup>
 
-`@org-quicko/core` has the JSON types `JSONValue`, `JSONObject` and `JSONArray`. Import them from `@org-quicko/core/types` when your code uses them.
+For JSON values, use `z.json()` from zod. The package installs `@org-quicko/core` as its own dependency.
 
 ## Import
 

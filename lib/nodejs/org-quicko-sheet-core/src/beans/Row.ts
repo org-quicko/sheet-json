@@ -1,16 +1,15 @@
-import { JSONArray, JSONValue } from '@org-quicko/core/types';
 import { z } from 'zod';
 import { MethodName, NameUtils } from '../utils/NameUtils';
 
 /**
  * One table row. Each value belongs to the header column at the same index.
  */
-export type Row = JSONArray;
+export type Row = z.core.util.JSONType[];
 
 /**
  * Accepts any row.
  */
-export const Row: z.ZodType<Row> = JSONArray;
+export const Row: z.ZodType<Row> = z.array(z.json());
 
 declare const rowTableName: unique symbol;
 
@@ -77,7 +76,7 @@ export function defineRow<
   }
   NameUtils.assertUniqueMethodNames(header);
   const [firstCell, ...cells] = header.map((column) => columns[column].nullable());
-  const tuple = firstCell ? z.tuple([firstCell, ...cells], JSONValue) : Row;
+  const tuple = firstCell ? z.tuple([firstCell, ...cells], z.json()) : Row;
   const schema = z.preprocess((input) => {
     if (!Array.isArray(input) || input.length >= header.length) {
       return input;
@@ -88,13 +87,13 @@ export function defineRow<
   const definition: Record<string, unknown> = {
     schema,
     header,
-    create: (values: Record<string, JSONValue | undefined>): Row =>
+    create: (values: Record<string, z.core.util.JSONType | undefined>): Row =>
       header.map((column) => (Object.hasOwn(values, column) ? (values[column] ?? null) : null)),
   };
   header.forEach((column, index) => {
     const methodName = NameUtils.toMethodName(column);
     definition[`get${methodName}`] = (row: Row) => row[index] ?? null;
-    definition[`set${methodName}`] = (row: Row, value: JSONValue): Row => {
+    definition[`set${methodName}`] = (row: Row, value: z.core.util.JSONType): Row => {
       const updatedRow = Array.from(
         { length: Math.max(row.length, index + 1) },
         (_, cellIndex) => row[cellIndex] ?? null,
