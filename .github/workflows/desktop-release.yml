@@ -1,6 +1,7 @@
 name: Desktop release
 
-# Tag desktop-vX.Y.Z to build installers for Windows, macOS and Linux and attach them to a draft GitHub Release.
+# Tag desktop-vX.Y.Z to build installers for Windows, macOS and Linux, publish them as a GitHub Release with signed
+# checksums, and update the sheet-tools cask in org-quicko/homebrew-tap, as the silo release does.
 # Run it by hand with a version (for example 0.1.0) to do the same without a tag.
 # Run it by hand with the version left empty to try the build: installers are kept as workflow artifacts only.
 on:
@@ -165,14 +166,15 @@ jobs:
 
   # One checksum file over every installer, signed twice, as the silo release does. It is the single
   # object a user or a package manager (the Homebrew cask) can be pointed at, whatever it can verify.
-  # Runs only for a release, after all three builds have uploaded into the draft.
-  checksums:
-    name: Checksum and sign the installers
+  # Runs only for a release, after all three builds have uploaded into the draft, and then publishes it.
+  # The release stays a draft until here, so no user or installed app sees a release with missing files.
+  release:
+    name: Sign and publish the release
     needs: build
     if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.version != ''
     runs-on: ubuntu-latest
     permissions:
-      contents: write # read the draft and upload to it
+      contents: write # read the draft, upload to it and publish it
       id-token: write # Sigstore keyless signing, and the provenance attestation
       attestations: write
     env:
@@ -225,3 +227,52 @@ jobs:
           assets=(SHA256SUMS SHA256SUMS.cosign.bundle)
           if [ -f SHA256SUMS.asc ]; then assets+=(SHA256SUMS.asc); fi
           gh release upload "$TAG" --clobber "${assets[@]}"
+
+      # Installed apps see the update from here on.
+      - name: Publish the release
+        run: gh release edit "$TAG" --draft=false --latest
+
+  homebrew:
+    name: Update the Homebrew cask
+    needs: release
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: sheet-json
+
+      # A token, not GITHUB_TOKEN: the tap is a different repository, and this run's token cannot write to it.
+      - uses: actions/checkout@v7
+        with:
+          repository: org-quicko/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+
+      # From the published release, so the checksums in the cask are the ones `brew install` checks against.
+      - name: Fetch the published checksums
+        run: gh release download "v${RELEASE_VERSION#desktop-v}" --pattern SHA256SUMS --dir sheet-json
+
+      - name: Render the cask
+        run: |
+          mkdir -p tap/Casks
+          node sheet-json/desktop/tools/render-cask.mjs \
+            --version "${RELEASE_VERSION#desktop-v}" \
+            --checksums sheet-json/SHA256SUMS \
+            --out tap/Casks/sheet-tools.rb
+
+      - name: Commit to the tap
+        working-directory: tap
+        run: |
+          version="${RELEASE_VERSION#desktop-v}"
+          if [ -z "$(git status --porcelain -- Casks/sheet-tools.rb)" ]; then
+            echo "::notice::cask already at $version"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/sheet-tools.rb
+          git commit -m "sheet-tools $version"
+          git push

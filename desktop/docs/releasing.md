@@ -10,9 +10,9 @@ Installers are built by `.github/workflows/desktop-release.yml` with electron-bu
    git tag desktop-v0.2.0
    git push origin desktop-v0.2.0
    ```
-3. The workflow builds on Windows, macOS and Linux and attaches the installers to a **draft** GitHub Release.
-4. Check the draft, then publish it. Installed apps only see an update once the release is published.
-5. When you publish, `.github/workflows/desktop-homebrew.yml` updates the `sheet-tools` cask in [org-quicko/homebrew-tap](https://github.com/org-quicko/homebrew-tap).
+3. The workflow builds on Windows, macOS and Linux, attaches the installers and signed checksums to a GitHub Release, publishes it, and updates the `sheet-tools` cask in [org-quicko/homebrew-tap](https://github.com/org-quicko/homebrew-tap). This is the same path as the silo release.
+
+The release stays a draft until all the files are attached. Installed apps see the update when the workflow publishes it, so test the build before you push the tag.
 
 You can also start a release without a tag: Actions, Desktop release, Run workflow, and enter the version (for example `0.2.0`). Run from `main`.
 
@@ -30,7 +30,7 @@ Files are named `Sheet-Tools-<os>-<arch>.<ext>` with no version, so `https://git
 
 ## Checksums and signatures
 
-After the three builds, the release workflow writes `SHA256SUMS` over every installer and attaches it to the draft with two signatures, as the silo release does:
+After the three builds, the release workflow writes `SHA256SUMS` over every installer and attaches it to the release with two signatures, as the silo release does:
 
 | File | What it is |
 | --- | --- |
@@ -45,7 +45,7 @@ These are not code signatures: macOS and Windows still treat the apps as unsigne
 
 The cask is rendered from `desktop/packaging/homebrew/sheet-tools.rb.tmpl` by `desktop/tools/render-cask.mjs`, with the checksums of the macOS zips from the published `SHA256SUMS`. Edit the template, not the cask in the tap. The render fails, and nothing is committed, if a checksum is missing.
 
-To render the cask again for a published release, run the Desktop Homebrew cask workflow by hand with the version.
+If only the cask update fails (for example, the tap token expired), fix the cause and re-run the failed job of the release run.
 
 ## Auto-update
 
