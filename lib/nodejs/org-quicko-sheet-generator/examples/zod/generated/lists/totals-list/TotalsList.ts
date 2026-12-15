@@ -3,7 +3,7 @@
 import { defineItem, List, NameUtils } from '@org-quicko/sheet';
 import { z } from 'zod';
 
-export const TotalsItem = defineItem({
+const TotalsListItems = defineItem({
     ['currency']: z.string(),
     ['total_amount']: z.number(),
     ['order_count']: z.number(),
@@ -11,7 +11,7 @@ export const TotalsItem = defineItem({
 
 export const TotalsList = List.extend({
     name: List.shape.name.refine((name) => NameUtils.isSameName(name, 'totals_list')),
-    items: z.array(TotalsItem.schema),
+    items: z.array(TotalsListItems.schema),
 });
 
 export type TotalsList = z.infer<typeof TotalsList>;
@@ -27,15 +27,17 @@ export const TotalsListUtil = {
         items: [],
     }),
 
-    ['valueOfCurrency']: (list: TotalsList) => TotalsItem['valueOfCurrency'](list),
+    ['getCurrency']: (list: TotalsList) => TotalsListItems.util['getCurrency'](list),
 
-    ['addCurrency']: (list: TotalsList, value: Parameters<typeof TotalsItem['addCurrency']>[1]) => TotalsItem['addCurrency'](list, value),
+    ['setCurrency']: (list: TotalsList, value: Parameters<typeof TotalsListItems.util['setCurrency']>[1]) => TotalsListItems.util['setCurrency'](list, value),
 
-    ['valueOfTotalAmount']: (list: TotalsList) => TotalsItem['valueOfTotalAmount'](list),
+    ['getTotalAmount']: (list: TotalsList) => TotalsListItems.util['getTotalAmount'](list),
 
-    ['addTotalAmount']: (list: TotalsList, value: Parameters<typeof TotalsItem['addTotalAmount']>[1]) => TotalsItem['addTotalAmount'](list, value),
+    ['setTotalAmount']: (list: TotalsList, value: Parameters<typeof TotalsListItems.util['setTotalAmount']>[1]) => TotalsListItems.util['setTotalAmount'](list, value),
 
-    ['valueOfOrderCount']: (list: TotalsList) => TotalsItem['valueOfOrderCount'](list),
+    ['getOrderCount']: (list: TotalsList) => TotalsListItems.util['getOrderCount'](list),
 
-    ['addOrderCount']: (list: TotalsList, value: Parameters<typeof TotalsItem['addOrderCount']>[1]) => TotalsItem['addOrderCount'](list, value),
+    ['setOrderCount']: (list: TotalsList, value: Parameters<typeof TotalsListItems.util['setOrderCount']>[1]) => TotalsListItems.util['setOrderCount'](list, value),
 };
+
+TotalsListUtil.getCurrency(totalsList);

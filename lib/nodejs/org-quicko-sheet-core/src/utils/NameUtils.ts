@@ -9,7 +9,7 @@ type MethodParts<
   : Capitalize<Part>;
 
 /**
- * The part of a method name after `get`, `set`, `valueOf` or `add`. `paid_epoch` gives
+ * The part of a method name after `get`, `set` or `add`. `paid_epoch` gives
  * `PaidEpoch`, the same name the generator uses for class methods.
  */
 export type MethodName<S extends string> = string extends S ? string : MethodParts<S>;

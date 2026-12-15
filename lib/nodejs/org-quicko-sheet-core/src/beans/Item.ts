@@ -14,27 +14,34 @@ export type Item = Record<string, z.core.util.JSONType>;
 export const Item: z.ZodType<Item> = z.record(z.string(), z.json());
 
 /**
- * The items of one list: their schema, and a `valueOf` and an `add` method for each key,
- * like a generated list class. `add` returns a new list and does not change the list it gets.
+ * The methods of one list type: a getter and a setter for each item key.
+ * A setter returns a new list and does not change the list it gets.
  */
-export type ItemDefinition<I extends Record<string, z.ZodType>> = {
-  readonly schema: z.ZodType<Item>;
-} & {
-  [K in Extract<keyof I, string | number> as `valueOf${MethodName<`${K}`>}`]: (
+export type ItemUtil<I extends Record<string, z.ZodType>> = {
+  [K in Extract<keyof I, string | number> as `get${MethodName<`${K}`>}`]: (
     list: List,
-  ) => z.output<I[K]> | undefined;
+  ) => z.output<I[K]> | null;
 } & {
-  [K in Extract<keyof I, string | number> as `add${MethodName<`${K}`>}`]: <L extends List>(
+  [K in Extract<keyof I, string | number> as `set${MethodName<`${K}`>}`]: <L extends List>(
     list: L,
     value: z.output<I[K]>,
   ) => L;
 };
 
 /**
+ * The items of one list: their schema and their util.
+ */
+export type ItemDefinition<I extends Record<string, z.ZodType>> = {
+  readonly schema: z.ZodType<Item>;
+  readonly util: ItemUtil<I>;
+};
+
+/**
  * Defines the items of one list by their keys.
  *
  * Use `schema` for list items. It checks known keys without regard to case and keeps extra items.
- * Use `valueOfCurrency(list)` and `addCurrency(list, value)` to read and add items.
+ * Use `util.getCurrency(list)` to read a value, and `util.setCurrency(list, value)` to replace
+ * the item or add it if the list does not have it.
  *
  * @param items - Each item key mapped to the zod schema of its value
  */
@@ -70,15 +77,19 @@ export function defineItem<I extends Record<string, z.ZodType>>(items: I): ItemD
     return z.NEVER;
   });
 
-  const definition: Record<string, unknown> = { schema };
+  const util: Record<string, unknown> = {};
   keys.forEach((key) => {
     const methodName = NameUtils.toMethodName(key);
-    definition[`valueOf${methodName}`] = (list: List) => {
+    util[`get${methodName}`] = (list: List) => {
       const item = ListUtils.getItem(list, key);
-      return item === null ? undefined : Object.values(item)[0];
+      return item === null ? null : Object.values(item)[0];
     };
-    definition[`add${methodName}`] = (list: List, value: z.core.util.JSONType) =>
-      ListUtils.addItem(list, { [key]: value });
+    util[`set${methodName}`] = (list: List, value: z.core.util.JSONType) => {
+      const item = ListUtils.getItem(list, key);
+      return item === null
+        ? ListUtils.addItem(list, { [key]: value })
+        : ListUtils.replaceItem(list, { [Object.keys(item)[0]]: value });
+    };
   });
-  return definition as ItemDefinition<I>;
+  return { schema, util } as unknown as ItemDefinition<I>;
 }

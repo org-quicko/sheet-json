@@ -6,7 +6,7 @@ import { Row } from './Row';
  * Accepts any table block, like `Table`.
  *
  * Extend it for one table, as a generated table class extends `Table`:
- * `Table.extend({ name: z.literal("payment_table"), rows: z.array(PaymentRow.schema) })`.
+ * `Table.extend({ name: z.literal("payment_table"), rows: z.array(PaymentRow) })`.
  */
 export const Table = BaseObject.extend({
   '@entity': z.literal('table'),

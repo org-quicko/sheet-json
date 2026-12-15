@@ -18,14 +18,13 @@ type TableRow<Name extends string | undefined> = Name extends string
   : Row;
 
 /**
- * A row of one table: its schema, its header, and a getter and a setter for each column,
- * like a generated row class. A setter returns a new row and does not change the row it gets.
+ * The methods of one row type: its header, `create`, and a getter and a setter for each column.
+ * A setter returns a new row and does not change the row it gets.
  */
-export type RowDefinition<
+export type RowUtil<
   C extends Record<string, z.ZodType>,
   Name extends string | undefined = undefined,
 > = {
-  readonly schema: z.ZodType<TableRow<Name>>;
   readonly header: string[];
   /** Builds a row in header order. A column with no value gets `null`. */
   create(values: {
@@ -43,10 +42,21 @@ export type RowDefinition<
 };
 
 /**
+ * A row of one table: its schema and its util.
+ */
+export type RowDefinition<
+  C extends Record<string, z.ZodType>,
+  Name extends string | undefined = undefined,
+> = {
+  readonly schema: z.ZodType<TableRow<Name>>;
+  readonly util: RowUtil<C, Name>;
+};
+
+/**
  * Defines the row of one table by its columns, in header order.
  *
- * Use `schema` for the table's rows, and the getters and setters to read and change a row:
- * `getPaidEpoch(row)` and `setPaidEpoch(row, value)`, the same names as the generated row class.
+ * Use `schema` for the table's rows, and `util` to read and change a row:
+ * `util.getPaidEpoch(row)` and `util.setPaidEpoch(row, value)`.
  * Parsing fills missing trailing cells with `null`.
  *
  * @param columns - Each column name mapped to the zod schema of its cells, in header order
@@ -84,16 +94,15 @@ export function defineRow<
     return [...input, ...Array<null>(header.length - input.length).fill(null)];
   }, tuple);
 
-  const definition: Record<string, unknown> = {
-    schema,
+  const util: Record<string, unknown> = {
     header,
     create: (values: Record<string, z.core.util.JSONType | undefined>): Row =>
       header.map((column) => (Object.hasOwn(values, column) ? (values[column] ?? null) : null)),
   };
   header.forEach((column, index) => {
     const methodName = NameUtils.toMethodName(column);
-    definition[`get${methodName}`] = (row: Row) => row[index] ?? null;
-    definition[`set${methodName}`] = (row: Row, value: z.core.util.JSONType): Row => {
+    util[`get${methodName}`] = (row: Row) => row[index] ?? null;
+    util[`set${methodName}`] = (row: Row, value: z.core.util.JSONType): Row => {
       const updatedRow = Array.from(
         { length: Math.max(row.length, index + 1) },
         (_, cellIndex) => row[cellIndex] ?? null,
@@ -102,5 +111,5 @@ export function defineRow<
       return updatedRow;
     };
   });
-  return definition as RowDefinition<C, Name>;
+  return { schema, util } as unknown as RowDefinition<C, Name>;
 }

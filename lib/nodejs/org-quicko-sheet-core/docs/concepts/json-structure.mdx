@@ -70,7 +70,7 @@ The `BaseObject` bean defines the keys of each workbook, sheet and block:
 | `header` | `string[]` | The column names, in order |
 | `rows` | JSON arrays | Each row is a JSON array. Each cell belongs to the header column at the same index. |
 
-A cell can be any JSON value. A row schema from `defineRow` sets the type of each cell.
+A cell can be any JSON value. The `schema` from `defineRow` sets the type of each cell.
 
 ## List block
 
@@ -88,7 +88,7 @@ A cell can be any JSON value. A row schema from `defineRow` sets the type of eac
 
 `items` is an ordered array of items. Each item is a JSON object with one key and its value. It is not `{ "key": ..., "value": ... }`.
 
-The base `Item` bean accepts any JSON object. An item schema from `defineItem` accepts an object with exactly one key.
+The base `Item` bean accepts any JSON object. The `schema` from `defineItem` accepts an object with exactly one key.
 
 ## Names
 

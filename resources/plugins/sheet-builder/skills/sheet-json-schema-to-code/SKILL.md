@@ -39,21 +39,21 @@ npm run generate
 
 What you get:
 
-- Each workbook, sheet, table and list is a zod schema and a type with the same name. `OrdersWorkbook.parse(json)` checks the JSON and returns plain JSON.
-- Table rows: `OrdersRow.getOrderId(row)`, `OrdersRow.getAmount(row)`, with matching setters that return a new row. The method name is the column name in PascalCase.
-- Lists: `SummaryItem.valueOfTotalOrders(list)` and `SummaryItem.addGeneratedBy(list, value)`.
+- Each workbook, sheet, table, row and list is a zod schema and a type with the same name. Each bean has one `<Bean>Util` with all its methods. `OrdersWorkbook.parse(json)` checks the JSON and returns plain JSON.
+- Table rows: `OrdersRowUtil.getOrderId(row)`, `OrdersRowUtil.getAmount(row)`, with matching setters that return a new row. `OrdersRowUtil.create(values)` makes a row. `OrdersRowUtil.header` has the column names. The method name is the column name in PascalCase.
+- Lists: `SummaryListUtil.getTotalOrders(list)` returns the value or `null`. `SummaryListUtil.setGeneratedBy(list, value)` replaces the item, or adds it at the end.
 - A util per bean, such as `OrdersSheetUtil.getOrdersTable(sheet)` and `OrdersTableUtil.getRow(table, 0)`. No util changes the object it gets.
 - Types come from the schema: `integer` and `number` → `z.number()`, a string `enum` → `z.enum([...])`, `object` → `z.record(z.string(), z.json())`, `array` → `z.array(z.json())`. Each cell can be `null`.
 
 Use it:
 
 ```ts
-import { CapitalGainsWorkbook, CapitalGainsWorkbookUtil, TradesRow, TradesSheetUtil, TradesTableUtil } from './generated'
+import { CapitalGainsWorkbook, CapitalGainsWorkbookUtil, TradesRowUtil, TradesSheetUtil, TradesTableUtil } from './generated'
 
 const workbook = CapitalGainsWorkbook.parse(json)
 const sheet = CapitalGainsWorkbookUtil.getTradesSheet(workbook)!
 const trade = TradesTableUtil.getRow(TradesSheetUtil.getTradesTable(sheet)!, 0)
-TradesRow.getSellValue(trade)
+TradesRowUtil.getSellValue(trade)
 ```
 
 Confirm the exact accessors against the generated files before writing usage code, since the names follow the schema.

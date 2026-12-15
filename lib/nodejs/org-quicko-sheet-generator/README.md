@@ -64,25 +64,25 @@ Generate into a clean folder when you replace files from an earlier generator ve
 | ------------------------------- | ----------------------------------------------------------------------------------------- |
 | `workbook/<Name>Workbook.ts`    | The workbook bean and `<Name>WorkbookUtil` with `get<Sheet>` and `add<Sheet>`             |
 | `sheets/<sheet>/<Name>Sheet.ts` | The sheet bean and `<Name>SheetUtil` with `get<Block>` and `add<Block>`                   |
-| `tables/<table>/<Name>Row.ts`   | The row accessors, such as `getAmount(row)`                                               |
+| `tables/<table>/<Name>Row.ts`   | The row bean and `<Name>RowUtil` with `header`, `create`, `get<Column>` and `set<Column>` |
 | `tables/<table>/<Name>Table.ts` | The table bean and `<Name>TableUtil` with `getRow`, `addRow` and `replaceRow`             |
-| `lists/<list>/<Name>List.ts`    | The item accessors, the list bean and `<Name>ListUtil` with `valueOf<Key>` and `add<Key>` |
+| `lists/<list>/<Name>List.ts`    | The list bean and `<Name>ListUtil` with `create`, `get<Key>` and `set<Key>`               |
 
-Each workbook, sheet, table, and list is a zod schema and a type with the same name. No util method changes the object it gets. A method that changes data returns a new object. The `get` methods of a workbook or sheet util return `null` if the sheet or block is missing.
+Each workbook, sheet, table, row, and list is a zod schema and a type with the same name. Each bean has one util with all its methods. Each value has a `get` method and a `set` method. No util method changes the object it gets. A method that changes data returns a new object. The `get` methods of a workbook or sheet util return `null` if the sheet or block is missing. The `get` methods of a list util return `null` if the list does not have the key. The `set` methods of a list util replace the item with the key, or add it at the end.
 
 ```ts
-import { OrdersRow, OrdersSheetUtil, OrdersTableUtil, OrdersWorkbook, OrdersWorkbookUtil } from "./generated";
+import { OrdersRow, OrdersRowUtil, OrdersSheetUtil, OrdersTableUtil, OrdersWorkbook, OrdersWorkbookUtil } from "./generated";
 
 const workbook = OrdersWorkbook.parse(json); // throws a ZodError if the JSON does not match
 const sheet = OrdersWorkbookUtil.getOrdersSheet(workbook)!;
 const table = OrdersSheetUtil.getOrdersTable(sheet)!;
 const row: OrdersRow = OrdersTableUtil.getRow(table, 0);
-const amount = OrdersRow.getAmount(row);
+const amount = OrdersRowUtil.getAmount(row);
 ```
 
 Call `OrdersWorkbookUtil.create()` to make an empty workbook with all its sheets, blocks, and table headers. The sheet, table, and list utils also have `create()` methods.
 
-Each table has its own row type. Use `OrdersRow.create({ amount: 10 })` to make a row for an orders table. A numeric header such as `2024` stays in its schema position and has a `get2024` accessor.
+Each table has its own row type. Use `OrdersRowUtil.create({ amount: 10 })` to make a row for an orders table. A numeric header such as `2024` stays in its schema position and has the `get2024` and `set2024` methods.
 
 ### Parsing rules
 

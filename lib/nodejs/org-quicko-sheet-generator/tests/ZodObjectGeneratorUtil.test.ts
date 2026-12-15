@@ -84,7 +84,7 @@ describe('ZodObjectGeneratorUtil', () => {
     const { ConferenceParticipantsSheetUtil } = await import(
       path.join(zodDir, 'sheets/conference-participants-sheet/ConferenceParticipantsSheet.ts')
     );
-    const { MemberWorkspaceRow } = await import(
+    const { MemberWorkspaceRowUtil } = await import(
       path.join(zodDir, 'tables/member-workspace-table/MemberWorkspaceRow.ts')
     );
     const { MemberWorkspaceWorkbook, MemberWorkspaceWorkbookUtil } = await import(
@@ -111,7 +111,7 @@ describe('ZodObjectGeneratorUtil', () => {
     const members = ConferenceParticipantsSheetUtil.getMemberWorkspaceTable(participants);
 
     expect(members.name).toBe('pro.quicko.workspace.member_workspace_table');
-    expect(MemberWorkspaceRow.getEntity(members.rows[0])).toBe('ORD-1');
+    expect(MemberWorkspaceRowUtil.getEntity(members.rows[0])).toBe('ORD-1');
   });
 
   it('reports both wire names when two tables in different sheets get the same bean name', () => {
@@ -191,7 +191,7 @@ describe('ZodObjectGeneratorUtil', () => {
     list.properties.items.items.properties['total-orders'] = { type: 'number' };
 
     expect(() => ZodObjectGeneratorUtil.generate(definition, zodDir)).toThrow(
-      /valueOfTotalOrders.*total_orders.*total-orders/,
+      /getTotalOrders.*total_orders.*total-orders/,
     );
     expect(fs.readdirSync(zodDir)).toEqual([]);
   });
@@ -202,16 +202,16 @@ describe('ZodObjectGeneratorUtil', () => {
       definition.properties.sheets.items.oneOf[0].properties.blocks.items.oneOf[0];
     tableSchema.properties.header.items[1].enum[0] = '2024';
     ZodObjectGeneratorUtil.generate(definition, zodDir);
-    const { OrdersTable, OrdersRow, OrdersTableUtil } = await import(path.join(zodDir, 'index.ts'));
+    const { OrdersTable, OrdersRowUtil, OrdersTableUtil } = await import(path.join(zodDir, 'index.ts'));
     const table = OrdersTable.parse({
       ...ORDERS_JSON.sheets[0].blocks[0],
       header: ['order_id', '2024', 'is_paid'],
     });
     const row = OrdersTableUtil.getRow(table, 0);
 
-    expect(OrdersRow.getOrderId(row)).toBe('ORD-1');
-    expect(OrdersRow.get2024(row)).toBe(250.5);
-    expect(OrdersRow.getIsPaid(row)).toBe(true);
+    expect(OrdersRowUtil.getOrderId(row)).toBe('ORD-1');
+    expect(OrdersRowUtil.get2024(row)).toBe(250.5);
+    expect(OrdersRowUtil.getIsPaid(row)).toBe(true);
   });
 
   it('creates a fresh workbook with its schema sheets, blocks, and table headers', async () => {
@@ -251,7 +251,7 @@ describe('ZodObjectGeneratorUtil', () => {
   });
 
   it('keeps extra blocks and reads unset cells as null', async () => {
-    const { OrdersWorkbook, OrdersSheetUtil, OrdersRow } = await generateOrders();
+    const { OrdersWorkbook, OrdersSheetUtil, OrdersRowUtil } = await generateOrders();
     const workbook = structuredClone(ORDERS_JSON);
     const sheet = workbook.sheets[0];
     const table = sheet.blocks[0];
@@ -268,12 +268,12 @@ describe('ZodObjectGeneratorUtil', () => {
     expect(parsed.sheets[0].metadata).toBeNull();
     expect(parsed.sheets[0].blocks[2]).toEqual(extraList);
     const [row] = OrdersSheetUtil.getOrdersTable(parsed.sheets[0]).rows;
-    expect(OrdersRow.getAmount(row)).toBeNull();
-    expect(OrdersRow.getIsPaid(row)).toBeNull();
+    expect(OrdersRowUtil.getAmount(row)).toBeNull();
+    expect(OrdersRowUtil.getIsPaid(row)).toBeNull();
   });
 
   it('keeps extra sheets and finds known sheets and blocks without regard to case', async () => {
-    const { OrdersWorkbook, OrdersWorkbookUtil, OrdersSheetUtil, OrdersRow, OrdersTable } =
+    const { OrdersWorkbook, OrdersWorkbookUtil, OrdersSheetUtil, OrdersRowUtil, OrdersTable } =
       await generateOrders();
     const json = structuredClone(ORDERS_JSON);
     json.name = 'OrdersWorkbook';
@@ -289,7 +289,7 @@ describe('ZodObjectGeneratorUtil', () => {
 
     expect(workbook).toEqual(json);
     expect(sheet.name).toBe('ORDERS_SHEET');
-    expect(OrdersRow.getAmount(table.rows[0])).toBe(250.5);
+    expect(OrdersRowUtil.getAmount(table.rows[0])).toBe(250.5);
     expect(OrdersSheetUtil.getSummaryList(sheet).name).toBe('SUMMARY_LIST');
     expect(OrdersTable.safeParse({ ...table, name: 'other_table' }).success).toBe(false);
     expect(
@@ -301,7 +301,7 @@ describe('ZodObjectGeneratorUtil', () => {
   });
 
   it('keeps new columns appended by the backend', async () => {
-    const { OrdersWorkbook, OrdersSheetUtil, OrdersRow, OrdersTableUtil } = await generateOrders();
+    const { OrdersWorkbook, OrdersSheetUtil, OrdersRowUtil, OrdersTableUtil } = await generateOrders();
     const json = structuredClone(ORDERS_JSON);
     const sourceTable = json.sheets[0].blocks[0];
     sourceTable.header.push('note');
@@ -311,7 +311,7 @@ describe('ZodObjectGeneratorUtil', () => {
     const table = OrdersSheetUtil.getOrdersTable(workbook.sheets[0]);
     const row = OrdersTableUtil.getRow(table, 0);
 
-    expect(OrdersRow.getAmount(row)).toBe(250.5);
+    expect(OrdersRowUtil.getAmount(row)).toBe(250.5);
     expect(row[3]).toBe('new column');
     expect(table.header).toEqual(['order_id', 'amount', 'is_paid', 'note']);
   });
@@ -351,12 +351,14 @@ describe('ZodObjectGeneratorUtil', () => {
     expect(result.error.issues[0].path).toEqual(['sheets', 0, 'blocks', 0, 'rows', 0, 1]);
   });
 
-  it('generates row and item accessors with the same names as the class methods', async () => {
-    const { OrdersRow, SummaryItem, OrdersWorkbook } = await generateOrders();
+  it('generates a get and a set accessor for each row column and list item', async () => {
+    const { OrdersRowUtil, SummaryListUtil, OrdersWorkbook } = await generateOrders();
     const list = OrdersWorkbook.parse(ORDERS_JSON).sheets[0].blocks[1];
 
-    expect(OrdersRow.getAmount(['ORD-1', 250.5, true])).toBe(250.5);
-    expect(SummaryItem.valueOfTotalOrders(list)).toBe(1);
+    expect(OrdersRowUtil.getAmount(OrdersRowUtil.setAmount(['ORD-1', 250.5, true], 9))).toBe(9);
+    expect(SummaryListUtil.getTotalOrders(list)).toBe(1);
+    expect(SummaryListUtil.getTotalOrders(SummaryListUtil.setTotalOrders(list, 7))).toBe(7);
+    expect(SummaryListUtil.setTotalOrders(list, 7).items).toHaveLength(list.items.length);
   });
 
   it('generates a util per bean with the typed methods of the generated classes', async () => {
@@ -365,7 +367,7 @@ describe('ZodObjectGeneratorUtil', () => {
       OrdersWorkbookUtil,
       OrdersSheetUtil,
       OrdersTableUtil,
-      OrdersRow,
+      OrdersRowUtil,
       SummaryListUtil,
     } = await generateOrders();
     const workbook = OrdersWorkbook.parse(ORDERS_JSON);
@@ -375,15 +377,15 @@ describe('ZodObjectGeneratorUtil', () => {
     const list = OrdersSheetUtil.getSummaryList(sheet);
 
     expect(OrdersTableUtil.getRow(table, 0)).toEqual(['ORD-1', 250.5, true]);
-    expect(SummaryListUtil.valueOfGeneratedBy(list)).toBe('system');
-    const row = OrdersRow.create({ order_id: 'ORD-2', amount: 10, is_paid: false });
+    expect(SummaryListUtil.getGeneratedBy(list)).toBe('system');
+    const row = OrdersRowUtil.create({ order_id: 'ORD-2', amount: 10, is_paid: false });
     expect(OrdersTableUtil.getRow(OrdersTableUtil.addRow(table, row), 1)).toEqual([
       'ORD-2',
       10,
       false,
     ]);
     expect(
-      SummaryListUtil.valueOfTotalOrders(SummaryListUtil.addTotalOrders({ ...list, items: [] }, 5)),
+      SummaryListUtil.getTotalOrders(SummaryListUtil.setTotalOrders({ ...list, items: [] }, 5)),
     ).toBe(5);
     expect(OrdersWorkbookUtil.addOrdersSheet(workbook, sheet).sheets).toHaveLength(2);
     expect(workbook).toEqual(ORDERS_JSON);
@@ -401,7 +403,7 @@ describe('ZodObjectGeneratorUtil', () => {
     fs.writeFileSync(
       path.join(zodDir, 'consumer.ts'),
       `
-import { MemberRow, OrdersRow, OrdersTable, OrdersTableUtil } from './index';
+import { MemberRowUtil, OrdersRow, OrdersRowUtil, OrdersTable, OrdersTableUtil } from './index';
 
 const table = OrdersTable.parse({
   '@entity': 'table',
@@ -410,12 +412,12 @@ const table = OrdersTable.parse({
   rows: [['ORD-1', 50, true]],
 });
 const row: OrdersRow = OrdersTableUtil.getRow(table, 0);
-const amount: number | null = OrdersRow.getAmount(row);
-OrdersTableUtil.addRow(table, OrdersRow.create({ '@entity': OrdersRow.getEntity(row), amount }));
+const amount: number | null = OrdersRowUtil.getAmount(row);
+OrdersTableUtil.addRow(table, OrdersRowUtil.create({ '@entity': OrdersRowUtil.getEntity(row), amount }));
 
-const member = MemberRow.create({ amount: 10 });
+const member = MemberRowUtil.create({ amount: 10 });
 // @ts-expect-error an orders accessor requires an orders row
-OrdersRow.getAmount(member);
+OrdersRowUtil.getAmount(member);
 // @ts-expect-error an orders table requires an orders row
 OrdersTableUtil.addRow(table, member);
 `,
@@ -445,7 +447,7 @@ OrdersTableUtil.addRow(table, member);
     ZodObjectGeneratorUtil.generate(schema('status_workbook'), zodDir);
     const { OrdersRow } = await import(path.join(zodDir, 'index.ts'));
 
-    expect(OrdersRow.schema.safeParse(['paid', null]).success).toBe(true);
-    expect(OrdersRow.schema.safeParse(['refunded', 10]).success).toBe(false);
+    expect(OrdersRow.safeParse(['paid', null]).success).toBe(true);
+    expect(OrdersRow.safeParse(['refunded', 10]).success).toBe(false);
   });
 });

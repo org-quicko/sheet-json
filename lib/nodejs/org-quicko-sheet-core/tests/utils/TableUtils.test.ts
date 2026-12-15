@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { TableUtils } from '../../src';
-import { PaymentRow, paymentTableJson, PaymentTable } from '../fixtures';
+import { PaymentRowUtil, paymentTableJson, PaymentTable } from '../fixtures';
 
 describe('TableUtils', () => {
   const table = () => PaymentTable.parse(paymentTableJson());
-  const extra = PaymentRow.create({ reference: 'PAY-3', amount: 10 });
+  const extra = PaymentRowUtil.create({ reference: 'PAY-3', amount: 10 });
 
   it('reads rows like Table', () => {
     expect(TableUtils.getHeader(table())).toEqual(['reference', 'amount', 'paid_epoch']);
     expect(TableUtils.length(table())).toBe(2);
-    expect(PaymentRow.getReference(TableUtils.getRow(table(), 1))).toBe('PAY-2');
+    expect(PaymentRowUtil.getReference(TableUtils.getRow(table(), 1))).toBe('PAY-2');
   });
 
   it('adds, replaces, pops and removes rows without changing the given table', () => {
@@ -18,10 +18,10 @@ describe('TableUtils', () => {
     expect(TableUtils.length(TableUtils.addRow(original, extra))).toBe(3);
     expect(TableUtils.length(TableUtils.addRows(original, [extra, extra]))).toBe(4);
     expect(
-      PaymentRow.getReference(TableUtils.getRow(TableUtils.replaceRow(original, 0, extra), 0)),
+      PaymentRowUtil.getReference(TableUtils.getRow(TableUtils.replaceRow(original, 0, extra), 0)),
     ).toBe('PAY-3');
     expect(TableUtils.getRows(TableUtils.popRow(original))).toEqual([['PAY-1', 150, null]]);
-    expect(PaymentRow.getReference(TableUtils.getRow(TableUtils.removeRow(original, 0), 0))).toBe(
+    expect(PaymentRowUtil.getReference(TableUtils.getRow(TableUtils.removeRow(original, 0), 0))).toBe(
       'PAY-2',
     );
     expect(original).toEqual(table());

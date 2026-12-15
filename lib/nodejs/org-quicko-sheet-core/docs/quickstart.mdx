@@ -15,29 +15,35 @@ This page shows the full flow on one small workbook. The workbook has one sheet.
   <Step title="Define the beans">
     Define the row of each table and the items of each list. Then extend the base beans. Write the row columns in header order.
 
+    `defineRow` and `defineItem` return `{ schema, util }`. Export the `schema` as the bean. Export the `util` to read and change values.
+
     ```typescript beans.ts
     import { z } from "zod";
     import { defineBlocks, defineItem, defineRow, defineSheets, List, Sheet, Table, Workbook } from "@org-quicko/sheet";
 
-    export const PaymentRow = defineRow({
+    const paymentRow = defineRow({
     	reference: z.string(),
     	amount: z.number(),
     	paid_epoch: z.number().nullable(),
     });
+    export const PaymentRow = paymentRow.schema;
+    export const PaymentRowUtil = paymentRow.util;
 
-    export const SettingsItem = defineItem({
+    const settingsItems = defineItem({
     	currency: z.string(),
     	max_retries: z.number(),
     });
+    export const SettingsItem = settingsItems.schema;
+    export const SettingsListUtil = settingsItems.util;
 
     export const PaymentTable = Table.extend({
     	name: z.literal("payment_table"),
-    	rows: z.array(PaymentRow.schema),
+    	rows: z.array(PaymentRow),
     });
 
     export const SettingsList = List.extend({
     	name: z.literal("settings_list"),
-    	items: z.array(SettingsItem.schema),
+    	items: z.array(SettingsItem),
     });
 
     export const SummarySheet = Sheet.extend({
@@ -103,21 +109,21 @@ This page shows the full flow on one small workbook. The workbook has one sheet.
 
     ```typescript
     import { SheetUtils, TableUtils, WorkbookUtils } from "@org-quicko/sheet";
-    import { PaymentRow, PaymentTable, SettingsItem, SettingsList, SummarySheet } from "./beans";
+    import { PaymentRowUtil, PaymentTable, SettingsList, SettingsListUtil, SummarySheet } from "./beans";
 
     const sheet = WorkbookUtils.getSheet<SummarySheet>(workbook, "summary_sheet")!; // null if missing
     const payments = SheetUtils.getBlock<PaymentTable>(sheet, "payment_table")!;
     const settings = SheetUtils.getBlock<SettingsList>(sheet, "settings_list")!;
 
-    PaymentRow.getAmount(TableUtils.getRow(payments, 0)); // 150
-    SettingsItem.valueOfCurrency(settings); // "INR"
+    PaymentRowUtil.getAmount(TableUtils.getRow(payments, 0)); // 150
+    SettingsListUtil.getCurrency(settings); // "INR"
     ```
   </Step>
   <Step title="Change a value">
     No util changes the object that it gets. To change one cell, replace the object at each level:
 
     ```typescript
-    const row = PaymentRow.setAmount(TableUtils.getRow(payments, 0), 175);
+    const row = PaymentRowUtil.setAmount(TableUtils.getRow(payments, 0), 175);
     const updated = WorkbookUtils.replaceSheet(
     	workbook,
     	SheetUtils.replaceBlock(sheet, TableUtils.replaceRow(payments, 0, row)),

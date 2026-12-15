@@ -85,11 +85,13 @@ Extend a base schema for one table, list, sheet or workbook:
 
 ```typescript
 import { z } from "zod";
-import { defineBlocks, defineSheets, Sheet, Table, Workbook } from "@org-quicko/sheet";
+import { defineBlocks, defineRow, defineSheets, Sheet, Table, Workbook } from "@org-quicko/sheet";
+
+const PaymentRow = defineRow({ reference: z.string(), amount: z.number() }).schema;
 
 const PaymentTable = Table.extend({
 	name: z.literal("payment_table"),
-	rows: z.array(PaymentRow.schema),
+	rows: z.array(PaymentRow),
 });
 
 const SummarySheet = Sheet.extend({
@@ -120,15 +122,32 @@ Defines the row of one table.
 | `tableName` | The table name. If you supply it, the row type is specific to that table. |
 | `columnOrder` | The header order. Supply it when a column name is numeric, such as `2024`. |
 
-The result has these members:
+The result is `{ schema, util }`:
 
 | Member | Description |
 |---|---|
 | `schema` | The row schema. Each cell can also be `null`. It adds `null` cells to a short row. It accepts extra JSON cells after the last column. |
+| `util` | A `RowUtil`. It has the members in the next table. |
+
+`RowUtil` has these members:
+
+| Member | Description |
+|---|---|
 | `header` | The column names, in order |
 | `create(values)` | Returns a row in header order. A column with no value gets `null`. |
 | `get<Column>(row)` | Returns the cell of the column, or `null` |
-| `set<Column>(row, value)` | Returns a new row with the new cell. It adds `null` cells to a short row as necessary. |
+| `set<Column>(row, value)` | Returns a new row with the new cell. It adds `null` cells to a short row as necessary. It does not change the row that it gets. |
+
+Export the schema as the row bean. Export the util with the `Util` suffix:
+
+```typescript
+const paymentRow = defineRow({ reference: z.string(), amount: z.number(), paid_epoch: z.number().nullable() });
+export const PaymentRow = paymentRow.schema;
+export const PaymentRowUtil = paymentRow.util;
+
+PaymentRow.safeParse(["PAY-1", 150]).success; // true
+PaymentRowUtil.getAmount(["PAY-1", 150, null]); // 150
+```
 
 Throws an `Error` if:
 
@@ -148,13 +167,30 @@ Defines the items of one list.
 |---|---|
 | `items` | Each item key and the zod schema of its value |
 
-The result has these members:
+The result is `{ schema, util }`:
 
 | Member | Description |
 |---|---|
 | `schema` | The item schema. An item must have exactly one key. It checks known keys without regard to case and keeps items with unknown keys. |
-| `valueOf<Key>(list)` | Returns the value of the first item with the key, or `undefined` |
-| `add<Key>(list, value)` | Returns a new list with a new item at the end |
+| `util` | An `ItemUtil`. It has the members in the next table. |
+
+`ItemUtil` has these members:
+
+| Member | Description |
+|---|---|
+| `get<Key>(list)` | Returns the value of the first item with the key, or `null` |
+| `set<Key>(list, value)` | Returns a new list. If the list has an item with the key, it replaces that item and keeps its key case and position. If not, it adds a new item at the end. It does not change the list that it gets. |
+
+Export the schema as the item bean. Export the util with the name of the list and the `Util` suffix:
+
+```typescript
+const settingsItems = defineItem({ currency: z.string(), max_retries: z.number() });
+export const SettingsItem = settingsItems.schema;
+export const SettingsListUtil = settingsItems.util;
+
+SettingsListUtil.getCurrency(list); // "INR", or null if the list does not have the item
+SettingsListUtil.setMaxRetries(list, 5); // a new list
+```
 
 Throws an `Error` if two keys are the same without regard to case, or if two keys give the same function name.
 
@@ -178,11 +214,20 @@ Returns an array schema for the `sheets` key of a workbook. For each sheet, it f
   If you use `z.array(z.discriminatedUnion("name", [...]))` for `blocks` in place of `defineBlocks`, the schema rejects a block that is not in the list, and it matches names with case.
 </Note>
 
-## Getter and function names
+## Getter and setter names
 
-The `get`, `set`, `valueOf` and `add` names come from `NameUtils.toMethodName`. It splits the name at `_`, `.`, `-` and `@`, and makes the first letter of each part uppercase.
+The `get` and `set` names of rows and items come from `NameUtils.toMethodName`. It splits the name at `_`, `.`, `-` and `@`, and makes the first letter of each part uppercase.
 
-| Name | Getter | Setter | Value | Add |
-|---|---|---|---|---|
-| `paid_epoch` | `getPaidEpoch` | `setPaidEpoch` | `valueOfPaidEpoch` | `addPaidEpoch` |
-| `2024` | `get2024` | `set2024` | `valueOf2024` | `add2024` |
+| Name | Getter | Setter |
+|---|---|---|
+| `paid_epoch` | `getPaidEpoch` | `setPaidEpoch` |
+| `2024` | `get2024` | `set2024` |
+
+## Types
+
+| Type | Description |
+|---|---|
+| `RowDefinition<C, Name>` | The result of `defineRow`: `{ schema, util }` |
+| `RowUtil<C, Name>` | The `util` of `defineRow` |
+| `ItemDefinition<I>` | The result of `defineItem`: `{ schema, util }` |
+| `ItemUtil<I>` | The `util` of `defineItem` |

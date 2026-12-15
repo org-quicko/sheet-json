@@ -40,8 +40,8 @@ Use these functions to define the beans of your workbook:
 
 | Function | Result |
 |---|---|
-| `defineRow(columns, tableName?, columnOrder?)` | A row `schema`, its `header`, `create`, and a getter and a setter for each column |
-| `defineItem(items)` | An item `schema`, and a `valueOf` and an `add` function for each key |
+| `defineRow(columns, tableName?, columnOrder?)` | `{ schema, util }`. `schema` is the row schema. `util` has `header`, `create`, and a getter and a setter for each column. |
+| `defineItem(items)` | `{ schema, util }`. `schema` is the item schema. `util` has a getter and a setter for each key. |
 | `defineBlocks(schemas)` | A `blocks` array schema. It selects a schema by block name and keeps other blocks. |
 | `defineSheets(schemas)` | A `sheets` array schema. It selects a schema by sheet name and keeps other sheets. |
 
@@ -49,16 +49,20 @@ Use these functions to define the beans of your workbook:
 import { z } from "zod";
 import { defineBlocks, defineItem, defineRow, List, Sheet, Table, TableUtils } from "@org-quicko/sheet";
 
-const PaymentRow = defineRow({
+const paymentRow = defineRow({
 	reference: z.string(),
 	amount: z.number(),
 	paid_epoch: z.number().nullable(),
 });
+const PaymentRow = paymentRow.schema;
+const PaymentRowUtil = paymentRow.util;
 
-const SettingsItem = defineItem({ currency: z.string() });
+const settingsItems = defineItem({ currency: z.string() });
+const SettingsItem = settingsItems.schema;
+const SettingsListUtil = settingsItems.util;
 
-const PaymentTable = Table.extend({ name: z.literal("payment_table"), rows: z.array(PaymentRow.schema) });
-const SettingsList = List.extend({ name: z.literal("settings_list"), items: z.array(SettingsItem.schema) });
+const PaymentTable = Table.extend({ name: z.literal("payment_table"), rows: z.array(PaymentRow) });
+const SettingsList = List.extend({ name: z.literal("settings_list"), items: z.array(SettingsItem) });
 
 const SummarySheet = Sheet.extend({
 	name: z.literal("summary_sheet"),
@@ -66,8 +70,8 @@ const SummarySheet = Sheet.extend({
 });
 
 const table = PaymentTable.parse(json); // throws a ZodError if the JSON does not match
-const row = PaymentRow.setAmount(TableUtils.getRow(table, 0), 175);
-PaymentRow.getAmount(row); // 175
+const row = PaymentRowUtil.setAmount(TableUtils.getRow(table, 0), 175);
+PaymentRowUtil.getAmount(row); // 175
 ```
 
 ## Utils
@@ -82,7 +86,7 @@ import { SheetUtils, TableUtils, WorkbookUtils } from "@org-quicko/sheet";
 
 const sheet = WorkbookUtils.getSheet<SummarySheet>(workbook, "summary_sheet")!; // null if missing
 const table = SheetUtils.getBlock<PaymentTable>(sheet, "payment_table")!;
-const row = PaymentRow.setAmount(TableUtils.getRow(table, 0), 175);
+const row = PaymentRowUtil.setAmount(TableUtils.getRow(table, 0), 175);
 
 const updated = WorkbookUtils.replaceSheet(
 	workbook,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SheetUtils, TableUtils, WorkbookUtils } from '../../src';
 import {
-  PaymentRow,
+  PaymentRowUtil,
   PaymentTable,
   SummarySheet,
   reportJson,
@@ -24,14 +24,14 @@ describe('WorkbookUtils', () => {
     const sheet = WorkbookUtils.getSheet<SummarySheet>(original, 'summary_sheet')!;
     const table = SheetUtils.getBlock<PaymentTable>(sheet, 'payment_table')!;
 
-    const row = PaymentRow.setAmount(TableUtils.getRow(table, 0), 175);
+    const row = PaymentRowUtil.setAmount(TableUtils.getRow(table, 0), 175);
     const updated = WorkbookUtils.replaceSheet(
       original,
       SheetUtils.replaceBlock(sheet, TableUtils.replaceRow(table, 0, row)),
     );
 
     const firstAmount = (wb: typeof original) =>
-      PaymentRow.getAmount(
+      PaymentRowUtil.getAmount(
         TableUtils.getRow(
           SheetUtils.getBlock<PaymentTable>(
             WorkbookUtils.getSheet<SummarySheet>(wb, 0)!,

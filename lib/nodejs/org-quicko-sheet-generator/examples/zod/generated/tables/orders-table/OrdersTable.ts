@@ -2,15 +2,15 @@
 
 import { NameUtils, Table, TableUtils } from '@org-quicko/sheet';
 import { z } from 'zod';
-import { OrdersRow } from './OrdersRow';
+import { OrdersRow, OrdersRowUtil } from './OrdersRow';
 
 export const OrdersTable = Table.extend({
     name: Table.shape.name.refine((name) => NameUtils.isSameName(name, 'orders_table')),
     header: Table.shape.header.refine(
-        (header) => OrdersRow.header.every((column, index) => column === header[index]),
+        (header) => OrdersRowUtil.header.every((column, index) => column === header[index]),
         'Table header must start with the schema columns in order.',
     ),
-    rows: z.array(OrdersRow.schema),
+    rows: z.array(OrdersRow),
 });
 
 export type OrdersTable = z.infer<typeof OrdersTable>;
@@ -23,7 +23,7 @@ export const OrdersTableUtil = {
     create: (): OrdersTable => ({
         '@entity': 'table',
         name: 'orders_table',
-        header: [...OrdersRow.header],
+        header: [...OrdersRowUtil.header],
         rows: [],
     }),
 

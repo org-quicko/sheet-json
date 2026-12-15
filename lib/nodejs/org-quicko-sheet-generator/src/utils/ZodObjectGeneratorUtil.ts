@@ -207,17 +207,25 @@ ${this.util(className, methods)}`;
     const row = `${GeneratorUtil.AUTO_GEN_COMMENT}import { defineRow } from '@org-quicko/sheet';
 import { z } from 'zod';
 
-export const ${rowClassName} = defineRow({
+const ${rowClassName}Definition = defineRow({
 ${columns.join('\n')}
 }, ${GeneratorUtil.quote(block.name)}, ${JSON.stringify(header)});
 
-export type ${rowClassName} = z.infer<typeof ${rowClassName}.schema>;
+export const ${rowClassName} = ${rowClassName}Definition.schema;
+
+export type ${rowClassName} = z.infer<typeof ${rowClassName}>;
+
+/**
+ * The methods of the generated \`${rowClassName}\` class: \`header\`, \`create\`, and a getter and a setter for each column.
+ * No method changes the row it gets. A setter returns a new row.
+ */
+export const ${rowClassName}Util = ${rowClassName}Definition.util;
 `;
     const methods = [
       `    create: (): ${block.className} => ({
         '@entity': 'table',
         name: ${GeneratorUtil.quote(block.name)},
-        header: [...${rowClassName}.header],
+        header: [...${rowClassName}Util.header],
         rows: [],
     }),`,
       `    getRow: (table: ${block.className}, index: number) => TableUtils.getRow(table, index),`,
@@ -226,15 +234,15 @@ export type ${rowClassName} = z.infer<typeof ${rowClassName}.schema>;
     ];
     const table = `${GeneratorUtil.AUTO_GEN_COMMENT}import { NameUtils, Table, TableUtils } from '@org-quicko/sheet';
 import { z } from 'zod';
-import { ${rowClassName} } from './${rowClassName}';
+import { ${rowClassName}, ${rowClassName}Util } from './${rowClassName}';
 
 export const ${block.className} = Table.extend({
     name: Table.shape.name.refine((name) => NameUtils.isSameName(name, ${GeneratorUtil.quote(block.name)})),
     header: Table.shape.header.refine(
-        (header) => ${rowClassName}.header.every((column, index) => column === header[index]),
+        (header) => ${rowClassName}Util.header.every((column, index) => column === header[index]),
         'Table header must start with the schema columns in order.',
     ),
-    rows: z.array(${rowClassName}.schema),
+    rows: z.array(${rowClassName}),
 });
 
 export type ${block.className} = z.infer<typeof ${block.className}>;
@@ -249,7 +257,7 @@ ${this.util(block.className, methods)}`;
   }
 
   private static generateList(block: Block, listsDir: string): void {
-    const itemClassName = block.className.replace(/List$/, 'Item');
+    const itemsName = `${block.className}Items`;
     const properties = this.getItemProperties(block.schema);
     const items = Object.entries(properties).map(
       ([key, valueSchema]) => `    [${GeneratorUtil.quote(key)}]: ${this.toZod(valueSchema)},`,
@@ -262,11 +270,11 @@ ${this.util(block.className, methods)}`;
     }),`,
       ...Object.keys(properties).flatMap((key) => {
         const methodName = this.fieldMethodName(key);
-        const valueOf = GeneratorUtil.quote(`valueOf${methodName}`);
-        const add = GeneratorUtil.quote(`add${methodName}`);
+        const get = GeneratorUtil.quote(`get${methodName}`);
+        const set = GeneratorUtil.quote(`set${methodName}`);
         return [
-          `    [${valueOf}]: (list: ${block.className}) => ${itemClassName}[${valueOf}](list),`,
-          `    [${add}]: (list: ${block.className}, value: Parameters<typeof ${itemClassName}[${add}]>[1]) => ${itemClassName}[${add}](list, value),`,
+          `    [${get}]: (list: ${block.className}) => ${itemsName}.util[${get}](list),`,
+          `    [${set}]: (list: ${block.className}, value: Parameters<typeof ${itemsName}.util[${set}]>[1]) => ${itemsName}.util[${set}](list, value),`,
         ];
       }),
     ];
@@ -285,13 +293,13 @@ ${this.util(block.className, methods)}`
         : `${GeneratorUtil.AUTO_GEN_COMMENT}import { defineItem, List, NameUtils } from '@org-quicko/sheet';
 import { z } from 'zod';
 
-export const ${itemClassName} = defineItem({
+const ${itemsName} = defineItem({
 ${items.join('\n')}
 });
 
 export const ${block.className} = List.extend({
     name: List.shape.name.refine((name) => NameUtils.isSameName(name, ${GeneratorUtil.quote(block.name)})),
-    items: z.array(${itemClassName}.schema),
+    items: z.array(${itemsName}.schema),
 });
 
 export type ${block.className} = z.infer<typeof ${block.className}>;
@@ -355,13 +363,13 @@ ${methods.join('\n\n')}
     for (const sheet of sheets) {
       this.assertUniqueNames(sheet.blocks, (block) => `get${this.beanMethodName(block.name)}`);
       for (const block of sheet.blocks) {
-        const [fields, methodPrefix] =
+        const fields =
           block.entity === 'table'
-            ? [this.getHeader(block.schema), 'get']
-            : [Object.keys(this.getItemProperties(block.schema)), 'valueOf'];
+            ? this.getHeader(block.schema)
+            : Object.keys(this.getItemProperties(block.schema));
         this.assertUniqueNames(
           fields.map((name) => ({ name })),
-          (field) => methodPrefix + this.fieldMethodName(field.name),
+          (field) => `get${this.fieldMethodName(field.name)}`,
         );
       }
     }

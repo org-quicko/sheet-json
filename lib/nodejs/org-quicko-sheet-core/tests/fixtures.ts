@@ -1,26 +1,30 @@
 import { z } from 'zod';
 import { defineItem, defineRow, List, Sheet, Table, Workbook } from '../src';
 
-// The same shapes the generator emits as classes, written as zod schemas.
-export const PaymentRow = defineRow({
+// The same shapes the generator emits: a zod schema and a util for each bean.
+const paymentRow = defineRow({
   reference: z.string(),
   amount: z.number(),
   paid_epoch: z.number().nullable(),
 });
+export const PaymentRow = paymentRow.schema;
+export const PaymentRowUtil = paymentRow.util;
 
-export const SettingsItem = defineItem({
+const settingsItems = defineItem({
   currency: z.string(),
   max_retries: z.number(),
 });
+export const SettingsItem = settingsItems.schema;
+export const SettingsListUtil = settingsItems.util;
 
 export const PaymentTable = Table.extend({
   name: z.literal('payment_table'),
-  rows: z.array(PaymentRow.schema),
+  rows: z.array(PaymentRow),
 });
 
 export const SettingsList = List.extend({
   name: z.literal('settings_list'),
-  items: z.array(SettingsItem.schema),
+  items: z.array(SettingsItem),
 });
 
 export const SummarySheet = Sheet.extend({

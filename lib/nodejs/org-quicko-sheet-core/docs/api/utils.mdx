@@ -100,7 +100,7 @@ The beans and the utils use these name rules.
 | Function | Description |
 |---|---|
 | `isSameName(name, otherName)` | Returns `true` if the two names are the same without regard to case |
-| `toMethodName(name)` | Returns the part of a function name after `get`, `set`, `valueOf` or `add`. `paid_epoch` gives `PaidEpoch`. |
+| `toMethodName(name)` | Returns the part of a function name after `get`, `set` or `add`. `paid_epoch` gives `PaidEpoch`. |
 | `assertUniqueMethodNames(names)` | Throws an `Error` if two names give the same `toMethodName` result |
 
 `toMethodName` splits the name at `_`, `.`, `-` and `@`, and makes the first letter of each part uppercase.

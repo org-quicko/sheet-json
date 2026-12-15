@@ -3,7 +3,7 @@
 import { defineRow } from '@org-quicko/sheet';
 import { z } from 'zod';
 
-export const OrdersRow = defineRow({
+const OrdersRowDefinition = defineRow({
     ['order_id']: z.string(),
     ['customer']: z.string(),
     ['amount']: z.number(),
@@ -11,4 +11,12 @@ export const OrdersRow = defineRow({
     ['paid_epoch']: z.number().nullable(),
 }, 'orders_table', ["order_id","customer","amount","is_paid","paid_epoch"]);
 
-export type OrdersRow = z.infer<typeof OrdersRow.schema>;
+export const OrdersRow = OrdersRowDefinition.schema;
+
+export type OrdersRow = z.infer<typeof OrdersRow>;
+
+/**
+ * The methods of the generated `OrdersRow` class: `header`, `create`, and a getter and a setter for each column.
+ * No method changes the row it gets. A setter returns a new row.
+ */
+export const OrdersRowUtil = OrdersRowDefinition.util;
