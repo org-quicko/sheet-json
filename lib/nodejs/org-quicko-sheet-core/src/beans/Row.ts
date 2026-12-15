@@ -11,10 +11,12 @@ export type Row = z.core.util.JSONType[];
  */
 export const Row: z.ZodType<Row> = z.array(z.json());
 
-declare const rowTableName: unique symbol;
-
+/**
+ * Marks a row with its table name, so rows of different tables don't mix.
+ * A string key, not a unique symbol, so a consumer's emitted declarations can name it.
+ */
 type TableRow<Name extends string | undefined> = Name extends string
-  ? Row & { readonly [rowTableName]: Name }
+  ? Row & { readonly '~tableName': Name }
   : Row;
 
 /**
