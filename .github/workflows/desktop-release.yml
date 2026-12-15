@@ -29,16 +29,27 @@ jobs:
     name: Create draft release
     runs-on: ubuntu-latest
     steps:
-      - name: Create the draft if it does not exist
+      - name: Checkout repository
+        if: env.RELEASE_VERSION != ''
+        uses: actions/checkout@v7
+
+      # The notes are the version's section of desktop/CHANGELOG.md, then the install and verify text.
+      # A release without a section stops here, before anything is built.
+      - name: Write the release notes
         if: env.RELEASE_VERSION != ''
         shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version="${RELEASE_VERSION#desktop-v}"
-          # The heredoc is quoted so that the code fences stay fences. The one value it needs is filled in by sed.
-          cat > notes.md <<'EOF'
-          Sheet Tools desktop __VERSION__
+          awk -v heading="## [$version]" '
+            /^## / { if (found) exit; found = index($0, heading) == 1; next }
+            found
+          ' desktop/CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error file=desktop/CHANGELOG.md::no '## [$version]' section with entries. Add one, then release again."
+            exit 1
+          fi
+          # Quoted, so that the code fences stay fences.
+          cat >> notes.md <<'EOF'
 
           ## Install
 
@@ -75,9 +86,21 @@ jobs:
           gh attestation verify Sheet-Tools-mac-arm64.zip --repo org-quicko/sheet-json
           ```
           EOF
-          sed -i "s/__VERSION__/$version/g" notes.md
-          gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "v$version" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$version" --notes-file notes.md
+          cat notes.md
+
+      # A draft left by an earlier run gets the new notes, so a fixed changelog reaches the release.
+      - name: Create the draft, or update its notes
+        if: env.RELEASE_VERSION != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${RELEASE_VERSION#desktop-v}"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "v$version" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          else
+            gh release create "v$version" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$version" --notes-file notes.md
+          fi
 
   build:
     name: Build ${{ matrix.name }}

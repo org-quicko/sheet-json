@@ -4,13 +4,14 @@ Installers are built by `.github/workflows/desktop-release.yml` with electron-bu
 
 ## Cut a release
 
-1. Merge the changes to `main`.
-2. Tag the commit and push the tag. The tag sets the app version, so `desktop-v0.2.0` builds version `0.2.0`:
+1. In [`desktop/CHANGELOG.md`](../CHANGELOG.md), change `## [Unreleased]` to `## [0.2.0] - <date>` and add a new, empty `## [Unreleased]` section above it. This section becomes the release notes. If it is missing, the release stops before the build.
+2. Merge the changes to `main`.
+3. Tag the commit and push the tag. The tag sets the app version, so `desktop-v0.2.0` builds version `0.2.0`:
    ```sh
    git tag desktop-v0.2.0
    git push origin desktop-v0.2.0
    ```
-3. The workflow builds on Windows, macOS and Linux, attaches the installers and signed checksums to a GitHub Release, publishes it, and updates the `sheet-tools` cask in [org-quicko/homebrew-tap](https://github.com/org-quicko/homebrew-tap). This is the same path as the silo release.
+4. The workflow builds on Windows, macOS and Linux, attaches the installers and signed checksums to a GitHub Release, publishes it, and updates the `sheet-tools` cask in [org-quicko/homebrew-tap](https://github.com/org-quicko/homebrew-tap). This is the same path as the silo release.
 
 The release stays a draft until all the files are attached. Installed apps see the update when the workflow publishes it, so test the build before you push the tag.
 
