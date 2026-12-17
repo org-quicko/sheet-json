@@ -1,16 +1,16 @@
 ---
 title: "Utils"
 sidebarTitle: "Utils"
-description: "The functions of WorkbookUtils, SheetUtils, TableUtils, ListUtils and NameUtils, which read and change workbook JSON."
+description: "The functions of WorkbookUtils, SheetUtils, TableUtils and ListUtils, which read and change workbook JSON."
 ---
 
 The utils read and change workbook JSON. Each util takes the JSON as its first argument.
 
 - Write methods change the object in place and return `void`. Read arrays and their lengths directly, for example `table.rows.length`.
-- Sheet, block and item names match without regard to case.
+- Sheet names, block names and list keys are case-sensitive.
 
 ```typescript
-import { ListUtils, NameUtils, SheetUtils, TableUtils, WorkbookUtils } from "@org-quicko/sheet";
+import { ListUtils, SheetUtils, TableUtils, WorkbookUtils } from "@org-quicko/sheet";
 ```
 
 ## WorkbookUtils
@@ -79,15 +79,7 @@ TableUtils.getColumns({ "@entity": "table", name: "t", header: ["a", "b"], rows:
 | `getItem(list, key)` | The first item with the key, or `null` |
 | `addItem(list, item)` | Appends the item |
 | `addItems(list, items)` | Appends the items |
-| `replaceItem(list, item)` | Replaces the first item with the same key |
+| `replaceItem(list, item)` | Replaces the first item with the exact key, including case |
 | `removeItem(list, indexOrKey)` | Removes the item at the index, or all items with the key |
 
 `replaceItem` does nothing if no item has the key.
-
-## NameUtils
-
-The beans and the utils use these name rules.
-
-| Function | Description |
-|---|---|
-| `isSameName(name, otherName)` | Returns `true` if the two names are the same without regard to case |

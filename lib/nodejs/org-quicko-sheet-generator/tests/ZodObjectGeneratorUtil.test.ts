@@ -191,8 +191,16 @@ describe('ZodObjectGeneratorUtil', () => {
     list.properties.items.items.properties['total-orders'] = { type: 'number' };
 
     expect(() => ZodObjectGeneratorUtil.generate(definition, zodDir)).toThrow(
-      /getTotalOrders.*total_orders.*total-orders/,
+      /addTotalOrders.*total_orders.*total-orders/,
     );
+    expect(fs.readdirSync(zodDir)).toEqual([]);
+  });
+
+  it.each(['object', 'array'])('rejects a list item with type %s before writing files', (type) => {
+    const definition = schema('orders_workbook');
+    const list = definition.properties.sheets.items.oneOf[0].properties.blocks.items.oneOf[1];
+    list.properties.items.items.properties.details = { type: [type, 'null'] };
+    expect(() => ZodObjectGeneratorUtil.generate(definition, zodDir)).toThrow(/details.*primitive/);
     expect(fs.readdirSync(zodDir)).toEqual([]);
   });
 
@@ -317,21 +325,30 @@ describe('ZodObjectGeneratorUtil', () => {
     expect(result.error.issues[0].path).toEqual(['sheets', 0, 'blocks', 0, 'rows', 0, 1]);
   });
 
-  it('checks known item keys without regard to case and keeps extra items', async () => {
+  it('requires one exact key and a matching value in each list item', async () => {
     const { SummaryList, SummaryListUtil } = await generateOrders();
-    const list = SummaryList.parse({
-      ...ORDERS_JSON.sheets[0].blocks[1],
-      items: [{ TOTAL_ORDERS: 2 }, { extra: true }],
-    });
-    SummaryListUtil.setTotalOrders(list, 3);
-    expect(list.items).toEqual([{ TOTAL_ORDERS: 3 }, { extra: true }]);
-    expect(SummaryListUtil.getTotalOrders(list)).toBe(3);
-    const invalid = SummaryList.safeParse({ ...list, items: [{ TOTAL_ORDERS: 'two' }] });
-    expect(invalid.error.issues[0].path).toEqual(['items', 0, 'TOTAL_ORDERS']);
-    expect(SummaryList.safeParse({ ...list, items: [{ a: 1, b: 2 }] }).success).toBe(false);
+    const list = SummaryListUtil.create();
+    expect(SummaryListUtil.valueOfTotalOrders(list)).toBeNull();
+    SummaryListUtil.addTotalOrders(list, 0);
+    expect(SummaryList.parse(list).items).toEqual([{ total_orders: 0 }]);
+    for (const item of [{}, { TOTAL_ORDERS: 2 }, { extra: true }, { total_orders: 'two' },
+      { total_orders: 2, generated_by: 'system' }]) {
+      expect(SummaryList.safeParse({ ...list, items: [item] }).success).toBe(false);
+    }
   });
 
-  it('generates a get and a set accessor for each row column and list item', async () => {
+  it.each([0, 1])('handles a list with %i declared keys', async (count) => {
+    const definition = schema('orders_workbook');
+    const list = definition.properties.sheets.items.oneOf[0].properties.blocks.items.oneOf[1];
+    list.properties.items.items.properties = count ? { active: { type: 'boolean' } } : {};
+    ZodObjectGeneratorUtil.generate(definition, zodDir);
+    const { SummaryList, SummaryListUtil } = await import(path.join(zodDir, 'index.ts'));
+    const empty = SummaryListUtil.create();
+    expect(SummaryList.safeParse(empty).success).toBe(true);
+    expect(SummaryList.safeParse({ ...empty, items: [{ active: false }] }).success).toBe(count === 1);
+  });
+
+  it('updates row cells and appends duplicate list keys without replacing the first value', async () => {
     const { OrdersRowUtil, SummaryListUtil, OrdersWorkbook } = await generateOrders();
     const list = OrdersWorkbook.parse(ORDERS_JSON).sheets[0].blocks[1];
 
@@ -339,9 +356,11 @@ describe('ZodObjectGeneratorUtil', () => {
     OrdersRowUtil.setAmount(row, 9);
     expect(OrdersRowUtil.getAmount(row)).toBe(9);
     const count = list.items.length;
-    SummaryListUtil.setTotalOrders(list, 7);
-    expect(SummaryListUtil.getTotalOrders(list)).toBe(7);
-    expect(list.items).toHaveLength(count);
+    const first = SummaryListUtil.valueOfTotalOrders(list);
+    SummaryListUtil.addTotalOrders(list, 7);
+    expect(SummaryListUtil.valueOfTotalOrders(list)).toBe(first);
+    expect(list.items.at(-1)).toEqual({ total_orders: 7 });
+    expect(list.items).toHaveLength(count + 1);
   });
 
   it('generates a util per bean with the typed methods of the generated classes', async () => {
@@ -360,7 +379,7 @@ describe('ZodObjectGeneratorUtil', () => {
     const list = OrdersSheetUtil.getSummaryList(sheet);
 
     expect(OrdersTableUtil.getRow(table, 0)).toEqual(['ORD-1', 250.5, true]);
-    expect(SummaryListUtil.getGeneratedBy(list)).toBe('system');
+    expect(SummaryListUtil.valueOfGeneratedBy(list)).toBe('system');
     const row = ['ORD-2', 10, false];
     OrdersTableUtil.addRow(table, row);
     expect(OrdersTableUtil.getRow(table, 1)).toEqual([
@@ -370,8 +389,8 @@ describe('ZodObjectGeneratorUtil', () => {
     ]);
     expect(workbook.sheets[0].blocks[0].rows[1]).toBe(row);
     const empty = SummaryListUtil.create();
-    SummaryListUtil.setTotalOrders(empty, 5);
-    expect(SummaryListUtil.getTotalOrders(empty)).toBe(5);
+    SummaryListUtil.addTotalOrders(empty, 5);
+    expect(SummaryListUtil.valueOfTotalOrders(empty)).toBe(5);
     OrdersWorkbookUtil.addOrdersSheet(workbook, sheet);
     expect(workbook.sheets[1]).toBe(sheet);
   });
@@ -385,7 +404,15 @@ describe('ZodObjectGeneratorUtil', () => {
     fs.writeFileSync(
       path.join(zodDir, 'consumer.ts'),
       `
-import { OrdersRow, OrdersRowUtil, OrdersTable, OrdersTableUtil } from './index';
+import { OrdersRow, OrdersRowUtil, OrdersTable, OrdersTableUtil, SummaryListUtil } from './index';
+
+const list = SummaryListUtil.create();
+const count: number | null = SummaryListUtil.valueOfTotalOrders(list);
+SummaryListUtil.addTotalOrders(list, count ?? 0);
+// @ts-expect-error addTotalOrders accepts only numbers
+SummaryListUtil.addTotalOrders(list, 'two');
+// @ts-expect-error unknown list key
+list.items.push({ extra: true });
 
 const table = OrdersTable.parse({
   '@entity': 'table',

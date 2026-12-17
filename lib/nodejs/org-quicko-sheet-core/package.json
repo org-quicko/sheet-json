@@ -1,6 +1,6 @@
 {
 	"name": "@org-quicko/sheet",
-	"version": "3.0.1-alpha.1",
+	"version": "3.0.1-alpha.3",
 	"description": "TypeScript toolkit with zod schemas and utils for spreadsheet-like workbook JSON in modern internet applications.",
 	"author": "Quicko <developer@quicko.org.in>",
 	"main": "dist/cjs/index.cjs",

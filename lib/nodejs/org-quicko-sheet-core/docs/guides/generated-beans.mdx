@@ -32,19 +32,21 @@ For a workbook `sales_workbook` with a sheet `summary_sheet`, a table `orders_ta
 |---|---|
 | `OrdersRow`, `OrdersRowUtil` | The row schema and type, and a util with a `get` and a `set` method for each column. The row is specific to the table and has the column order of the schema. |
 | `OrdersTable`, `OrdersTableUtil` | The table schema and type, and a util with `create`, `getRow`, `addRow` and `replaceRow` |
-| `TotalsList`, `TotalsListUtil` | The list schema and type, and a util with `create`, and a `get` and a `set` method for each key. `get` returns `null` if the list does not have the key. `set` replaces the item, or adds it at the end. |
+| `TotalsList`, `TotalsListUtil` | The list schema and type, with `create`, `add<Key>` and `valueOf<Key>`. Add appends an item. The lookup returns the first value or `null`. |
 | `SummarySheet`, `SummarySheetUtil` | The sheet schema and type, and a util with `create`, and a `get` and an `add` function for each block |
 | `SalesWorkbook`, `SalesWorkbookUtil` | The workbook schema and type, and a util with `create`, and a `get` and an `add` function for each sheet |
 
 The generated schemas have these rules:
 
 - Workbook, sheet and block names must match exactly. Unknown sheets and blocks fail validation.
+- Each list item must have exactly one declared key. Key names are case-sensitive.
 - The table header must match the schema columns in order. Each row must have one cell per column. Use `null` for an empty cell.
 - Workbook and sheet factories create the declared sheets and blocks. Tables start with the declared header and no rows.
 
 ## Use the generated beans
 
 ```typescript
+import { ListUtils } from "@org-quicko/sheet";
 import { OrdersRow, OrdersRowUtil, OrdersTableUtil, SalesWorkbook, SalesWorkbookUtil, SummarySheetUtil, TotalsListUtil } from "./generated";
 
 // 1. Check the JSON. `parse` throws a ZodError if it does not match.
@@ -56,7 +58,7 @@ const orders = SummarySheetUtil.getOrdersTable(sheet)!;
 const totals = SummarySheetUtil.getTotalsList(sheet)!;
 
 OrdersRowUtil.getCustomer(OrdersTableUtil.getRow(orders, 1));
-TotalsListUtil.getCurrency(totals); // null if the list does not have the key
+TotalsListUtil.valueOfCurrency(totals); // null if the list does not have the key
 
 // 3. Change the parsed workbook in place.
 const paidOrder = OrdersTableUtil.getRow(orders, 1);
@@ -64,7 +66,7 @@ OrdersRowUtil.setIsPaid(paidOrder, true);
 OrdersRowUtil.setPaidEpoch(paidOrder, 1764633600000);
 const newOrder: OrdersRow = ["ORD-3", "Meera", 300, false, null];
 OrdersTableUtil.addRow(orders, newOrder);
-TotalsListUtil.setOrderCount(totals, orders.rows.length);
+ListUtils.replaceItem(totals, { order_count: orders.rows.length });
 ```
 
 A full example is in `examples/zod` of the `org-quicko-sheet-generator` package.

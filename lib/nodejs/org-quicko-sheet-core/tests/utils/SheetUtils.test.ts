@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { SheetUtils } from '../../src';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import { type Sheet, SheetUtils } from '../../src';
 import {
   PaymentTable,
   paymentTableJson,
@@ -11,8 +11,26 @@ import {
 describe('SheetUtils', () => {
   const sheet = () => SummarySheet.parse(summarySheetJson());
 
-  it('gets a block by its name, without regard to case, or by its index, like Sheet.getBlock', () => {
-    expect(SheetUtils.getBlock(sheet(), 'PAYMENT_TABLE')?.name).toBe('payment_table');
+  it('keeps names that differ only in case independent', () => {
+    const source = sheet();
+    const missing = SheetUtils.getBlock(source, 'PAYMENT_TABLE');
+    expectTypeOf(missing).toEqualTypeOf<null>();
+    expect(missing).toBeNull();
+
+    const target: Sheet = source;
+    const original = target.blocks[0];
+    const other = { ...original, name: 'PAYMENT_TABLE' };
+    SheetUtils.addBlock(target, other);
+    const replacement = { ...other };
+    SheetUtils.replaceBlock(target, replacement);
+    expect(SheetUtils.getBlock(target, other.name)).toBe(replacement);
+    SheetUtils.removeBlock(target, other.name);
+    expect(SheetUtils.getBlock(target, original.name)).toBe(original);
+    expect(SheetUtils.getBlock(target, other.name)).toBeNull();
+  });
+
+  it('gets a block by exact name or index', () => {
+    expect(SheetUtils.getBlock(sheet(), 'payment_table')?.name).toBe('payment_table');
     expect(SheetUtils.getBlock(sheet(), 1)?.name).toBe('settings_list');
     expect(SheetUtils.getBlock(sheet(), 'notes_list')).toBeNull();
     expect(() => SheetUtils.getBlock(sheet(), 2)).toThrow(RangeError);
@@ -29,7 +47,7 @@ describe('SheetUtils', () => {
     const replacement = { ...table, rows: [] };
     SheetUtils.replaceBlock(target, replacement);
     expect(blocks[0]).toBe(replacement);
-    SheetUtils.removeBlock(target, 'PAYMENT_TABLE');
+    SheetUtils.removeBlock(target, 'payment_table');
     SheetUtils.removeBlock(target, 'missing');
     expect(blocks).toEqual([settingsListJson()]);
   });

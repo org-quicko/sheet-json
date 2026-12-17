@@ -1,6 +1,6 @@
 {
 	"name": "@org-quicko/sheet-generator",
-	"version": "3.0.0-alpha.1",
+	"version": "3.0.0-alpha.2",
 	"description": "Utility to generate JSON Schemas from JSON or Excel files, and zod beans for @org-quicko/sheet from JSON Schemas.",
 	"author": "Quicko <developer@quicko.org.in>",
 	"main": "dist/index.cjs",
@@ -41,7 +41,7 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
-		"@org-quicko/sheet": "3.0.1-alpha.1",
+		"@org-quicko/sheet": "3.0.1-alpha.3",
 		"@rollup/plugin-commonjs": "^29.0.3",
 		"@rollup/plugin-node-resolve": "^16.0.3",
 		"@rollup/plugin-typescript": "^12.3.1",
@@ -54,6 +54,7 @@
 		"glob": "^14.0.3",
 		"rollup": "^4.67.4",
 		"ts-node": "^10.9.2",
+		"tslib": "^2.9.1",
 		"tsx": "^4.23.15",
 		"typescript": "^6.0.3",
 		"typescript-native": "npm:typescript@^7.0.2",

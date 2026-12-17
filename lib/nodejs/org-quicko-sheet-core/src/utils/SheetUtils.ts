@@ -1,10 +1,9 @@
 import type { Block } from '../beans/Block';
 import type { Sheet } from '../beans/Sheet';
 import type { LookupResult } from './LookupResult';
-import { NameUtils } from './NameUtils';
 
 /**
- * Looks up a block by index or case-insensitive name.
+ * Looks up a block by index or exact name.
  * @returns The matching block, or `null` for a missing name.
  * @throws `RangeError` for an invalid index.
  */
@@ -20,7 +19,7 @@ function getBlock(sheet: Sheet, indexOrName: string | number): Block | null {
     }
     return sheet.blocks[indexOrName];
   }
-  return sheet.blocks.find((block) => NameUtils.isSameName(block.name, indexOrName)) ?? null;
+  return sheet.blocks.find((block) => block.name === indexOrName) ?? null;
 }
 
 export const SheetUtils = {
@@ -34,7 +33,7 @@ export const SheetUtils = {
    * Replaces the block with the same name. If there is no such block, the sheet stays the same.
    */
   replaceBlock<S extends Sheet>(sheet: S, block: S['blocks'][number]): void {
-    const index = sheet.blocks.findIndex((current) => NameUtils.isSameName(current.name, block.name));
+    const index = sheet.blocks.findIndex((current) => current.name === block.name);
     if (index !== -1) sheet.blocks[index] = block;
   },
 
@@ -42,7 +41,7 @@ export const SheetUtils = {
    * Removes the first block with the name. If there is no such block, the sheet stays the same.
    */
   removeBlock<S extends Sheet>(sheet: S, name: string): void {
-    const index = sheet.blocks.findIndex((block) => NameUtils.isSameName(block.name, name));
+    const index = sheet.blocks.findIndex((block) => block.name === name);
     if (index !== -1) sheet.blocks.splice(index, 1);
   },
 };

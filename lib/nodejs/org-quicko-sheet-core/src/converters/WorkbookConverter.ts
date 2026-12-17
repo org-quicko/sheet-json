@@ -3,6 +3,7 @@ import { DateUtil } from "@org-quicko/core/utils/date";
 import * as XLSX from "xlsx";
 import type { JSONValue } from '@org-quicko/core/types';
 import type { Block } from "../beans/Block";
+import { Item } from "../beans/Item";
 import type { List } from "../beans/List";
 import type { Row } from "../beans/Row";
 import type { Sheet } from "../beans/Sheet";
@@ -129,7 +130,7 @@ export class WorkbookConverter {
 					const itemKey = String(key);
 					const isIsoEpoch =
 						itemKey.includes("epoch") && typeof value === "string" && WorkbookConverter.isoFormatRegex.test(value.trim());
-					return { [itemKey]: isIsoEpoch ? new Date(value).getTime() : value };
+					return Item.parse({ [itemKey]: isIsoEpoch ? new Date(value).getTime() : value });
 				});
 			return { "@entity": "list", name, items };
 		} catch (error) {

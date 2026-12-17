@@ -268,11 +268,18 @@ ${this.util(block.className, methods)}`;
   }
 
   private static generateList(block: Block, listsDir: string): void {
-    const itemsName = `${block.className}Items`;
+    const itemName = `${block.className}Item`;
     const properties = this.getItemProperties(block.schema);
-    const items = Object.entries(properties).map(
-      ([key, valueSchema]) => `    [${GeneratorUtil.quote(key)}]: ${this.toZod(valueSchema)},`,
-    );
+    const items = Object.entries(properties).map(([key, valueSchema]) => {
+      const schema = valueSchema.type
+        ? this.toZod(valueSchema)
+        : 'z.union([z.string(), z.number(), z.boolean(), z.null()])';
+      const field = /^[a-zA-Z_$][\w$]*$/.test(key) && key !== '__proto__'
+        ? key
+        : `[${GeneratorUtil.quote(key)}]`;
+      return `z.strictObject({ ${field}: ${schema} })`;
+    });
+    const itemSchema = items.length === 1 ? items[0] : `z.union([\n    ${items.join(',\n    ')},\n])`;
     const methods = [
       `    create: (): ${block.className} => ({
         '@entity': 'list',
@@ -280,61 +287,33 @@ ${this.util(block.className, methods)}`;
         items: [],
     }),`,
       ...Object.keys(properties).flatMap((key) => {
-        const methodName = this.fieldMethodName(key);
-        const get = GeneratorUtil.quote(`get${methodName}`);
-        const set = GeneratorUtil.quote(`set${methodName}`);
+        const method = this.fieldMethodName(key);
+        const name = (prefix: string) => /^\w*$/.test(method) ? prefix + method : GeneratorUtil.quote(prefix + method);
+        const field = GeneratorUtil.quote(key);
+        const property = properties[key];
+        const valueType = !property.enum && ['number', 'string', 'boolean'].includes(String(property.type))
+          ? String(property.type)
+          : `Extract<${itemName}, Record<${field}, unknown>>[${field}]`;
         return [
-          `    [${get}]: (list: ${block.className}) => {
-        const item = ListUtils.getItem(list, ${GeneratorUtil.quote(key)});
-        return item ? Object.values(item)[0] as z.output<typeof ${itemsName}[${GeneratorUtil.quote(key)}]> : null;
+          `    ${name('add')}(list: ${block.className}, value: ${valueType}): void {
+        ListUtils.addItem(list, { [${field}]: value });
     },`,
-          `    [${set}]: (list: ${block.className}, value: z.output<typeof ${itemsName}[${GeneratorUtil.quote(key)}]>) => {
-        const item = ListUtils.getItem(list, ${GeneratorUtil.quote(key)});
-        return item
-            ? ListUtils.replaceItem(list, { [Object.keys(item)[0]]: value })
-            : ListUtils.addItem(list, { [${GeneratorUtil.quote(key)}]: value });
+          `    ${name('valueOf')}(list: ${block.className}) {
+        return ListUtils.getItem(list, ${field})?.[${field}] ?? null;
     },`,
         ];
       }),
     ];
+    const itemDefinition = items.length ? `export const ${itemName} = ${itemSchema};
+export type ${itemName} = z.infer<typeof ${itemName}>;
 
-    const content =
-      items.length === 0
-        ? `${GeneratorUtil.AUTO_GEN_COMMENT}import { List } from '@org-quicko/sheet';
+` : '';
+    const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { List${items.length ? ', ListUtils' : ''} } from '@org-quicko/sheet';
 import { z } from 'zod';
 
-export const ${block.className} = List.extend({
+${itemDefinition}export const ${block.className} = List.extend({
     name: z.literal(${GeneratorUtil.quote(block.name)}),
-});
-
-export type ${block.className} = z.infer<typeof ${block.className}>;
-${this.util(block.className, methods)}`
-        : `${GeneratorUtil.AUTO_GEN_COMMENT}import { Item, List, ListUtils } from '@org-quicko/sheet';
-import { z } from 'zod';
-
-const ${itemsName} = {
-${items.join('\n')}
-};
-const schemas = new Map<string, z.ZodType<z.core.util.JSONType>>(
-    Object.entries(${itemsName}).map(([key, schema]) => [key.toLowerCase(), schema]),
-);
-
-export const ${block.className} = List.extend({
-    name: z.literal(${GeneratorUtil.quote(block.name)}),
-    items: z.array(Item.transform((item, ctx) => {
-        const keys = Object.keys(item);
-        if (keys.length !== 1) {
-            ctx.addIssue('A list item must have exactly one key.');
-            return z.NEVER;
-        }
-        const [key] = keys;
-        const schema = schemas.get(key.toLowerCase());
-        if (!schema) return item;
-        const result = schema.safeParse(item[key]);
-        if (result.success) return { [key]: result.data };
-        for (const issue of result.error.issues) ctx.addIssue({ ...issue, path: [key, ...issue.path] });
-        return z.NEVER;
-    })),
+    items: z.array(${items.length ? itemName : 'z.never()'}),
 });
 
 export type ${block.className} = z.infer<typeof ${block.className}>;
@@ -376,7 +355,14 @@ ${methods.join('\n\n')}
   }
 
   private static getItemProperties(schema: JsonSchema): Record<string, JsonSchema> {
-    return schema.properties?.items?.items?.properties ?? {};
+    const properties: Record<string, JsonSchema> = schema.properties?.items?.items?.properties ?? {};
+    for (const [key, property] of Object.entries(properties)) {
+      const types = [property.type].flat();
+      if (types.includes('object') || types.includes('array')) {
+        throw new Error(`List item "${key}" must have a primitive value.`);
+      }
+    }
+    return properties;
   }
 
   private static fieldMethodName(name: string): string {
@@ -404,7 +390,7 @@ ${methods.join('\n\n')}
             : Object.keys(this.getItemProperties(block.schema));
         this.assertUniqueNames(
           fields.map((name) => ({ name })),
-          (field) => `get${this.fieldMethodName(field.name)}`,
+          (field) => `${block.entity === 'table' ? 'get' : 'add'}${this.fieldMethodName(field.name)}`,
         );
       }
     }

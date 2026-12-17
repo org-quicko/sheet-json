@@ -88,11 +88,11 @@ A cell can be any JSON value. A generated row schema sets the type of each cell.
 
 `items` is an ordered array of items. Each item is a JSON object with one key and its value. It is not `{ "key": ..., "value": ... }`.
 
-The base `Item` bean accepts any JSON object. A generated schema for known items accepts an object with exactly one key.
+Each item has one string key. Its JSON value can be a string, a number, a boolean or `null`. The base schema also accepts `undefined` in memory. Use `null` to preserve an empty value during JSON serialization.
 
 ## Names
 
-- Utility lookups ignore case. Generated schemas require exact workbook, sheet and block names.
+- Sheet names, block names and list keys are case-sensitive. Generated schemas require exact workbook, sheet and block names.
 - For XLSX import, end the name of a list block with `list`. Refer to [XLSX import and export](/guides/xlsx-import-export).
 - Put epoch milliseconds in a column or key with `epoch` in its name, such as `paid_epoch`. The XLSX converter writes these values as dates.
 

@@ -34,7 +34,7 @@ Each bean is a zod schema and a TypeScript type with the same name. `Table.parse
 | `Table` | `@entity: "table"`, `header` and `rows` |
 | `List` | `@entity: "list"` and `items` |
 | `Row` | One table row: a JSON array |
-| `Item` | One list item: a JSON object with one key |
+| `Item` | One string key with a string, number, boolean or `null` value |
 
 Use Zod to add rules for a specific table. You can also [generate the schemas and accessors](docs/guides/generated-beans.mdx).
 
@@ -67,7 +67,7 @@ The amount in the first row of `payments` is now 175.
 `WorkbookUtils`, `SheetUtils`, `TableUtils` and `ListUtils` read and change plain JSON.
 
 - Write methods change the object in place and return `void`. Read arrays and their lengths directly, for example `table.rows.length`.
-- Sheet, block and item names match without regard to case.
+- Sheet names, block names and list keys are case-sensitive.
 
 ```typescript
 import { SheetUtils, WorkbookUtils } from "@org-quicko/sheet";
@@ -77,8 +77,6 @@ const table = SheetUtils.getBlock<PaymentTable>(sheet, "payment_table")!;
 TableUtils.getRow(table, 0)[1] = 175;
 // The workbook now contains the new amount.
 ```
-
-`NameUtils` has the name rules that the beans use, such as `NameUtils.isSameName(a, b)`.
 
 ## XLSX files
 

@@ -1,21 +1,19 @@
 import type { Item } from '../beans/Item';
 import type { List } from '../beans/List';
-import { NameUtils } from './NameUtils';
 
-const hasKey = (item: Item, key: string): boolean =>
-  Object.keys(item).some((itemKey) => NameUtils.isSameName(itemKey, key));
+type MatchingItem<I, K extends string> = I extends Item ? K extends keyof I ? I : never : never;
 
-/**
- * The methods of `List`, for a list in plain JSON.
- * Keys match without regard to case.
- */
+/** Finds the first item with the exact key. */
+function getItem<L extends List, K extends string>(
+  list: L,
+  key: K,
+): (string extends K ? L['items'][number] : MatchingItem<L['items'][number], K>) | null;
+function getItem(list: List, key: string): Item | null {
+  return list.items.find((item) => Object.hasOwn(item, key)) ?? null;
+}
+
 export const ListUtils = {
-  /**
-   * @returns The first item with the key, or `null` if the list has no such item.
-   */
-  getItem(list: List, key: string): Item | null {
-    return list.items.find((item) => hasKey(item, key)) ?? null;
-  },
+  getItem,
 
   addItem(list: List, item: Item): void {
     list.items.push(item);
@@ -26,11 +24,11 @@ export const ListUtils = {
   },
 
   /**
-   * Replaces the item with the same key. If there is no such item, the list stays the same.
+   * Replaces the first item with the exact key. If there is no such item, the list stays the same.
    */
   replaceItem(list: List, item: Item): void {
     const [key] = Object.keys(item);
-    const index = list.items.findIndex((current) => hasKey(current, key));
+    const index = list.items.findIndex((current) => Object.hasOwn(current, key));
     if (index !== -1) list.items[index] = item;
   },
 
@@ -43,7 +41,7 @@ export const ListUtils = {
       return;
     }
     for (let index = list.items.length - 1; index >= 0; index--) {
-      if (hasKey(list.items[index], indexOrKey)) list.items.splice(index, 1);
+      if (Object.hasOwn(list.items[index], indexOrKey)) list.items.splice(index, 1);
     }
   },
 };

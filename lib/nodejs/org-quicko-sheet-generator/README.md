@@ -66,9 +66,9 @@ Generate into a clean folder when you replace files from an earlier generator ve
 | `sheets/<sheet>/<Name>Sheet.ts` | The sheet bean and `<Name>SheetUtil` with `get<Block>` and `add<Block>`                   |
 | `tables/<table>/<Name>Row.ts`   | The row bean and `<Name>RowUtil` with `get<Column>` and `set<Column>` |
 | `tables/<table>/<Name>Table.ts` | The table bean and `<Name>TableUtil` with `getRow`, `addRow` and `replaceRow`             |
-| `lists/<list>/<Name>List.ts`    | The list bean and `<Name>ListUtil` with `create`, `get<Key>` and `set<Key>`               |
+| `lists/<list>/<Name>List.ts`    | The list bean and `<Name>ListUtil` with `create`, `add<Key>` and `valueOf<Key>`               |
 
-Each workbook, sheet, table, row, and list is a zod schema and a type with the same name. Each bean has one util with all its methods. Each value has a `get` method and a `set` method. Write methods update the parsed workbook in place and return `void`. The `get` methods of a workbook or sheet util return `null` if the sheet or block is missing. The `get` methods of a list util return `null` if the list does not have the key. The `set` methods of a list util replace the item with the key, or add it at the end.
+Each workbook, sheet, table, row, and list is a zod schema and a type with the same name. Each bean has one util with all its methods. Each row column has a getter and setter. Write methods update the parsed workbook in place and return `void`. The `get` methods of a workbook or sheet util return `null` if the sheet or block is missing. List methods append items with `add<Key>` and return the first matching value or `null` with `valueOf<Key>`. Use `ListUtils.replaceItem` to replace the first exact key match.
 
 ```ts
 import { OrdersRow, OrdersRowUtil, OrdersSheetUtil, OrdersTableUtil, OrdersWorkbook, OrdersWorkbookUtil } from "./generated";
@@ -87,7 +87,7 @@ Each table has its own row type. Create a tuple in header order, for example `co
 ### Parsing rules
 
 - Workbook, sheet and block names must match exactly. Unknown sheets and blocks fail validation.
-- A known list keeps extra items and checks known keys without regard to case.
+- Each list item must contain exactly one declared key with the correct case and value type. A list with no declared keys accepts only an empty array.
 - The header must match the schema columns in order. Each row must have one cell per column. Use `null` for an empty cell.
 - You can omit IDs and metadata. Explicit `null` values fail validation for these fields.
 - A bean checks the type of each cell and item, and limits a string to its `enum` values. It does not check `minimum`, `maximum`, `minLength`, `maxLength` or `pattern`.

@@ -1,10 +1,9 @@
 import type { Sheet } from '../beans/Sheet';
 import type { Workbook } from '../beans/Workbook';
 import type { LookupResult } from './LookupResult';
-import { NameUtils } from './NameUtils';
 
 /**
- * Looks up a sheet by index or case-insensitive name.
+ * Looks up a sheet by index or exact name.
  * @returns The matching sheet, or `null` for a missing name.
  * @throws `RangeError` for an invalid index.
  */
@@ -20,7 +19,7 @@ function getSheet(workbook: Workbook, indexOrName: string | number): Sheet | nul
     }
     return workbook.sheets[indexOrName];
   }
-  return workbook.sheets.find((sheet) => NameUtils.isSameName(sheet.name, indexOrName)) ?? null;
+  return workbook.sheets.find((sheet) => sheet.name === indexOrName) ?? null;
 }
 
 export const WorkbookUtils = {
@@ -34,7 +33,7 @@ export const WorkbookUtils = {
    * Replaces the sheet with the same name. If there is no such sheet, the workbook stays the same.
    */
   replaceSheet<W extends Workbook>(workbook: W, sheet: W['sheets'][number]): void {
-    const index = workbook.sheets.findIndex((current) => NameUtils.isSameName(current.name, sheet.name));
+    const index = workbook.sheets.findIndex((current) => current.name === sheet.name);
     if (index !== -1) workbook.sheets[index] = sheet;
   },
 
@@ -43,7 +42,7 @@ export const WorkbookUtils = {
    * @throws `RangeError` if no sheet has the name.
    */
   removeSheet<W extends Workbook>(workbook: W, name: string): void {
-    const index = workbook.sheets.findIndex((sheet) => NameUtils.isSameName(sheet.name, name));
+    const index = workbook.sheets.findIndex((sheet) => sheet.name === name);
     if (index === -1) {
       throw new RangeError(`No sheet named ${name}`);
     }
