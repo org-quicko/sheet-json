@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SheetUtils, TableUtils } from '../../src';
+import { SheetUtils } from '../../src';
 import {
   PaymentTable,
   paymentTableJson,
@@ -18,28 +18,19 @@ describe('SheetUtils', () => {
     expect(() => SheetUtils.getBlock(sheet(), 2)).toThrow(RangeError);
   });
 
-  it('replaces the block with the same name, and does nothing when there is none, like Sheet.replaceBlock', () => {
-    const emptyTable = { ...paymentTableJson(), rows: [] };
-
-    const replaced = SheetUtils.replaceBlock(sheet(), emptyTable);
-
-    expect(TableUtils.length(SheetUtils.getBlock<PaymentTable>(replaced, 'payment_table')!)).toBe(
-      0,
-    );
-    expect(SheetUtils.replaceBlock(SummarySheet.parse(summarySheetJson([])), emptyTable)).toEqual(
-      SummarySheet.parse(summarySheetJson([])),
-    );
-  });
-
-  it('adds and removes blocks without changing the given sheet', () => {
-    const original = SummarySheet.parse(summarySheetJson([paymentTableJson()]));
-
-    const added = SheetUtils.addBlock(original, settingsListJson());
-    const removed = SheetUtils.removeBlock(original, 'payment_table');
-
-    expect(SheetUtils.length(added)).toBe(2);
-    expect(SheetUtils.length(removed)).toBe(0);
-    expect(SheetUtils.removeBlock(original, 'notes_list')).toEqual(original);
-    expect(SheetUtils.length(original)).toBe(1);
+  it('adds, replaces and removes blocks in the same sheet', () => {
+    const target = SummarySheet.parse(summarySheetJson([]));
+    const blocks = target.blocks;
+    const table = PaymentTable.parse(paymentTableJson());
+    SheetUtils.replaceBlock(target, table);
+    expect(blocks).toHaveLength(0);
+    SheetUtils.addBlock(target, table);
+    SheetUtils.addBlock(target, settingsListJson());
+    const replacement = { ...table, rows: [] };
+    SheetUtils.replaceBlock(target, replacement);
+    expect(blocks[0]).toBe(replacement);
+    SheetUtils.removeBlock(target, 'PAYMENT_TABLE');
+    SheetUtils.removeBlock(target, 'missing');
+    expect(blocks).toEqual([settingsListJson()]);
   });
 });

@@ -6,7 +6,7 @@ description: "The functions of WorkbookUtils, SheetUtils, TableUtils, ListUtils 
 
 The utils read and change workbook JSON. Each util takes the JSON as its first argument.
 
-- No util changes the object that it gets. A util that changes data returns a new object.
+- Write methods change the object in place and return `void`. Read arrays and their lengths directly, for example `table.rows.length`.
 - Sheet, block and item names match without regard to case.
 
 ```typescript
@@ -15,17 +15,15 @@ import { ListUtils, NameUtils, SheetUtils, TableUtils, WorkbookUtils } from "@or
 
 ## WorkbookUtils
 
-| Function | Returns |
+| Function | Behavior |
 |---|---|
-| `getSheets(workbook)` | The `sheets` array |
 | `getSheet<S>(workbook, indexOrName)` | The sheet at the index or with the name, or `null` if no sheet has the name |
-| `addSheet(workbook, sheet)` | A new workbook with the sheet at the end |
-| `replaceSheet(workbook, sheet)` | A new workbook in which each sheet with the same name is replaced |
-| `removeSheet(workbook, name)` | A new workbook without the first sheet with the name |
-| `length(workbook)` | The number of sheets |
+| `addSheet(workbook, sheet)` | Appends the sheet |
+| `replaceSheet(workbook, sheet)` | Replaces the first sheet with the same name |
+| `removeSheet(workbook, name)` | Removes the first sheet with the name |
 
 - `getSheet` throws a `RangeError` for an index that is out of bounds.
-- `replaceSheet` returns the same sheets if no sheet has the name.
+- `replaceSheet` does nothing if no sheet has the name.
 - `removeSheet` throws a `RangeError` if no sheet has the name.
 
 Supply the sheet type to get a typed result:
@@ -36,18 +34,16 @@ const sheet = WorkbookUtils.getSheet<SummarySheet>(workbook, "summary_sheet");
 
 ## SheetUtils
 
-| Function | Returns |
+| Function | Behavior |
 |---|---|
-| `getBlocks(sheet)` | The `blocks` array |
 | `getBlock<B>(sheet, indexOrName)` | The block at the index or with the name, or `null` if no block has the name |
-| `addBlock(sheet, block)` | A new sheet with the block at the end |
-| `replaceBlock(sheet, block)` | A new sheet in which each block with the same name is replaced |
-| `removeBlock(sheet, name)` | A new sheet without the first block with the name |
-| `length(sheet)` | The number of blocks |
+| `addBlock(sheet, block)` | Appends the block |
+| `replaceBlock(sheet, block)` | Replaces the first block with the same name |
+| `removeBlock(sheet, name)` | Removes the first block with the name |
 
 - `getBlock` throws a `RangeError` for an index that is out of bounds.
-- `replaceBlock` returns the same blocks if no block has the name.
-- `removeBlock` returns the same sheet if no block has the name.
+- `replaceBlock` does nothing if no block has the name.
+- `removeBlock` does nothing if no block has the name.
 
 Supply the block type to get a typed result:
 
@@ -57,18 +53,15 @@ const table = SheetUtils.getBlock<PaymentTable>(sheet, "payment_table");
 
 ## TableUtils
 
-| Function | Returns |
+| Function | Behavior |
 |---|---|
-| `getHeader(table)` | The `header` array |
-| `getRows(table)` | The `rows` array |
 | `getRow(table, index)` | The row at the index |
-| `addRow(table, row)` | A new table with the row at the end |
-| `addRows(table, rows)` | A new table with the rows at the end |
-| `popRow(table)` | A new table without the last row |
-| `replaceRow(table, index, row)` | A new table with the row at the index |
-| `removeRow(table, index)` | A new table without the row at the index |
+| `addRow(table, row)` | Appends the row |
+| `addRows(table, rows)` | Appends the rows |
+| `popRow(table)` | Removes the last row |
+| `replaceRow(table, index, row)` | Replaces the row at the index |
+| `removeRow(table, index)` | Removes the row at the index |
 | `getColumns(table)` | Each column as an array: its header name, then its values |
-| `length(table)` | The number of rows |
 
 `getRow`, `replaceRow` and `removeRow` throw a `RangeError` for an index that is out of bounds.
 
@@ -81,17 +74,15 @@ TableUtils.getColumns({ "@entity": "table", name: "t", header: ["a", "b"], rows:
 
 ## ListUtils
 
-| Function | Returns |
+| Function | Behavior |
 |---|---|
-| `getItems(list)` | The `items` array |
 | `getItem(list, key)` | The first item with the key, or `null` |
-| `addItem(list, item)` | A new list with the item at the end |
-| `addItems(list, items)` | A new list with the items at the end |
-| `replaceItem(list, item)` | A new list in which each item with the same key is replaced |
-| `removeItem(list, indexOrKey)` | A new list without the item at the index, or without each item with the key |
-| `length(list)` | The number of items |
+| `addItem(list, item)` | Appends the item |
+| `addItems(list, items)` | Appends the items |
+| `replaceItem(list, item)` | Replaces the first item with the same key |
+| `removeItem(list, indexOrKey)` | Removes the item at the index, or all items with the key |
 
-`replaceItem` returns the same items if no item has the key.
+`replaceItem` does nothing if no item has the key.
 
 ## NameUtils
 
@@ -100,9 +91,3 @@ The beans and the utils use these name rules.
 | Function | Description |
 |---|---|
 | `isSameName(name, otherName)` | Returns `true` if the two names are the same without regard to case |
-| `toMethodName(name)` | Returns the part of a function name after `get`, `set` or `add`. `paid_epoch` gives `PaidEpoch`. |
-| `assertUniqueMethodNames(names)` | Throws an `Error` if two names give the same `toMethodName` result |
-
-`toMethodName` splits the name at `_`, `.`, `-` and `@`, and makes the first letter of each part uppercase.
-
-The package also exports the type `MethodName<S>`. It gives the `toMethodName` result of a name as a type.

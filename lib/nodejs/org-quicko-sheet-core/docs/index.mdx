@@ -7,7 +7,7 @@ description: "Sheet.js (@org-quicko/sheet) gives zod schemas and utils for sprea
 Sheet.js (`@org-quicko/sheet`) is a TypeScript toolkit for spreadsheet-like data in JSON. It has three parts:
 
 - **Beans**: [zod](https://zod.dev) schemas that check workbook JSON. Each bean is also a TypeScript type.
-- **Utils**: functions that read and change workbook JSON. They return new objects.
+- **Utils**: functions that read and change workbook JSON. Write methods change the object in place.
 - **`WorkbookConverter`**: a converter that reads an XLSX file into workbook JSON and writes workbook JSON to XLSX.
 
 All data stays plain JSON. You can keep it in a database, send it in an API response, or pass it from a server to a browser as it is.
@@ -46,7 +46,7 @@ All data stays plain JSON. You can keep it in a database, send it in an API resp
 - Build a report in code and export it to XLSX.
 - Read an XLSX file that a user uploads, and check each table with a zod schema.
 - Send structured table data in an API response.
-- Keep workbook data in React state. Each util returns a new object, so React renders again.
+- If you use React state, copy the workbook with `structuredClone` before you change it.
 
 ## Next steps
 

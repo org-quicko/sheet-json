@@ -30,7 +30,7 @@ For a workbook `sales_workbook` with a sheet `summary_sheet`, a table `orders_ta
 
 | Export | Description |
 |---|---|
-| `OrdersRow`, `OrdersRowUtil` | The row schema and type, and a util with `header`, `create`, and a `get` and a `set` method for each column. The row is specific to the table and has the column order of the schema. |
+| `OrdersRow`, `OrdersRowUtil` | The row schema and type, and a util with a `get` and a `set` method for each column. The row is specific to the table and has the column order of the schema. |
 | `OrdersTable`, `OrdersTableUtil` | The table schema and type, and a util with `create`, `getRow`, `addRow` and `replaceRow` |
 | `TotalsList`, `TotalsListUtil` | The list schema and type, and a util with `create`, and a `get` and a `set` method for each key. `get` returns `null` if the list does not have the key. `set` replaces the item, or adds it at the end. |
 | `SummarySheet`, `SummarySheetUtil` | The sheet schema and type, and a util with `create`, and a `get` and an `add` function for each block |
@@ -38,16 +38,14 @@ For a workbook `sales_workbook` with a sheet `summary_sheet`, a table `orders_ta
 
 The generated schemas have these rules:
 
-- A table, list or sheet schema matches its name without regard to case.
-- A table schema accepts a header that starts with the schema columns in order.
-- A sheet schema uses `defineBlocks`. A workbook schema uses `defineSheets`. They check known blocks and sheets, and keep other blocks and sheets.
-- Each util `create` function returns an empty object with the correct `@entity`, `name` and, for a table, `header`.
+- Workbook, sheet and block names must match exactly. Unknown sheets and blocks fail validation.
+- The table header must match the schema columns in order. Each row must have one cell per column. Use `null` for an empty cell.
+- Workbook and sheet factories create the declared sheets and blocks. Tables start with the declared header and no rows.
 
 ## Use the generated beans
 
 ```typescript
-import { SheetUtils, WorkbookUtils } from "@org-quicko/sheet";
-import { OrdersRowUtil, OrdersTableUtil, SalesWorkbook, SalesWorkbookUtil, SummarySheetUtil, TotalsListUtil } from "./generated";
+import { OrdersRow, OrdersRowUtil, OrdersTableUtil, SalesWorkbook, SalesWorkbookUtil, SummarySheetUtil, TotalsListUtil } from "./generated";
 
 // 1. Check the JSON. `parse` throws a ZodError if it does not match.
 const workbook = SalesWorkbook.parse(json);
@@ -60,17 +58,13 @@ const totals = SummarySheetUtil.getTotalsList(sheet)!;
 OrdersRowUtil.getCustomer(OrdersTableUtil.getRow(orders, 1));
 TotalsListUtil.getCurrency(totals); // null if the list does not have the key
 
-// 3. Change values. Each function returns a new object.
-const paidOrder = OrdersRowUtil.setPaidEpoch(OrdersRowUtil.setIsPaid(OrdersTableUtil.getRow(orders, 1), true), 1764633600000);
-const newOrder = OrdersRowUtil.create({ order_id: "ORD-3", customer: "Meera", amount: 300, is_paid: false });
-const updatedOrders = OrdersTableUtil.addRow(OrdersTableUtil.replaceRow(orders, 1, paidOrder), newOrder);
-const updatedTotals = TotalsListUtil.setOrderCount(totals, 3);
-
-// To replace a block or a sheet, use the utils of @org-quicko/sheet.
-const updated = WorkbookUtils.replaceSheet(
-	workbook,
-	SheetUtils.replaceBlock(SheetUtils.replaceBlock(sheet, updatedOrders), updatedTotals),
-);
+// 3. Change the parsed workbook in place.
+const paidOrder = OrdersTableUtil.getRow(orders, 1);
+OrdersRowUtil.setIsPaid(paidOrder, true);
+OrdersRowUtil.setPaidEpoch(paidOrder, 1764633600000);
+const newOrder: OrdersRow = ["ORD-3", "Meera", 300, false, null];
+OrdersTableUtil.addRow(orders, newOrder);
+TotalsListUtil.setOrderCount(totals, orders.rows.length);
 ```
 
 A full example is in `examples/zod` of the `org-quicko-sheet-generator` package.

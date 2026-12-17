@@ -24,8 +24,7 @@ type Sheet = NamedBean & { blocks: Block[] };
  * It writes PascalCase beans in kebab-case folders. Each workbook, sheet, table, and list is a Zod schema
  * and a type with the same name: `OrdersTable.parse(json)` returns an `OrdersTable`.
  * Next to each bean, a util such as `OrdersSheetUtil` has the typed methods of the generated
- * class, such as `getOrdersTable(sheet)`. Each util method returns a new object and does not
- * change the object it gets.
+ * class, such as `getOrdersTable(sheet)`. Write methods change the input in place.
  * It writes no mixins, because zod beans do not use `class-transformer`.
  */
 export class ZodObjectGeneratorUtil {
@@ -127,6 +126,13 @@ export class ZodObjectGeneratorUtil {
     });
   }
 
+  private static entityArray(entities: { className: string }[]): string {
+    const names = entities.map(({ className }) => className);
+    if (!names.length) return 'z.array(z.never())';
+    if (names.length === 1) return `z.array(${names[0]})`;
+    return `z.array(z.discriminatedUnion('name', [${names.join(', ')}]))`;
+  }
+
   private static generateWorkbook(schema: JsonSchema, sheets: Sheet[], workbookDir: string): void {
     const name = GeneratorUtil.getFirstEnum(schema, 'name');
     const className = this.className(name, 'Workbook');
@@ -145,14 +151,13 @@ export class ZodObjectGeneratorUtil {
       ),
     ];
 
-    const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { defineSheets, Workbook, WorkbookUtils } from '@org-quicko/sheet';
+    const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Workbook, WorkbookUtils } from '@org-quicko/sheet';
 import { z } from 'zod';
 ${sheets.map((sheet) => `import { ${sheet.className}, ${sheet.className}Util } from '../sheets/${this.folderName(sheet.name)}/${sheet.className}';`).join('\n')}
 
 export const ${className} = Workbook.extend({
-    sheets: defineSheets({
-${sheets.map((sheet) => `        [${GeneratorUtil.quote(sheet.name)}]: ${sheet.className},`).join('\n')}
-    }),
+    name: z.literal(${GeneratorUtil.quote(name)}),
+    sheets: ${this.entityArray(sheets)},
 });
 
 export type ${className} = z.infer<typeof ${className}>;
@@ -180,15 +185,13 @@ ${this.util(className, methods)}`;
       ),
     ];
 
-    const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { defineBlocks, NameUtils, Sheet, SheetUtils } from '@org-quicko/sheet';
+    const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Sheet, SheetUtils } from '@org-quicko/sheet';
 import { z } from 'zod';
 ${[...new Set(imports)].join('\n')}
 
 export const ${className} = Sheet.extend({
-    name: Sheet.shape.name.refine((name) => NameUtils.isSameName(name, ${GeneratorUtil.quote(name)})),
-    blocks: defineBlocks({
-${blocks.map((block) => `        [${GeneratorUtil.quote(block.name)}]: ${block.className},`).join('\n')}
-    }),
+    name: z.literal(${GeneratorUtil.quote(name)}),
+    blocks: ${this.entityArray(blocks)},
 });
 
 export type ${className} = z.infer<typeof ${className}>;
@@ -200,47 +203,55 @@ ${this.util(className, methods)}`;
     const rowClassName = block.className.replace(/Table$/, 'Row');
     const header = this.getHeader(block.schema);
     const cellSchemas = block.schema.properties?.rows?.items?.items ?? [];
-    const columns = header.map(
-      (column, index) => `    [${GeneratorUtil.quote(column)}]: ${this.toZod(cellSchemas[index])},`,
-    );
+    const cells = header.map((_, index) => {
+      const schema = this.toZod(cellSchemas[index]);
+      return schema.endsWith('.nullable()') ? schema : `${schema}.nullable()`;
+    });
+    const accessors = header.map((column, index) => {
+      const method = this.fieldMethodName(column);
+      const key = (prefix: string) => /^\w*$/.test(method) ? prefix + method : GeneratorUtil.quote(prefix + method);
+      return `    ${key('get')}(row: ${rowClassName}) {
+        return row[${index}];
+    },
 
-    const row = `${GeneratorUtil.AUTO_GEN_COMMENT}import { defineRow } from '@org-quicko/sheet';
-import { z } from 'zod';
+    ${key('set')}(row: ${rowClassName}, value: ${rowClassName}[${index}]): void {
+        row[${index}] = value;
+    },`;
+    });
+    const row = `${GeneratorUtil.AUTO_GEN_COMMENT}import { z } from 'zod';
 
-const ${rowClassName}Definition = defineRow({
-${columns.join('\n')}
-}, ${GeneratorUtil.quote(block.name)}, ${JSON.stringify(header)});
-
-export const ${rowClassName} = ${rowClassName}Definition.schema;
+export const ${rowClassName} = z.tuple([
+${cells.map((cell) => `    ${cell},`).join('\n')}
+]);
 
 export type ${rowClassName} = z.infer<typeof ${rowClassName}>;
 
-/**
- * The methods of the generated \`${rowClassName}\` class: \`header\`, \`create\`, and a getter and a setter for each column.
- * No method changes the row it gets. A setter returns a new row.
- */
-export const ${rowClassName}Util = ${rowClassName}Definition.util;
+export const ${rowClassName}Util = {
+${accessors.join('\n\n')}
+};
 `;
     const methods = [
       `    create: (): ${block.className} => ({
         '@entity': 'table',
         name: ${GeneratorUtil.quote(block.name)},
-        header: [...${rowClassName}Util.header],
+        header: [...header],
         rows: [],
     }),`,
       `    getRow: (table: ${block.className}, index: number) => TableUtils.getRow(table, index),`,
       `    addRow: (table: ${block.className}, row: ${rowClassName}) => TableUtils.addRow(table, row),`,
       `    replaceRow: (table: ${block.className}, index: number, row: ${rowClassName}) => TableUtils.replaceRow(table, index, row),`,
     ];
-    const table = `${GeneratorUtil.AUTO_GEN_COMMENT}import { NameUtils, Table, TableUtils } from '@org-quicko/sheet';
+    const table = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Table, TableUtils } from '@org-quicko/sheet';
 import { z } from 'zod';
-import { ${rowClassName}, ${rowClassName}Util } from './${rowClassName}';
+import { ${rowClassName} } from './${rowClassName}';
+
+const header: string[] = [${header.map((column) => GeneratorUtil.quote(column)).join(', ')}];
 
 export const ${block.className} = Table.extend({
-    name: Table.shape.name.refine((name) => NameUtils.isSameName(name, ${GeneratorUtil.quote(block.name)})),
+    name: z.literal(${GeneratorUtil.quote(block.name)}),
     header: Table.shape.header.refine(
-        (header) => ${rowClassName}Util.header.every((column, index) => column === header[index]),
-        'Table header must start with the schema columns in order.',
+        (input) => input.length === header.length && header.every((column, index) => column === input[index]),
+        'Table header must match the schema columns in order.',
     ),
     rows: z.array(${rowClassName}),
 });
@@ -273,33 +284,57 @@ ${this.util(block.className, methods)}`;
         const get = GeneratorUtil.quote(`get${methodName}`);
         const set = GeneratorUtil.quote(`set${methodName}`);
         return [
-          `    [${get}]: (list: ${block.className}) => ${itemsName}.util[${get}](list),`,
-          `    [${set}]: (list: ${block.className}, value: Parameters<typeof ${itemsName}.util[${set}]>[1]) => ${itemsName}.util[${set}](list, value),`,
+          `    [${get}]: (list: ${block.className}) => {
+        const item = ListUtils.getItem(list, ${GeneratorUtil.quote(key)});
+        return item ? Object.values(item)[0] as z.output<typeof ${itemsName}[${GeneratorUtil.quote(key)}]> : null;
+    },`,
+          `    [${set}]: (list: ${block.className}, value: z.output<typeof ${itemsName}[${GeneratorUtil.quote(key)}]>) => {
+        const item = ListUtils.getItem(list, ${GeneratorUtil.quote(key)});
+        return item
+            ? ListUtils.replaceItem(list, { [Object.keys(item)[0]]: value })
+            : ListUtils.addItem(list, { [${GeneratorUtil.quote(key)}]: value });
+    },`,
         ];
       }),
     ];
 
     const content =
       items.length === 0
-        ? `${GeneratorUtil.AUTO_GEN_COMMENT}import { List, NameUtils } from '@org-quicko/sheet';
+        ? `${GeneratorUtil.AUTO_GEN_COMMENT}import { List } from '@org-quicko/sheet';
 import { z } from 'zod';
 
 export const ${block.className} = List.extend({
-    name: List.shape.name.refine((name) => NameUtils.isSameName(name, ${GeneratorUtil.quote(block.name)})),
+    name: z.literal(${GeneratorUtil.quote(block.name)}),
 });
 
 export type ${block.className} = z.infer<typeof ${block.className}>;
 ${this.util(block.className, methods)}`
-        : `${GeneratorUtil.AUTO_GEN_COMMENT}import { defineItem, List, NameUtils } from '@org-quicko/sheet';
+        : `${GeneratorUtil.AUTO_GEN_COMMENT}import { Item, List, ListUtils } from '@org-quicko/sheet';
 import { z } from 'zod';
 
-const ${itemsName} = defineItem({
+const ${itemsName} = {
 ${items.join('\n')}
-});
+};
+const schemas = new Map<string, z.ZodType<z.core.util.JSONType>>(
+    Object.entries(${itemsName}).map(([key, schema]) => [key.toLowerCase(), schema]),
+);
 
 export const ${block.className} = List.extend({
-    name: List.shape.name.refine((name) => NameUtils.isSameName(name, ${GeneratorUtil.quote(block.name)})),
-    items: z.array(${itemsName}.schema),
+    name: z.literal(${GeneratorUtil.quote(block.name)}),
+    items: z.array(Item.transform((item, ctx) => {
+        const keys = Object.keys(item);
+        if (keys.length !== 1) {
+            ctx.addIssue('A list item must have exactly one key.');
+            return z.NEVER;
+        }
+        const [key] = keys;
+        const schema = schemas.get(key.toLowerCase());
+        if (!schema) return item;
+        const result = schema.safeParse(item[key]);
+        if (result.success) return { [key]: result.data };
+        for (const issue of result.error.issues) ctx.addIssue({ ...issue, path: [key, ...issue.path] });
+        return z.NEVER;
+    })),
 });
 
 export type ${block.className} = z.infer<typeof ${block.className}>;
@@ -322,8 +357,8 @@ ${this.util(block.className, methods)}`;
   private static util(className: string, methods: string[]): string {
     return `
 /**
- * The methods of the generated \`${className}\` class, for its plain JSON.
- * No method changes the object it gets. A method that changes data returns a new object.
+ * Operations on \`${className}\` data.
+ * Write methods change the input in place.
  */
 export const ${className}Util = {
 ${methods.join('\n\n')}

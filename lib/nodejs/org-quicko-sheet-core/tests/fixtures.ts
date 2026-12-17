@@ -1,21 +1,8 @@
 import { z } from 'zod';
-import { defineItem, defineRow, List, Sheet, Table, Workbook } from '../src';
+import { List, Sheet, Table, Workbook } from '../src';
 
-// The same shapes the generator emits: a zod schema and a util for each bean.
-const paymentRow = defineRow({
-  reference: z.string(),
-  amount: z.number(),
-  paid_epoch: z.number().nullable(),
-});
-export const PaymentRow = paymentRow.schema;
-export const PaymentRowUtil = paymentRow.util;
-
-const settingsItems = defineItem({
-  currency: z.string(),
-  max_retries: z.number(),
-});
-export const SettingsItem = settingsItems.schema;
-export const SettingsListUtil = settingsItems.util;
+export const PaymentRow = z.tuple([z.string(), z.number(), z.number().nullable()]);
+const SettingsItem = z.union([z.object({ currency: z.string() }), z.object({ max_retries: z.number() })]);
 
 export const PaymentTable = Table.extend({
   name: z.literal('payment_table'),
@@ -55,7 +42,7 @@ export const settingsListJson = () => ({
   '@entity': 'list' as const,
   name: 'settings_list' as const,
   metadata: {},
-  items: [{ currency: 'INR' }, { max_retries: 3 }] as Record<string, string | number>[],
+  items: [{ currency: 'INR' }, { max_retries: 3 }] as z.infer<typeof SettingsItem>[],
 });
 
 export const summarySheetJson = (blocks: object[] = [paymentTableJson(), settingsListJson()]) => ({

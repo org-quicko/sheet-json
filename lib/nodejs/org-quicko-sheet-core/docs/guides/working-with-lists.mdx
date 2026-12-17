@@ -1,88 +1,27 @@
 ---
-title: "Work with list blocks"
-sidebarTitle: "Lists"
-description: "Define the items of a list with defineItem, check items with zod, and read and change items with ListUtils."
+title: "Work with lists"
 ---
 
-A list block has `items`. Each item is a JSON object with one key and its value, such as `{ "currency": "INR" }`. Use a list for named values, such as settings or totals.
-
-## Define the items
-
-`defineItem` takes each item key and the zod schema of its value.
+Use `List` for a list with arbitrary keys. Use Zod to specify the keys and value types for a particular list.
 
 ```typescript
 import { z } from "zod";
-import { defineItem, List } from "@org-quicko/sheet";
+import { List, ListUtils } from "@org-quicko/sheet";
 
-const settingsItems = defineItem({
-	currency: z.string(),
-	max_retries: z.number(),
+const SettingsList = List.extend({
+    name: z.literal("settings_list"),
+    items: z.array(z.union([
+        z.strictObject({ currency: z.string() }),
+        z.strictObject({ max_retries: z.number() }),
+    ])),
 });
-export const SettingsItem = settingsItems.schema;
-export const SettingsListUtil = settingsItems.util;
-
-export const SettingsList = List.extend({
-	name: z.literal("settings_list"),
-	items: z.array(SettingsItem),
+const settings = SettingsList.parse({
+    "@entity": "list",
+    name: "settings_list",
+    items: [{ currency: "INR" }],
 });
-
-export type SettingsList = z.infer<typeof SettingsList>;
+ListUtils.replaceItem(settings, { currency: "USD" });
+const currency = ListUtils.getItem(settings, "currency");
 ```
 
-`defineItem` returns `{ schema, util }`. Export the `schema` as the item bean. Export the `util` with the name of the list and the `Util` suffix.
-
-| Member | Description |
-|---|---|
-| `schema` | The zod schema of one item |
-| `util.get<Key>(list)` | Returns the value of the first item with the key, or `null` |
-| `util.set<Key>(list, value)` | Returns a new list with the new value. Refer to [Change items](#change-items). |
-
-The getter and setter names come from the key. `max_retries` gives `getMaxRetries` and `setMaxRetries`.
-
-`defineItem` throws an `Error` if two keys are the same without regard to case, or if two keys give the same function name.
-
-## How the item schema checks an item
-
-- An item must have exactly one key.
-- The schema finds the value schema by the key, without regard to case. `{ "CURRENCY": "USD" }` must have a text value.
-- The schema keeps the key as it is in the JSON.
-- The schema accepts an item with an unknown key, such as `{ "region": "south" }`, and keeps it.
-
-```typescript
-SettingsItem.safeParse({ MAX_RETRIES: "three" }).success; // false
-SettingsItem.safeParse({ region: "south" }).success; // true
-```
-
-## Read items
-
-```typescript
-import { ListUtils } from "@org-quicko/sheet";
-
-const list = SettingsList.parse(json);
-
-SettingsListUtil.getCurrency(list); // "INR", or null if no item has the key
-ListUtils.getItem(list, "Currency"); // { currency: "INR" }, or null if no item has the key
-ListUtils.getItems(list); // all items
-ListUtils.length(list); // number of items
-```
-
-Keys match without regard to case.
-
-## Change items
-
-No function changes the list that it gets. Each function returns a new list.
-
-```typescript
-let updated = SettingsListUtil.setMaxRetries(list, 5);
-updated = ListUtils.addItem(updated, { region: "south" });
-updated = ListUtils.addItems(updated, [{ timeout: 30 }, { retry_delay: 2 }]);
-updated = ListUtils.replaceItem(updated, { currency: "USD" });
-updated = ListUtils.removeItem(updated, "region"); // removes each item with the key
-updated = ListUtils.removeItem(updated, 0); // removes the item at the index
-```
-
-- `set<Key>` replaces the item with the key. The item keeps its key case and its position. If no item has the key, `set<Key>` adds a new item at the end.
-- `replaceItem` replaces each item with the same key. If no item has the key, the list stays the same.
-- `removeItem` with a key removes each item with that key. With an index, it removes the item at that index.
-
-To put the new list back in its sheet, use `SheetUtils.replaceBlock(sheet, updated)`. Refer to [Utils](/api/utils).
+The currency in `settings` is now USD. Use [ListUtils](/api/utils#listutils) to add or remove items. For typed accessors and support for extra keys, [generate the list schema](/guides/generated-beans).

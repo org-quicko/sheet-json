@@ -14,8 +14,8 @@ The `BaseObject` bean defines the keys of each workbook, sheet and block:
 |---|---|---|---|
 | `@entity` | `string` | Yes | The type of the object: `"workbook"`, `"sheet"`, `"table"` or `"list"` |
 | `name` | `string` | Yes | The name of the object |
-| `id` | `string`, `null` | No | An identifier |
-| `metadata` | JSON object, `null` | No | Your own data about the object |
+| `id` | `string` | No | An identifier |
+| `metadata` | JSON object | No | Your own data about the object |
 | `description` | `string` | No | From the core `BaseObject` |
 | `created_at` | `number` | No | From the core `BaseObject` |
 | `updated_at` | `number` | No | From the core `BaseObject` |
@@ -70,7 +70,7 @@ The `BaseObject` bean defines the keys of each workbook, sheet and block:
 | `header` | `string[]` | The column names, in order |
 | `rows` | JSON arrays | Each row is a JSON array. Each cell belongs to the header column at the same index. |
 
-A cell can be any JSON value. The `schema` from `defineRow` sets the type of each cell.
+A cell can be any JSON value. A generated row schema sets the type of each cell.
 
 ## List block
 
@@ -88,11 +88,11 @@ A cell can be any JSON value. The `schema` from `defineRow` sets the type of eac
 
 `items` is an ordered array of items. Each item is a JSON object with one key and its value. It is not `{ "key": ..., "value": ... }`.
 
-The base `Item` bean accepts any JSON object. The `schema` from `defineItem` accepts an object with exactly one key.
+The base `Item` bean accepts any JSON object. A generated schema for known items accepts an object with exactly one key.
 
 ## Names
 
-- The utils and the `define` functions match sheet, block and item names without regard to case.
+- Utility lookups ignore case. Generated schemas require exact workbook, sheet and block names.
 - For XLSX import, end the name of a list block with `list`. Refer to [XLSX import and export](/guides/xlsx-import-export).
 - Put epoch milliseconds in a column or key with `epoch` in its name, such as `paid_epoch`. The XLSX converter writes these values as dates.
 

@@ -27,7 +27,6 @@ ORD-2 paid_epoch: null
 currency: INR
 updated rows: [["ORD-1","Asha",1250.5,true,1764547200000],["ORD-2","Ravi",640,true,1764633600000],["ORD-3","Meera",300,false,null]]
 order_count: 3
-original rows unchanged: true
 updated workbook is valid: true
 bad amount rejected: true at ["sheets",0,"blocks",0,"rows",0,2]
 ```

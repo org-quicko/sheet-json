@@ -7,14 +7,9 @@ const hasKey = (item: Item, key: string): boolean =>
 
 /**
  * The methods of `List`, for a list in plain JSON.
- * Keys match without regard to case. No method changes the list it gets.
- * A method that changes data returns a new list.
+ * Keys match without regard to case.
  */
 export const ListUtils = {
-  getItems(list: List): Item[] {
-    return list.items;
-  },
-
   /**
    * @returns The first item with the key, or `null` if the list has no such item.
    */
@@ -22,35 +17,33 @@ export const ListUtils = {
     return list.items.find((item) => hasKey(item, key)) ?? null;
   },
 
-  addItem<L extends List>(list: L, item: Item): L {
-    return { ...list, items: [...list.items, item] };
+  addItem(list: List, item: Item): void {
+    list.items.push(item);
   },
 
-  addItems<L extends List>(list: L, items: Item[]): L {
-    return { ...list, items: [...list.items, ...items] };
+  addItems(list: List, items: Item[]): void {
+    for (let i = 0, count = items.length; i < count; i++) list.items.push(items[i]);
   },
 
   /**
    * Replaces the item with the same key. If there is no such item, the list stays the same.
    */
-  replaceItem<L extends List>(list: L, item: Item): L {
+  replaceItem(list: List, item: Item): void {
     const [key] = Object.keys(item);
-    return {
-      ...list,
-      items: list.items.map((currentItem) => (hasKey(currentItem, key) ? item : currentItem)),
-    };
+    const index = list.items.findIndex((current) => hasKey(current, key));
+    if (index !== -1) list.items[index] = item;
   },
 
   /**
    * Removes the item at the index, or every item with the key.
    */
-  removeItem<L extends List>(list: L, indexOrKey: number | string): L {
-    const keep = (item: Item, index: number) =>
-      typeof indexOrKey === 'number' ? index !== indexOrKey : !hasKey(item, indexOrKey);
-    return { ...list, items: list.items.filter(keep) };
-  },
-
-  length(list: List): number {
-    return list.items.length;
+  removeItem(list: List, indexOrKey: number | string): void {
+    if (typeof indexOrKey === 'number') {
+      list.items.splice(indexOrKey, 1);
+      return;
+    }
+    for (let index = list.items.length - 1; index >= 0; index--) {
+      if (hasKey(list.items[index], indexOrKey)) list.items.splice(index, 1);
+    }
   },
 };

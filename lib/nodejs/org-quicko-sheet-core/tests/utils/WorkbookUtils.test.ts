@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { SheetUtils, TableUtils, WorkbookUtils } from '../../src';
 import {
-  PaymentRowUtil,
+  PaymentRow,
   PaymentTable,
   SummarySheet,
   reportJson,
@@ -19,36 +19,40 @@ describe('WorkbookUtils', () => {
     expect(() => WorkbookUtils.getSheet(workbook(), 1)).toThrow(RangeError);
   });
 
-  it('changes one cell deep in a workbook and leaves the original as it was', () => {
-    const original = workbook();
-    const sheet = WorkbookUtils.getSheet<SummarySheet>(original, 'summary_sheet')!;
-    const table = SheetUtils.getBlock<PaymentTable>(sheet, 'payment_table')!;
+  it('preserves the row tuple through sheet and block lookups', () => {
+    const book = workbook();
+    const sheet = WorkbookUtils.getSheet(book, 'SUMMARY_SHEET')!;
+    const table = SheetUtils.getBlock(sheet, 'payment_table')!;
+    const row = TableUtils.getRow(table, 0);
+    expectTypeOf(row).toEqualTypeOf<PaymentTable['rows'][number]>();
+    expectTypeOf(table.rows[0][1]).toEqualTypeOf<number>();
+    expect(row).toBe(table.rows[0]);
 
-    const row = PaymentRowUtil.setAmount(TableUtils.getRow(table, 0), 175);
-    const updated = WorkbookUtils.replaceSheet(
-      original,
-      SheetUtils.replaceBlock(sheet, TableUtils.replaceRow(table, 0, row)),
-    );
-
-    const firstAmount = (wb: typeof original) =>
-      PaymentRowUtil.getAmount(
-        TableUtils.getRow(
-          SheetUtils.getBlock<PaymentTable>(
-            WorkbookUtils.getSheet<SummarySheet>(wb, 0)!,
-            'payment_table',
-          )!,
-          0,
-        ),
-      );
-    expect(firstAmount(updated)).toBe(175);
-    expect(firstAmount(original)).toBe(150);
+    const block = SheetUtils.getBlock(WorkbookUtils.getSheet(book, 0)!, 0)!;
+    if (block['@entity'] === 'table') {
+      expectTypeOf(block.rows[0]).toEqualTypeOf<typeof row>();
+    }
   });
 
-  it('adds and removes sheets, and throws for a name it does not have, like Workbook.removeSheet', () => {
-    const added = WorkbookUtils.addSheet(workbook(), SummarySheet.parse(summarySheetJson([])));
+  it('updates a nested row without replacing its sheet or table', () => {
+    const book = workbook();
+    const sheet = WorkbookUtils.getSheet<SummarySheet>(book, 'summary_sheet')!;
+    const table = SheetUtils.getBlock<PaymentTable>(sheet, 'payment_table')!;
+    const row = PaymentRow.parse(['PAY-3', 175, null]);
+    TableUtils.addRow(table, row);
+    expect(book.sheets[0].blocks[0]).toMatchObject({ rows: expect.arrayContaining([row]) });
+  });
 
-    expect(WorkbookUtils.length(added)).toBe(2);
-    expect(WorkbookUtils.length(WorkbookUtils.removeSheet(workbook(), 'summary_sheet'))).toBe(0);
-    expect(() => WorkbookUtils.removeSheet(workbook(), 'missing')).toThrow(RangeError);
+  it('replaces only the first matching sheet and removes it by name', () => {
+    const book = workbook();
+    const sheets = book.sheets;
+    const extra = SummarySheet.parse(summarySheetJson([]));
+    WorkbookUtils.addSheet(book, extra);
+    const replacement = SummarySheet.parse(summarySheetJson());
+    WorkbookUtils.replaceSheet(book, replacement);
+    expect(sheets[0]).toBe(replacement);
+    WorkbookUtils.removeSheet(book, 'SUMMARY_SHEET');
+    expect(sheets).toEqual([extra]);
+    expect(() => WorkbookUtils.removeSheet(book, 'missing')).toThrow(RangeError);
   });
 });

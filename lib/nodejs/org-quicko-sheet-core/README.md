@@ -36,63 +36,46 @@ Each bean is a zod schema and a TypeScript type with the same name. `Table.parse
 | `Row` | One table row: a JSON array |
 | `Item` | One list item: a JSON object with one key |
 
-Use these functions to define the beans of your workbook:
-
-| Function | Result |
-|---|---|
-| `defineRow(columns, tableName?, columnOrder?)` | `{ schema, util }`. `schema` is the row schema. `util` has `header`, `create`, and a getter and a setter for each column. |
-| `defineItem(items)` | `{ schema, util }`. `schema` is the item schema. `util` has a getter and a setter for each key. |
-| `defineBlocks(schemas)` | A `blocks` array schema. It selects a schema by block name and keeps other blocks. |
-| `defineSheets(schemas)` | A `sheets` array schema. It selects a schema by sheet name and keeps other sheets. |
+Use Zod to add rules for a specific table. You can also [generate the schemas and accessors](docs/guides/generated-beans.mdx).
 
 ```typescript
 import { z } from "zod";
-import { defineBlocks, defineItem, defineRow, List, Sheet, Table, TableUtils } from "@org-quicko/sheet";
+import { Table, TableUtils } from "@org-quicko/sheet";
 
-const paymentRow = defineRow({
-	reference: z.string(),
-	amount: z.number(),
-	paid_epoch: z.number().nullable(),
+const PaymentRow = z.tuple([z.string(), z.number(), z.number().nullable()]);
+const PaymentTable = Table.extend({
+    name: z.literal("payment_table"),
+    rows: z.array(PaymentRow),
 });
-const PaymentRow = paymentRow.schema;
-const PaymentRowUtil = paymentRow.util;
+type PaymentTable = z.infer<typeof PaymentTable>;
 
-const settingsItems = defineItem({ currency: z.string() });
-const SettingsItem = settingsItems.schema;
-const SettingsListUtil = settingsItems.util;
-
-const PaymentTable = Table.extend({ name: z.literal("payment_table"), rows: z.array(PaymentRow) });
-const SettingsList = List.extend({ name: z.literal("settings_list"), items: z.array(SettingsItem) });
-
-const SummarySheet = Sheet.extend({
-	name: z.literal("summary_sheet"),
-	blocks: defineBlocks({ payment_table: PaymentTable, settings_list: SettingsList }),
+const payments = PaymentTable.parse({
+    "@entity": "table",
+    name: "payment_table",
+    header: ["reference", "amount", "paid_epoch"],
+    rows: [["PAY-1", 150, null]],
 });
-
-const table = PaymentTable.parse(json); // throws a ZodError if the JSON does not match
-const row = PaymentRowUtil.setAmount(TableUtils.getRow(table, 0), 175);
-PaymentRowUtil.getAmount(row); // 175
+const row = PaymentRow.parse(TableUtils.getRow(payments, 0));
+row[1] = 175;
+TableUtils.replaceRow(payments, 0, row);
 ```
+
+The amount in the first row of `payments` is now 175.
 
 ## Utils
 
 `WorkbookUtils`, `SheetUtils`, `TableUtils` and `ListUtils` read and change plain JSON.
 
-- No util changes the object that it gets. A util that changes data returns a new object.
+- Write methods change the object in place and return `void`. Read arrays and their lengths directly, for example `table.rows.length`.
 - Sheet, block and item names match without regard to case.
 
 ```typescript
-import { SheetUtils, TableUtils, WorkbookUtils } from "@org-quicko/sheet";
+import { SheetUtils, WorkbookUtils } from "@org-quicko/sheet";
 
-const sheet = WorkbookUtils.getSheet<SummarySheet>(workbook, "summary_sheet")!; // null if missing
+const sheet = WorkbookUtils.getSheet(workbook, "summary_sheet")!; // null if missing
 const table = SheetUtils.getBlock<PaymentTable>(sheet, "payment_table")!;
-const row = PaymentRowUtil.setAmount(TableUtils.getRow(table, 0), 175);
-
-const updated = WorkbookUtils.replaceSheet(
-	workbook,
-	SheetUtils.replaceBlock(sheet, TableUtils.replaceRow(table, 0, row)),
-);
-// `workbook` keeps the old amount.
+TableUtils.getRow(table, 0)[1] = 175;
+// The workbook now contains the new amount.
 ```
 
 `NameUtils` has the name rules that the beans use, such as `NameUtils.isSameName(a, b)`.

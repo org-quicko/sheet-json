@@ -27,7 +27,7 @@ pnpm add @org-quicko/sheet zod
 ```
 </CodeGroup>
 
-For JSON values, use `z.json()` from zod. The package installs `@org-quicko/core` as its own dependency.
+For JSON values, use `JSONValue`, `JSONObject` and `JSONArray` from `@org-quicko/core/types`. The package installs `@org-quicko/core` as its own dependency.
 
 ## Import
 
@@ -35,8 +35,8 @@ All exports come from the root entry point:
 
 ```typescript
 import {
-	defineItem,
-	defineRow,
+	Item,
+	Row,
 	List,
 	ListUtils,
 	Table,

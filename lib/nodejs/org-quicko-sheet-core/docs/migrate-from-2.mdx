@@ -12,7 +12,7 @@ Version 3 removes the classes and the `class-transformer` support. It has only z
 |---|---|
 | Classes `Workbook`, `Sheet`, `Table`, `List`, `Item`, `Row`, `Column` | Zod beans with the same names, and the utils. There is no `Column` bean. Use `TableUtils.getColumns(table)`. |
 | `table.getRow(0)`, `sheet.getBlock("payment_table")` | `TableUtils.getRow(table, 0)`, `SheetUtils.getBlock(sheet, "payment_table")` |
-| A method that changes the object, such as `table.addRow(row)` | A util that returns a new object, such as `TableUtils.addRow(table, row)` |
+| A method that changes the object, such as `table.addRow(row)` | A util that changes the object in place, such as `TableUtils.addRow(table, row)` |
 | `plainToInstance(Workbook, json)` | `Workbook.parse(json)` |
 | `instanceToPlain(workbook)` | Not necessary. The data is plain JSON. |
 | `@org-quicko/sheet/beans` | Removed |
@@ -52,5 +52,5 @@ import { OrdersTableUtil, SalesWorkbook, SalesWorkbookUtil, SummarySheetUtil } f
 const workbook = SalesWorkbook.parse(new WorkbookConverter().toWorkbook(buffer));
 const sheet = SalesWorkbookUtil.getSummarySheet(workbook)!;
 const orders = SummarySheetUtil.getOrdersTable(sheet)!;
-const updatedOrders = OrdersTableUtil.addRow(orders, row); // `orders` stays the same
+OrdersTableUtil.addRow(orders, row);
 ```

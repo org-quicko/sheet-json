@@ -64,11 +64,11 @@ Generate into a clean folder when you replace files from an earlier generator ve
 | ------------------------------- | ----------------------------------------------------------------------------------------- |
 | `workbook/<Name>Workbook.ts`    | The workbook bean and `<Name>WorkbookUtil` with `get<Sheet>` and `add<Sheet>`             |
 | `sheets/<sheet>/<Name>Sheet.ts` | The sheet bean and `<Name>SheetUtil` with `get<Block>` and `add<Block>`                   |
-| `tables/<table>/<Name>Row.ts`   | The row bean and `<Name>RowUtil` with `header`, `create`, `get<Column>` and `set<Column>` |
+| `tables/<table>/<Name>Row.ts`   | The row bean and `<Name>RowUtil` with `get<Column>` and `set<Column>` |
 | `tables/<table>/<Name>Table.ts` | The table bean and `<Name>TableUtil` with `getRow`, `addRow` and `replaceRow`             |
 | `lists/<list>/<Name>List.ts`    | The list bean and `<Name>ListUtil` with `create`, `get<Key>` and `set<Key>`               |
 
-Each workbook, sheet, table, row, and list is a zod schema and a type with the same name. Each bean has one util with all its methods. Each value has a `get` method and a `set` method. No util method changes the object it gets. A method that changes data returns a new object. The `get` methods of a workbook or sheet util return `null` if the sheet or block is missing. The `get` methods of a list util return `null` if the list does not have the key. The `set` methods of a list util replace the item with the key, or add it at the end.
+Each workbook, sheet, table, row, and list is a zod schema and a type with the same name. Each bean has one util with all its methods. Each value has a `get` method and a `set` method. Write methods update the parsed workbook in place and return `void`. The `get` methods of a workbook or sheet util return `null` if the sheet or block is missing. The `get` methods of a list util return `null` if the list does not have the key. The `set` methods of a list util replace the item with the key, or add it at the end.
 
 ```ts
 import { OrdersRow, OrdersRowUtil, OrdersSheetUtil, OrdersTableUtil, OrdersWorkbook, OrdersWorkbookUtil } from "./generated";
@@ -82,15 +82,14 @@ const amount = OrdersRowUtil.getAmount(row);
 
 Call `OrdersWorkbookUtil.create()` to make an empty workbook with all its sheets, blocks, and table headers. The sheet, table, and list utils also have `create()` methods.
 
-Each table has its own row type. Use `OrdersRowUtil.create({ amount: 10 })` to make a row for an orders table. A numeric header such as `2024` stays in its schema position and has the `get2024` and `set2024` methods.
+Each table has its own row type. Create a tuple in header order, for example `const row: OrdersRow = ['ORD-1', 10, false];`. A numeric header such as `2024` stays in its schema position and has the `get2024` and `set2024` methods.
 
 ### Parsing rules
 
-- Parsing keeps extra sheets, tables, and lists. It finds known sheet and block names without regard to case and keeps the names from the input. A generated workbook accepts any workbook name.
+- Workbook, sheet and block names must match exactly. Unknown sheets and blocks fail validation.
 - A known list keeps extra items and checks known keys without regard to case.
-- A known table header must start with the columns from its schema in the same order. Extra columns at the end and their cells stay in the result.
-- Each cell can be `null`, also when its schema gives a non-null type. A getter can return `null`. Parsing fills missing cells at the end of a row with `null`.
-- Parsing accepts `null` IDs and metadata.
+- The header must match the schema columns in order. Each row must have one cell per column. Use `null` for an empty cell.
+- You can omit IDs and metadata. Explicit `null` values fail validation for these fields.
 - A bean checks the type of each cell and item, and limits a string to its `enum` values. It does not check `minimum`, `maximum`, `minLength`, `maxLength` or `pattern`.
 
 For a full example that you can run, see [examples/zod](examples/zod).

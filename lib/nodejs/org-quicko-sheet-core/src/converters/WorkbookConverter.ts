@@ -1,7 +1,7 @@
 import { ConverterException } from "@org-quicko/core/exceptions";
 import { DateUtil } from "@org-quicko/core/utils/date";
 import * as XLSX from "xlsx";
-import type { z } from "zod";
+import type { JSONValue } from '@org-quicko/core/types';
 import type { Block } from "../beans/Block";
 import type { List } from "../beans/List";
 import type { Row } from "../beans/Row";
@@ -9,7 +9,7 @@ import type { Sheet } from "../beans/Sheet";
 import type { Table } from "../beans/Table";
 import type { Workbook } from "../beans/Workbook";
 
-type Line = z.core.util.JSONType[];
+type Line = JSONValue[];
 
 /**
  * Converts a workbook in plain JSON to an XLSX workbook and back.
@@ -107,7 +107,7 @@ export class WorkbookConverter {
 		}
 	};
 
-	private readCell = (column: string, cell: z.core.util.JSONType): z.core.util.JSONType => {
+	private readCell = (column: string, cell: JSONValue): JSONValue => {
 		if (typeof cell !== "string") {
 			return cell;
 		}

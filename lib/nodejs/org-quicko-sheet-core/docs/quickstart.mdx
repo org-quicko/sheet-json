@@ -1,147 +1,31 @@
 ---
-title: "Quickstart: define, check and change workbook JSON"
-sidebarTitle: "Quickstart"
-description: "Define the beans of a workbook with zod, check JSON with them, and change one cell with the utils."
+title: "Quickstart"
 ---
 
-This page shows the full flow on one small workbook. The workbook has one sheet. The sheet has a `payment_table` and a `settings_list`.
+Run `npm install @org-quicko/sheet zod`.
 
-<Steps>
-  <Step title="Install the package">
-    ```bash
-    npm install @org-quicko/sheet zod
-    ```
-  </Step>
-  <Step title="Define the beans">
-    Define the row of each table and the items of each list. Then extend the base beans. Write the row columns in header order.
+Use Zod to add rules for a specific table. You can also [generate the schemas and accessors](/guides/generated-beans).
 
-    `defineRow` and `defineItem` return `{ schema, util }`. Export the `schema` as the bean. Export the `util` to read and change values.
+```typescript
+import { z } from "zod";
+import { Table, TableUtils } from "@org-quicko/sheet";
 
-    ```typescript beans.ts
-    import { z } from "zod";
-    import { defineBlocks, defineItem, defineRow, defineSheets, List, Sheet, Table, Workbook } from "@org-quicko/sheet";
+const PaymentRow = z.tuple([z.string(), z.number(), z.number().nullable()]);
+const PaymentTable = Table.extend({
+    name: z.literal("payment_table"),
+    rows: z.array(PaymentRow),
+});
+type PaymentTable = z.infer<typeof PaymentTable>;
 
-    const paymentRow = defineRow({
-    	reference: z.string(),
-    	amount: z.number(),
-    	paid_epoch: z.number().nullable(),
-    });
-    export const PaymentRow = paymentRow.schema;
-    export const PaymentRowUtil = paymentRow.util;
+const payments = PaymentTable.parse({
+    "@entity": "table",
+    name: "payment_table",
+    header: ["reference", "amount", "paid_epoch"],
+    rows: [["PAY-1", 150, null]],
+});
+const row = PaymentRow.parse(TableUtils.getRow(payments, 0));
+row[1] = 175;
+TableUtils.replaceRow(payments, 0, row);
+```
 
-    const settingsItems = defineItem({
-    	currency: z.string(),
-    	max_retries: z.number(),
-    });
-    export const SettingsItem = settingsItems.schema;
-    export const SettingsListUtil = settingsItems.util;
-
-    export const PaymentTable = Table.extend({
-    	name: z.literal("payment_table"),
-    	rows: z.array(PaymentRow),
-    });
-
-    export const SettingsList = List.extend({
-    	name: z.literal("settings_list"),
-    	items: z.array(SettingsItem),
-    });
-
-    export const SummarySheet = Sheet.extend({
-    	name: z.literal("summary_sheet"),
-    	blocks: defineBlocks({ payment_table: PaymentTable, settings_list: SettingsList }),
-    });
-
-    export const ReportWorkbook = Workbook.extend({
-    	sheets: defineSheets({ summary_sheet: SummarySheet }),
-    });
-
-    export type PaymentTable = z.infer<typeof PaymentTable>;
-    export type SettingsList = z.infer<typeof SettingsList>;
-    export type SummarySheet = z.infer<typeof SummarySheet>;
-    export type ReportWorkbook = z.infer<typeof ReportWorkbook>;
-    ```
-
-    You can also generate these beans from a JSON Schema. Refer to [Generated beans](/guides/generated-beans).
-  </Step>
-  <Step title="Check the JSON">
-    `parse` throws a `ZodError` if the JSON does not match. `safeParse` returns the result and does not throw.
-
-    ```typescript
-    import { ReportWorkbook } from "./beans";
-
-    const json = {
-    	"@entity": "workbook",
-    	name: "report_workbook",
-    	sheets: [
-    		{
-    			"@entity": "sheet",
-    			name: "summary_sheet",
-    			blocks: [
-    				{
-    					"@entity": "table",
-    					name: "payment_table",
-    					header: ["reference", "amount", "paid_epoch"],
-    					rows: [
-    						["PAY-1", 150, null],
-    						["PAY-2", 90, 1764547200000],
-    					],
-    				},
-    				{
-    					"@entity": "list",
-    					name: "settings_list",
-    					items: [{ currency: "INR" }, { max_retries: 3 }],
-    				},
-    			],
-    		},
-    	],
-    };
-
-    const workbook = ReportWorkbook.parse(json);
-
-    const result = ReportWorkbook.safeParse(json);
-    if (!result.success) {
-    	console.error(result.error.issues); // each issue has a path, such as ["sheets", 0, "blocks", 0, "rows", 1, 1]
-    }
-    ```
-  </Step>
-  <Step title="Read values">
-    The utils find sheets and blocks by name, without regard to case. Supply the type of the sheet or block to get a typed result.
-
-    ```typescript
-    import { SheetUtils, TableUtils, WorkbookUtils } from "@org-quicko/sheet";
-    import { PaymentRowUtil, PaymentTable, SettingsList, SettingsListUtil, SummarySheet } from "./beans";
-
-    const sheet = WorkbookUtils.getSheet<SummarySheet>(workbook, "summary_sheet")!; // null if missing
-    const payments = SheetUtils.getBlock<PaymentTable>(sheet, "payment_table")!;
-    const settings = SheetUtils.getBlock<SettingsList>(sheet, "settings_list")!;
-
-    PaymentRowUtil.getAmount(TableUtils.getRow(payments, 0)); // 150
-    SettingsListUtil.getCurrency(settings); // "INR"
-    ```
-  </Step>
-  <Step title="Change a value">
-    No util changes the object that it gets. To change one cell, replace the object at each level:
-
-    ```typescript
-    const row = PaymentRowUtil.setAmount(TableUtils.getRow(payments, 0), 175);
-    const updated = WorkbookUtils.replaceSheet(
-    	workbook,
-    	SheetUtils.replaceBlock(sheet, TableUtils.replaceRow(payments, 0, row)),
-    );
-
-    // `updated` has the new amount. `workbook` keeps the old amount.
-    JSON.stringify(updated); // plain JSON, ready to send
-    ```
-  </Step>
-</Steps>
-
-## Next steps
-
-<CardGroup cols={2}>
-  <Card title="Tables" icon="table" href="/guides/working-with-tables">
-    Define rows, and add, replace and remove them.
-  </Card>
-  <Card title="Lists" icon="list" href="/guides/working-with-lists">
-    Define items, and read and change them.
-  </Card>
-</CardGroup>
+The amount in the first row of `payments` is now 175.

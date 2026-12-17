@@ -26,7 +26,7 @@ describe('Workbook', () => {
     expect(result.error?.issues[0].path).toEqual(['sheets', 0, 'blocks', 0, 'rows', 0, 1]);
   });
 
-  it('rejects a block that an extended sheet does not list, like a generated sheet class', () => {
+  it('rejects a block that an extended sheet does not list', () => {
     const notes = { '@entity': 'list', name: 'notes_list', metadata: {}, items: [] };
 
     expect(

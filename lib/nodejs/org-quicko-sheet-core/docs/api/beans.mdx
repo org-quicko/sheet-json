@@ -1,7 +1,7 @@
 ---
 title: "Beans"
 sidebarTitle: "Beans"
-description: "The zod schemas and types of @org-quicko/sheet: BaseObject, Workbook, Sheet, Block, Table, List, Row and Item, and the define functions."
+description: "The zod schemas and types of @org-quicko/sheet: BaseObject, Workbook, Sheet, Block, Table, List, Row and Item."
 ---
 
 Each bean is a zod schema and a TypeScript type with the same name. Use the schema to check JSON. Use the type in your code.
@@ -22,8 +22,8 @@ Extends the `BaseObject` of `@org-quicko/core/beans`. It accepts the keys of all
 |---|---|
 | `@entity` | `z.string()` |
 | `name` | `z.string()` |
-| `id` | `z.string().nullish()` |
-| `metadata` | `z.record(z.string(), z.json()).nullish()` |
+| `id` | `z.string().optional()` |
+| `metadata` | `JSONObject.optional()` |
 | `description` | `z.string().optional()`, from the core `BaseObject` |
 | `created_at` | `z.number().optional()`, from the core `BaseObject` |
 | `updated_at` | `z.number().optional()`, from the core `BaseObject` |
@@ -73,161 +73,36 @@ Extends the `BaseObject` of `@org-quicko/core/beans`. It accepts the keys of all
 
 ### Row
 
-One table row. The schema is `z.array(z.json())`. It accepts any JSON array.
+One table row. The schema is `JSONArray`. It accepts any JSON array.
 
 ### Item
 
-One list item. The schema is `z.record(z.string(), z.json())`. It accepts any JSON object.
+One list item. The schema is `JSONObject`. It accepts any JSON object.
 
 ## Extend a schema
 
-Extend a base schema for one table, list, sheet or workbook:
+Use Zod to add rules for a specific table. You can also [generate the schemas and accessors](/guides/generated-beans).
 
 ```typescript
 import { z } from "zod";
-import { defineBlocks, defineRow, defineSheets, Sheet, Table, Workbook } from "@org-quicko/sheet";
+import { Table, TableUtils } from "@org-quicko/sheet";
 
-const PaymentRow = defineRow({ reference: z.string(), amount: z.number() }).schema;
-
+const PaymentRow = z.tuple([z.string(), z.number(), z.number().nullable()]);
 const PaymentTable = Table.extend({
-	name: z.literal("payment_table"),
-	rows: z.array(PaymentRow),
+    name: z.literal("payment_table"),
+    rows: z.array(PaymentRow),
 });
+type PaymentTable = z.infer<typeof PaymentTable>;
 
-const SummarySheet = Sheet.extend({
-	name: z.literal("summary_sheet"),
-	blocks: defineBlocks({ payment_table: PaymentTable }),
+const payments = PaymentTable.parse({
+    "@entity": "table",
+    name: "payment_table",
+    header: ["reference", "amount", "paid_epoch"],
+    rows: [["PAY-1", 150, null]],
 });
-
-const ReportWorkbook = Workbook.extend({
-	sheets: defineSheets({ summary_sheet: SummarySheet }),
-});
+const row = PaymentRow.parse(TableUtils.getRow(payments, 0));
+row[1] = 175;
+TableUtils.replaceRow(payments, 0, row);
 ```
 
-## defineRow
-
-```typescript
-function defineRow<C extends Record<string, z.ZodType>, Name extends string | undefined = undefined>(
-	columns: C,
-	tableName?: Name,
-	columnOrder?: readonly string[],
-): RowDefinition<C, Name>;
-```
-
-Defines the row of one table.
-
-| Parameter | Description |
-|---|---|
-| `columns` | Each column name and the zod schema of its cells, in header order |
-| `tableName` | The table name. If you supply it, the row type is specific to that table. |
-| `columnOrder` | The header order. Supply it when a column name is numeric, such as `2024`. |
-
-The result is `{ schema, util }`:
-
-| Member | Description |
-|---|---|
-| `schema` | The row schema. Each cell can also be `null`. It adds `null` cells to a short row. It accepts extra JSON cells after the last column. |
-| `util` | A `RowUtil`. It has the members in the next table. |
-
-`RowUtil` has these members:
-
-| Member | Description |
-|---|---|
-| `header` | The column names, in order |
-| `create(values)` | Returns a row in header order. A column with no value gets `null`. |
-| `get<Column>(row)` | Returns the cell of the column, or `null` |
-| `set<Column>(row, value)` | Returns a new row with the new cell. It adds `null` cells to a short row as necessary. It does not change the row that it gets. |
-
-Export the schema as the row bean. Export the util with the `Util` suffix:
-
-```typescript
-const paymentRow = defineRow({ reference: z.string(), amount: z.number(), paid_epoch: z.number().nullable() });
-export const PaymentRow = paymentRow.schema;
-export const PaymentRowUtil = paymentRow.util;
-
-PaymentRow.safeParse(["PAY-1", 150]).success; // true
-PaymentRowUtil.getAmount(["PAY-1", 150, null]); // 150
-```
-
-Throws an `Error` if:
-
-- A column name is numeric and you do not supply `columnOrder`.
-- `columnOrder` does not include each column exactly one time.
-- Two column names give the same getter name.
-
-## defineItem
-
-```typescript
-function defineItem<I extends Record<string, z.ZodType>>(items: I): ItemDefinition<I>;
-```
-
-Defines the items of one list.
-
-| Parameter | Description |
-|---|---|
-| `items` | Each item key and the zod schema of its value |
-
-The result is `{ schema, util }`:
-
-| Member | Description |
-|---|---|
-| `schema` | The item schema. An item must have exactly one key. It checks known keys without regard to case and keeps items with unknown keys. |
-| `util` | An `ItemUtil`. It has the members in the next table. |
-
-`ItemUtil` has these members:
-
-| Member | Description |
-|---|---|
-| `get<Key>(list)` | Returns the value of the first item with the key, or `null` |
-| `set<Key>(list, value)` | Returns a new list. If the list has an item with the key, it replaces that item and keeps its key case and position. If not, it adds a new item at the end. It does not change the list that it gets. |
-
-Export the schema as the item bean. Export the util with the name of the list and the `Util` suffix:
-
-```typescript
-const settingsItems = defineItem({ currency: z.string(), max_retries: z.number() });
-export const SettingsItem = settingsItems.schema;
-export const SettingsListUtil = settingsItems.util;
-
-SettingsListUtil.getCurrency(list); // "INR", or null if the list does not have the item
-SettingsListUtil.setMaxRetries(list, 5); // a new list
-```
-
-Throws an `Error` if two keys are the same without regard to case, or if two keys give the same function name.
-
-## defineBlocks
-
-```typescript
-function defineBlocks(schemas: Record<string, z.ZodType<Block>>);
-```
-
-Returns an array schema for the `blocks` key of a sheet. For each block, it finds a schema by the block name, without regard to case. It checks the block with that schema. It checks other blocks with the `Block` schema and keeps them.
-
-## defineSheets
-
-```typescript
-function defineSheets(schemas: Record<string, z.ZodType<Sheet>>);
-```
-
-Returns an array schema for the `sheets` key of a workbook. For each sheet, it finds a schema by the sheet name, without regard to case. It checks the sheet with that schema. It checks other sheets with the `Sheet` schema and keeps them.
-
-<Note>
-  If you use `z.array(z.discriminatedUnion("name", [...]))` for `blocks` in place of `defineBlocks`, the schema rejects a block that is not in the list, and it matches names with case.
-</Note>
-
-## Getter and setter names
-
-The `get` and `set` names of rows and items come from `NameUtils.toMethodName`. It splits the name at `_`, `.`, `-` and `@`, and makes the first letter of each part uppercase.
-
-| Name | Getter | Setter |
-|---|---|---|
-| `paid_epoch` | `getPaidEpoch` | `setPaidEpoch` |
-| `2024` | `get2024` | `set2024` |
-
-## Types
-
-| Type | Description |
-|---|---|
-| `RowDefinition<C, Name>` | The result of `defineRow`: `{ schema, util }` |
-| `RowUtil<C, Name>` | The `util` of `defineRow` |
-| `ItemDefinition<I>` | The result of `defineItem`: `{ schema, util }` |
-| `ItemUtil<I>` | The `util` of `defineItem` |
+The amount in the first row of `payments` is now 175.

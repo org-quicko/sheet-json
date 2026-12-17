@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import type { JSONValue } from '@org-quicko/core/types';
 import type { Table } from '../beans/Table';
 
 const checkIndex = (table: Table, index: number): void => {
@@ -9,17 +9,8 @@ const checkIndex = (table: Table, index: number): void => {
 
 /**
  * The methods of `Table`, for a table in plain JSON.
- * No method changes the table it gets. A method that changes data returns a new table.
  */
 export const TableUtils = {
-  getHeader(table: Table): string[] {
-    return table.header;
-  },
-
-  getRows<T extends Table>(table: T): T['rows'] {
-    return table.rows;
-  },
-
   /**
    * @throws `RangeError` if the index is out of bounds.
    */
@@ -28,51 +19,44 @@ export const TableUtils = {
     return table.rows[index];
   },
 
-  addRow<T extends Table>(table: T, row: NoInfer<T['rows'][number]>): T {
-    return { ...table, rows: [...table.rows, row] };
+  addRow<T extends Table>(table: T, row: NoInfer<T['rows'][number]>): void {
+    table.rows.push(row);
   },
 
-  addRows<T extends Table>(table: T, rows: NoInfer<T['rows']>): T {
-    return { ...table, rows: [...table.rows, ...rows] };
+  addRows<T extends Table>(table: T, rows: NoInfer<T['rows']>): void {
+    for (let i = 0, count = rows.length; i < count; i++) table.rows.push(rows[i]);
   },
 
   /**
    * Removes the last row.
    */
-  popRow<T extends Table>(table: T): T {
-    return { ...table, rows: table.rows.slice(0, -1) };
+  popRow(table: Table): void {
+    table.rows.pop();
   },
 
   /**
    * @throws `RangeError` if the index is out of bounds.
    */
-  replaceRow<T extends Table>(table: T, index: number, row: NoInfer<T['rows'][number]>): T {
+  replaceRow<T extends Table>(table: T, index: number, row: NoInfer<T['rows'][number]>): void {
     checkIndex(table, index);
-    return {
-      ...table,
-      rows: table.rows.map((currentRow, rowIndex) => (rowIndex === index ? row : currentRow)),
-    };
+    table.rows[index] = row;
   },
 
   /**
    * @throws `RangeError` if the index is out of bounds.
    */
-  removeRow<T extends Table>(table: T, index: number): T {
+  removeRow(table: Table, index: number): void {
     checkIndex(table, index);
-    return { ...table, rows: table.rows.filter((_, rowIndex) => rowIndex !== index) };
+    table.rows.splice(index, 1);
   },
 
   /**
    * Returns each column as its header name followed by its values, like `Table.getColumns`.
    */
-  getColumns(table: Table): z.core.util.JSONType[][] {
+  getColumns(table: Table): JSONValue[][] {
     return table.header.map((column, columnIndex) => [
       column,
       ...table.rows.map((row) => row[columnIndex] ?? null),
     ]);
-  },
-
-  length(table: Table): number {
-    return table.rows.length;
   },
 };

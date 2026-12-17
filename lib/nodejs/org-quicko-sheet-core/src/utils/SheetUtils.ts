@@ -1,62 +1,48 @@
 import type { Block } from '../beans/Block';
 import type { Sheet } from '../beans/Sheet';
+import type { LookupResult } from './LookupResult';
 import { NameUtils } from './NameUtils';
 
 /**
- * The methods of `Sheet`, for a sheet in plain JSON.
- * Names match without regard to case. No method changes the sheet it gets.
- * A method that changes data returns a new sheet.
+ * Looks up a block by index or case-insensitive name.
+ * @returns The matching block, or `null` for a missing name.
+ * @throws `RangeError` for an invalid index.
  */
-export const SheetUtils = {
-  getBlocks<S extends Sheet>(sheet: S): S['blocks'] {
-    return sheet.blocks;
-  },
-
-  /**
-   * Gets a block by its index or its name. Pass the block's type to get it typed:
-   * `SheetUtils.getBlock<PaymentTable>(sheet, "payment_table")`.
-   * @returns The block, or `null` if no block has the name.
-   * @throws `RangeError` if the index is out of bounds.
-   */
-  getBlock<B extends Block = Block>(sheet: Sheet, indexOrName: number | string): B | null {
-    if (typeof indexOrName === 'number') {
-      if (!Number.isInteger(indexOrName) || indexOrName < 0 || indexOrName >= sheet.blocks.length) {
-        throw new RangeError(`Index out of bounds: ${indexOrName}`);
-      }
-      return sheet.blocks[indexOrName] as B;
+function getBlock<S extends Sheet, K extends string | number>(
+  sheet: S,
+  indexOrName: K,
+): LookupResult<S['blocks'][number], K> | null;
+function getBlock<B extends Block>(sheet: Sheet, indexOrName: string | number): B | null;
+function getBlock(sheet: Sheet, indexOrName: string | number): Block | null {
+  if (typeof indexOrName === 'number') {
+    if (!Number.isInteger(indexOrName) || indexOrName < 0 || indexOrName >= sheet.blocks.length) {
+      throw new RangeError(`Index out of bounds: ${indexOrName}`);
     }
-    return (
-      (sheet.blocks.find((block) => NameUtils.isSameName(block.name, indexOrName)) as B) ?? null
-    );
-  },
+    return sheet.blocks[indexOrName];
+  }
+  return sheet.blocks.find((block) => NameUtils.isSameName(block.name, indexOrName)) ?? null;
+}
 
-  addBlock<S extends Sheet>(sheet: S, block: S['blocks'][number]): S {
-    return { ...sheet, blocks: [...sheet.blocks, block] };
+export const SheetUtils = {
+  getBlock,
+
+  addBlock<S extends Sheet>(sheet: S, block: S['blocks'][number]): void {
+    sheet.blocks.push(block);
   },
 
   /**
    * Replaces the block with the same name. If there is no such block, the sheet stays the same.
    */
-  replaceBlock<S extends Sheet>(sheet: S, block: S['blocks'][number]): S {
-    return {
-      ...sheet,
-      blocks: sheet.blocks.map((currentBlock) =>
-        NameUtils.isSameName(currentBlock.name, block.name) ? block : currentBlock,
-      ),
-    };
+  replaceBlock<S extends Sheet>(sheet: S, block: S['blocks'][number]): void {
+    const index = sheet.blocks.findIndex((current) => NameUtils.isSameName(current.name, block.name));
+    if (index !== -1) sheet.blocks[index] = block;
   },
 
   /**
    * Removes the first block with the name. If there is no such block, the sheet stays the same.
    */
-  removeBlock<S extends Sheet>(sheet: S, name: string): S {
+  removeBlock<S extends Sheet>(sheet: S, name: string): void {
     const index = sheet.blocks.findIndex((block) => NameUtils.isSameName(block.name, name));
-    return index === -1
-      ? sheet
-      : { ...sheet, blocks: sheet.blocks.filter((_, blockIndex) => blockIndex !== index) };
-  },
-
-  length(sheet: Sheet): number {
-    return sheet.blocks.length;
+    if (index !== -1) sheet.blocks.splice(index, 1);
   },
 };

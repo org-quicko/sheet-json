@@ -1,7 +1,6 @@
 /* eslint-disable no-console */
 import { readFileSync } from "node:fs";
-import { SheetUtils, WorkbookUtils } from "@org-quicko/sheet";
-import { OrdersRowUtil, OrdersTableUtil, SalesWorkbook, SalesWorkbookUtil, SummarySheetUtil, TotalsListUtil } from "./generated";
+import { OrdersRow, OrdersRowUtil, OrdersTableUtil, SalesWorkbook, SalesWorkbookUtil, SummarySheetUtil, TotalsListUtil } from "./generated";
 
 const json = JSON.parse(readFileSync(new URL("./input/sales_workbook.json", import.meta.url), "utf-8"));
 
@@ -19,18 +18,16 @@ console.log("ORD-2 customer:", OrdersRowUtil.getCustomer(OrdersTableUtil.getRow(
 console.log("ORD-2 paid_epoch:", OrdersRowUtil.getPaidEpoch(OrdersTableUtil.getRow(orders, 1)));
 console.log("currency:", TotalsListUtil.getCurrency(totals));
 
-// 3. Change values. Each util returns a new object and does not change the object it gets.
-// To replace a block or a sheet, use the generic utils of @org-quicko/sheet.
-const paidOrder = OrdersRowUtil.setPaidEpoch(OrdersRowUtil.setIsPaid(OrdersTableUtil.getRow(orders, 1), true), 1764633600000);
-const newOrder = OrdersRowUtil.create({ order_id: "ORD-3", customer: "Meera", amount: 300, is_paid: false });
-const updatedOrders = OrdersTableUtil.addRow(OrdersTableUtil.replaceRow(orders, 1, paidOrder), newOrder);
-const updatedTotals = TotalsListUtil.setOrderCount(totals, 3);
-const updated = WorkbookUtils.replaceSheet(workbook, SheetUtils.replaceBlock(SheetUtils.replaceBlock(sheet, updatedOrders), updatedTotals));
-
-console.log("updated rows:", JSON.stringify(updatedOrders.rows));
-console.log("order_count:", TotalsListUtil.getOrderCount(updatedTotals));
-console.log("original rows unchanged:", orders.rows.length === 2);
-console.log("updated workbook is valid:", SalesWorkbook.safeParse(JSON.parse(JSON.stringify(updated))).success);
+// 3. Change the parsed workbook in place.
+const paidOrder = OrdersTableUtil.getRow(orders, 1);
+OrdersRowUtil.setIsPaid(paidOrder, true);
+OrdersRowUtil.setPaidEpoch(paidOrder, 1764633600000);
+const newOrder: OrdersRow = ["ORD-3", "Meera", 300, false, null];
+OrdersTableUtil.addRow(orders, newOrder);
+TotalsListUtil.setOrderCount(totals, orders.rows.length);
+console.log("updated rows:", JSON.stringify(orders.rows));
+console.log("order_count:", TotalsListUtil.getOrderCount(totals));
+console.log("updated workbook is valid:", SalesWorkbook.safeParse(JSON.parse(JSON.stringify(workbook))).success);
 
 // 4. Reject bad data. The error gives the path of the bad cell.
 const bad = structuredClone(json);

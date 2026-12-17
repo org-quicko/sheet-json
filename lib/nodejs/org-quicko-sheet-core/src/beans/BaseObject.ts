@@ -1,3 +1,4 @@
+import { JSONObject } from '@org-quicko/core/types';
 import { BaseObject as CoreBaseObject } from '@org-quicko/core/beans';
 import { z } from 'zod';
 
@@ -5,10 +6,10 @@ import { z } from 'zod';
  * Accepts the keys that every workbook, sheet and block has, like `BaseObject`.
  */
 export const BaseObject = CoreBaseObject.extend({
-  id: z.string().nullish(),
+  id: z.string().optional(),
   '@entity': z.string(),
   name: z.string(),
-  metadata: z.record(z.string(), z.json()).nullish(),
+  metadata: JSONObject.optional(),
 });
 
 /**
