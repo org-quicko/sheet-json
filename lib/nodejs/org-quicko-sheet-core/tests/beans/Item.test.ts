@@ -8,9 +8,13 @@ describe('Item', () => {
     expect(list.items).toEqual(items);
   });
 
-  it('requires exactly one key', () => {
-    expect(Item.safeParse({}).success).toBe(false);
-    expect(Item.safeParse({ currency: 'INR', amount: 10 }).success).toBe(false);
+  it('accepts empty records and preserves multiple entries', () => {
+    const input = { currency: 'INR', amount: 10 };
+    expect(Item.parse({})).toEqual({});
+    expect(Item.parse(input)).toEqual(input);
+  });
+
+  it('rejects arrays as items', () => {
     expect(Item.safeParse([]).success).toBe(false);
   });
 

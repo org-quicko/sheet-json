@@ -86,9 +86,9 @@ A cell can be any JSON value. A generated row schema sets the type of each cell.
 }
 ```
 
-`items` is an ordered array of items. Each item is a JSON object with one key and its value. It is not `{ "key": ..., "value": ... }`.
+`items` is an ordered array of items. Use one key per item for generated lists and XLSX export.
 
-Each item has one string key. Its JSON value can be a string, a number, a boolean or `null`. The base schema also accepts `undefined` in memory. Use `null` to preserve an empty value during JSON serialization.
+The base schema accepts zero or more string keys. Each JSON value can be a string, a number, a boolean or `null`. The base schema also accepts `undefined` in memory. Use `null` to preserve an empty value during JSON serialization.
 
 ## Names
 

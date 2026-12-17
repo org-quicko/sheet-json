@@ -34,7 +34,7 @@ Each bean is a zod schema and a TypeScript type with the same name. `Table.parse
 | `Table` | `@entity: "table"`, `header` and `rows` |
 | `List` | `@entity: "list"` and `items` |
 | `Row` | One table row: a JSON array |
-| `Item` | One string key with a string, number, boolean or `null` value |
+| `Item` | A record with string keys and primitive values |
 
 Use Zod to add rules for a specific table. You can also [generate the schemas and accessors](docs/guides/generated-beans.mdx).
 
