@@ -21,11 +21,11 @@ Load `sheet-json-format` first. This skill follows the layout of the real conver
 
 1. **Read the workbook.** With the `sheet-tools` MCP server (`mcp__sheet-tools__<tool>`): `file_list` to find it (or `file_open` with an absolute path), `workbook_get` for the outline, then `workbook_read_block` (`offset`, `limit` up to 500) for rows. Check it against its schema with `workbook_validate` (`schema_file` is required) first, because invalid data exports without complaint. Without the server, read the `*.data.json` file directly. The server has no xlsx export, so step 2 does the conversion.
 2. **Pick the converter**, best first:
-   - Node: `@org-quicko/sheet` has `Workbook.toXlsx(workbook)`, which returns a SheetJS workbook. Write it with `XLSX.writeFile`. Load the JSON with `plainToInstance(Workbook, json)` from `class-transformer` (with `reflect-metadata` imported). This is the exact layout above.
+   - Node: `@org-quicko/sheet` has `WorkbookUtil.toXlsx(workbook)`, which returns a SheetJS workbook. Write it with `XLSX.writeFile`. Load the JSON with `Workbook.parse(json)`. This is the exact layout above.
    - Java: `WorkbookUtil.toExcel(workbook)` returns an `XSSFWorkbook`.
    - Neither available: write the layout yourself with a short script using `openpyxl` (Python) or `xlsx` (Node), following the rules above to the letter, and say you did.
 3. **Write the file** next to the source as `<name>.xlsx`, unless the person names a path. Do not overwrite an existing file without asking.
-4. **Verify the round trip** when the Node library is available: read the file back with `Workbook.fromXlsx(buffer)`, serialise with `instanceToPlain`, and compare with the original JSON. Report differences instead of hiding them.
+4. **Verify the round trip** when the Node library is available: read the file back with `WorkbookUtil.fromXlsx(buffer)`, which returns plain JSON, and compare with the original JSON. Report differences instead of hiding them.
 
 ## When one table is enough
 
