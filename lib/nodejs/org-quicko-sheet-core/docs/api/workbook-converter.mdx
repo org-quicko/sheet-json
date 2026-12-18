@@ -1,173 +1,95 @@
 ---
-title: "WorkbookConverter — XLSX to Workbook conversion utility"
+title: "WorkbookConverter — XLSX to workbook and back"
 sidebarTitle: "WorkbookConverter"
-description: "API reference for WorkbookConverter in Sheet.js. Converts XLSX file buffers to typed Workbook instances and serializes Workbooks back to XLSX format."
+description: "API reference for WorkbookConverter, which converts the bytes of an XLSX file to a Sheet.js workbook and a workbook to a SheetJS workbook."
 ---
 
-`WorkbookConverter` handles the bidirectional conversion between XLSX binary format and the Sheet.js object model. It reads an XLSX `Buffer`, parses every sheet into `Sheet` objects containing `Table` and `List` blocks, and materializes the result as a fully typed `Workbook` instance. The reverse direction accepts a `Workbook` and produces an `XLSX.WorkBook` that you can write to disk or stream as bytes. Most applications reach `WorkbookConverter` indirectly through the `Workbook.fromXlsx` and `Workbook.toXlsx` static helpers, but direct instantiation is available when you need a custom `Workbook` subclass or finer control over the conversion.
-
-## Using via Workbook static methods (recommended)
-
-`Workbook.fromXlsx` and `Workbook.toXlsx` are static convenience wrappers that each create a `WorkbookConverter` instance internally. This is the simplest way to import and export XLSX files.
-
-```typescript
-import { Workbook } from '@org-quicko/sheet';
-import * as fs from 'fs';
-
-// Import: read an XLSX file into a Workbook
-const buffer = fs.readFileSync('report.xlsx');
-const workbook = Workbook.fromXlsx(buffer);
-
-// Export: convert a Workbook back to XLSX format
-const xlsxWorkbook = Workbook.toXlsx(workbook);
-```
-
-## Direct instantiation
-
-Instantiate `WorkbookConverter` directly when you need to pass a custom `Workbook` subclass or when you want to reuse a single converter instance across multiple files.
-
-```typescript
-import { WorkbookConverter, Workbook } from '@org-quicko/sheet';
-import * as fs from 'fs';
-
-const converter = new WorkbookConverter();
-
-// Convert a buffer to a Workbook
-const buffer = fs.readFileSync('report.xlsx');
-const workbook = converter.toWorkbook(buffer, Workbook);
-
-// Convert the Workbook back to XLSX
-const xlsxWorkbook = converter.toXlsx(workbook);
-```
-
-## toWorkbook\<T extends Workbook\>(fileBuffer: Buffer, Class: new () => T): T
-
-Parses an XLSX file buffer and returns a populated instance of `Class` (or a subclass of `Workbook`).
-
-```typescript
-converter.toWorkbook(fileBuffer: Buffer, Class: new () => T): T
-```
-
-| Parameter | Type | Description |
-|---|---|---|
-| `fileBuffer` | `Buffer` | The raw bytes of an `.xlsx` file, e.g. from `fs.readFileSync`. |
-| `Class` | `new () => T` | The constructor of a `Workbook` subclass to instantiate. Pass `Workbook` for the base class. |
-
-**Returns:** A fully populated `T` instance with all sheets, blocks, and rows deserialized from the XLSX content.
-
-Pass a custom subclass to reconstruct data into your own typed model:
-
-```typescript
-import { Workbook, WorkbookConverter } from '@org-quicko/sheet';
-import * as Reflect from 'reflect-metadata';
-
-@Reflect.metadata('name', 'sales-report')
-class SalesWorkbook extends Workbook {}
-
-const converter = new WorkbookConverter();
-const salesWb = converter.toWorkbook(buffer, SalesWorkbook);
-// salesWb is a SalesWorkbook instance
-```
-
-**Throws:** `ConverterException` (from `@org-quicko/core`) if the buffer cannot be read or if parsing fails at the sheet, table, or list level.
-
-## toXlsx(workbook: Workbook): XLSX.WorkBook
-
-Serializes a `Workbook` instance to an `XLSX.WorkBook` object from the [`xlsx`](https://www.npmjs.com/package/xlsx) library.
-
-```typescript
-converter.toXlsx(workbook: Workbook): XLSX.WorkBook
-```
-
-| Parameter | Type | Description |
-|---|---|---|
-| `workbook` | `Workbook` | The Sheet.js `Workbook` to serialize. |
-
-**Returns:** An `XLSX.WorkBook` that you can pass directly to `XLSX.writeFile` or `XLSX.write`.
-
-```typescript
-import * as XLSX from 'xlsx';
-import { Workbook } from '@org-quicko/sheet';
-
-const xlsxWb = Workbook.toXlsx(workbook);
-
-// Write directly to a file
-XLSX.writeFile(xlsxWb, 'output.xlsx');
-
-// Or produce a Buffer for in-memory use or HTTP responses
-const buffer = XLSX.write(xlsxWb, { type: 'buffer', bookType: 'xlsx' });
-```
-
-## Block detection rules
-
-`WorkbookConverter` uses the following rules when parsing an XLSX worksheet into `Sheet`, `Table`, and `List` blocks:
-
-### Sheet naming
-
-XLSX sheet names may not exceed 31 characters. When writing a sheet to XLSX, the converter takes the last dot-separated segment of the `Sheet` name and trims it to the final 31 characters. For example, `'com.example.my_company.sales'` becomes `'sales'`.
-
-### Block boundaries
-
-Rows are scanned top-to-bottom. A **new block starts** when a previously empty row is followed by a non-empty row (or at the very first non-empty row). A **block ends** when a non-empty row is followed by an empty row. Two empty rows between blocks act as a visual separator but a single empty row is sufficient.
-
-### Block type: Table vs. List
-
-The **first row** of every block is the block name. If that name ends with the word `list` (case-insensitive, e.g. `"Parameters list"` or `"config_list"`), the block is parsed as a `List`; any other name produces a `Table`.
-
-### Table layout
-
-| XLSX row | Role |
-|---|---|
-| First row of block | Block name (becomes `table.getName()`). |
-| Second row of block | Column headers (becomes `table.getHeader()`). String values are trimmed. |
-| Third row onward | Data rows. Each row is stored as a `JSONArray` aligned to the header. |
-
-If a header column name contains the word `'epoch'`, string cell values that match ISO 8601 format (`YYYY-MM-DDTHH:MM:SS±HH:MM`) are automatically converted to epoch milliseconds. Other string cells that match `MM/dd/yyyy` date format are also converted to epoch milliseconds.
-
-### List layout
-
-| XLSX row | Role |
-|---|---|
-| First row of block | Block name (becomes `list.getName()`). |
-| Second row onward | Key-value pairs: column A = key, column B = value. Rows where either A or B is `null` are skipped. |
-
-If a key contains the word `'epoch'` and the corresponding value is a number, the epoch millisecond is automatically converted to an ISO 8601 string on XLSX export (and back on import).
-
-## Static properties
-
-### WorkbookConverter.isoFormatRegex
-
-```typescript
-static isoFormatRegex = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
-```
-
-The regular expression used internally to detect ISO 8601 date strings in cells belonging to `epoch`-named columns or keys. Exposed as a static property for inspection or reuse in custom converter logic.
-
-## Error handling
-
-Both `toWorkbook` and the private sheet/block parsers catch all exceptions and re-throw them as a `ConverterException` from `@org-quicko/core`, with a message that describes which layer failed:
-
-| Error message prefix | Meaning |
-|---|---|
-| `Invalid Input Workbook: …` | Top-level XLSX read or JSON parse failure. |
-| `Invalid Input Sheet: …` | Sheet-level parsing error. |
-| `Invalid Input Table: …` | Table-level parsing error. |
-| `Invalid Input List: …` | List-level parsing error. |
-
-```typescript
-import { ConverterException } from '@org-quicko/core';
-
-try {
-  const workbook = Workbook.fromXlsx(corruptBuffer);
-} catch (err) {
-  if (err instanceof ConverterException) {
-    console.error('Conversion failed:', err.message);
-  }
-}
-```
+`WorkbookConverter` converts between XLSX and a workbook. `WorkbookUtil.fromXlsx` and `WorkbookUtil.toXlsx` call it, so most code does not use the class directly.
 
 ## Import
 
-```typescript
+```ts
 import { WorkbookConverter } from '@org-quicko/sheet';
+```
+
+---
+
+## Static properties
+
+<ResponseField name="TIME_ZONE" type="string">
+  The time zone that the converter uses to read and print dates. The value is `Asia/Kolkata`.
+</ResponseField>
+
+<ResponseField name="isoFormatRegex" type="RegExp">
+  The pattern of the ISO date text that the converter reads as epoch milliseconds, for example `2026-11-04T01:45:00+05:30`.
+</ResponseField>
+
+---
+
+## Methods
+
+### `toWorkbook(fileBuffer, name?)`
+
+```ts
+toWorkbook(fileBuffer: Buffer, name?: string): Workbook
+```
+
+Reads a workbook from the bytes of an XLSX file. The result is valid for the `Workbook` bean.
+
+<ParamField path="fileBuffer" type="Buffer" required>
+  The bytes of the XLSX file.
+</ParamField>
+
+<ParamField path="name" type="string">
+  The name of the workbook. The default is the title of the XLSX file, or `workbook` if the file has no title.
+</ParamField>
+
+Throws a `ConverterException` (from `@org-quicko/core`) if the file is not a valid workbook.
+
+---
+
+### `toXlsx(workbook)`
+
+```ts
+toXlsx(workbook: Workbook): XLSX.WorkBook
+```
+
+Converts a workbook to a SheetJS workbook. Write the result with `XLSX.write` or `XLSX.writeFile`.
+
+---
+
+## Rules to read XLSX
+
+- Each tab becomes one sheet. The sheet name is the tab name.
+- A blank line separates two blocks. The first cell of a block is the block name.
+- A block whose name ends with `list` is a list. Case is ignored. All other blocks are tables.
+- Table: the line after the name is the header. Only text cells become column names. Each subsequent line is a row with one cell for each column. A missing cell becomes `null`.
+- List: each line after the name is one item, with the key in the first cell and the value in the second cell. A line without a key or without a value is ignored.
+- ISO date text in a column or key whose name contains `epoch` becomes epoch milliseconds.
+- Text in the format `MM/dd/yyyy` in other table columns becomes the epoch milliseconds of midnight in `Asia/Kolkata`.
+- Other text does not change.
+
+## Rules to write XLSX
+
+- The title of the file is the workbook name.
+- The tab name is the part of the sheet name after the last period, cut to its last 31 characters.
+- Table: the block name, the header line, then one line for each row.
+- List: the block name, then one `key`, `value` line for each item.
+- Two blank lines separate the blocks.
+- A number in a table column whose name contains `epoch` becomes ISO date text, for example `2026-11-04T01:45:00+05:30`.
+- A number in a list item whose key contains `epoch` becomes ISO date text with milliseconds, for example `2026-11-04T01:45:00.000+05:30`.
+- `metadata` is not written.
+
+---
+
+## Example
+
+```ts
+import * as XLSX from 'xlsx';
+import { WorkbookConverter } from '@org-quicko/sheet';
+
+const converter = new WorkbookConverter();
+
+const buffer = XLSX.write(converter.toXlsx(workbook), { type: 'buffer', bookType: 'xlsx' });
+const restored = converter.toWorkbook(buffer, 'orders_workbook');
 ```

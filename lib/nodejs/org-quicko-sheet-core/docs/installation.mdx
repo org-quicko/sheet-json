@@ -1,104 +1,73 @@
 ---
 title: "Installing @org-quicko/sheet in your TypeScript project"
 sidebarTitle: "Installation"
-description: "Step-by-step instructions to install @org-quicko/sheet, configure TypeScript decorator support, and set up reflect-metadata for your Node.js or browser project."
+description: "Install @org-quicko/sheet and zod, and import the beans and util classes in a Node.js or TypeScript project."
 ---
-
-Getting `@org-quicko/sheet` running in a TypeScript project requires three things: the package itself (along with its bundled dependencies), two TypeScript compiler flags that enable decorator support, and a single `reflect-metadata` import at the top of your application entry point. This page covers each step in full.
 
 ### Package installation
 
-Install `@org-quicko/sheet` from the npm registry using your preferred package manager:
+`zod` is a peer dependency. Install it together with the package.
 
 <CodeGroup>
 ```bash npm
-npm install @org-quicko/sheet
+npm install @org-quicko/sheet zod
 ```
 
 ```bash yarn
-yarn add @org-quicko/sheet
+yarn add @org-quicko/sheet zod
 ```
 
 ```bash pnpm
-pnpm add @org-quicko/sheet
+pnpm add @org-quicko/sheet zod
 ```
 </CodeGroup>
 
-### Peer dependencies
+### Dependencies
 
-All required runtime dependencies are declared as `dependencies` in the package manifest, so they are installed automatically. No separate install step is needed. The full list is included here for transparency:
-
-| Package | Version | Purpose |
+| Package | Kind | Purpose |
 |---|---|---|
-| `@org-quicko/core` | `^1.1.0` | Provides `JSONArray`, `JSONObject`, and `JSONValue` types used throughout the library |
-| `class-transformer` | `^0.5.1` | Powers `instanceToPlain` and `plainToInstance` for JSON serialization |
-| `class-validator` | `^0.14.0` | Validates bean properties via decorator-based rules |
-| `reflect-metadata` | `^0.2.2` | Enables decorator metadata emission required by `class-transformer` |
+| `zod` (`^4.1.0`) | Peer dependency | The beans are zod schemas |
+| `@org-quicko/core` (`3.0.0-alpha.2`) | Dependency | `BaseObject`, `JSONValue`, `JSONObject`, `JSONArray`, date functions and `ConverterException` |
+| `xlsx` (SheetJS) | Dependency | Reads and writes XLSX files |
+
+<Note>
+  `@org-quicko/core` 3.0.0-alpha.2 comes from the Quicko registry. Make sure that your package manager can read that registry before you install.
+</Note>
 
 ### TypeScript configuration
 
-Sheet.js uses TypeScript decorators and decorator metadata to drive its serialization layer. Add `experimentalDecorators` and `emitDecoratorMetadata` to the `compilerOptions` in your `tsconfig.json`. Setting `useDefineForClassFields` to `false` is also required to prevent the native class-fields proposal from overwriting decorator-applied property descriptors:
+Sheet.js does not use decorators. Your `tsconfig.json` needs no special options. You do not need a setup import at the start of your application.
 
-```json tsconfig.json
-{
-  "compilerOptions": {
-    "target": "ES2022",
-    "module": "commonjs",
-    "strict": true,
-    "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
-    "useDefineForClassFields": false,
-    "skipLibCheck": true
-  }
-}
-```
+### Imports
 
-If your project already has a `tsconfig.json`, you only need to add or update the three options listed above — all other existing settings remain unchanged.
-
-### Entry point setup
-
-`reflect-metadata` must be imported **once**, as the very first import in your application entry file, before any Sheet.js class is loaded by the module system. Importing it anywhere else — or importing it after a Sheet.js module — will cause decorator metadata to be missing at runtime, leading to silent serialization failures.
-
-```typescript src/main.ts
-// Must be first — before any other import in the application
-import 'reflect-metadata';
-
-import { Workbook, Sheet, Table, List, Item } from '@org-quicko/sheet';
-import { JSONArray, JSONValue } from '@org-quicko/core';
-
-// Your application code follows
-const workbook = new Workbook();
-```
-
-### Module formats
-
-`@org-quicko/sheet` ships a dual CJS + ESM build. The correct format is selected automatically based on your project's module system — no configuration is needed on your end.
-
-**ESM (recommended for modern Node.js and bundlers):**
+The package has CommonJS and ESM builds. Node.js and bundlers select the correct build automatically.
 
 ```typescript
-import { Workbook, Sheet, Table, List, Item } from '@org-quicko/sheet';
-import { JSONArray, JSONObject, JSONValue } from '@org-quicko/core';
+import { Workbook, Sheet, Block, Table, Row, List, Item, BaseObject } from '@org-quicko/sheet';
+import { WorkbookUtil, SheetUtil, TableUtil, ListUtil, ItemUtil } from '@org-quicko/sheet';
+import { JSONValue, JSONObject, JSONArray } from '@org-quicko/core';
 ```
 
-**CJS (for CommonJS environments):**
+```javascript
+const { Workbook, WorkbookUtil } = require('@org-quicko/sheet');
+```
+
+Each bean is a value (the zod schema) and a type. One import gives you both:
 
 ```typescript
-const { Workbook, Sheet, Table, List, Item } = require('@org-quicko/sheet');
+import { Workbook } from '@org-quicko/sheet';
+
+const workbook: Workbook = Workbook.parse(json);
 ```
 
-The package also exposes a `./beans` subpath export for importing the data classes directly, without pulling in the full index:
+The package also has these subpaths:
 
-```typescript
-import { Workbook, Sheet, Table, List, Item } from '@org-quicko/sheet/beans';
-```
-
-TypeScript declaration files are located at `dist/types/index.d.ts` for the root export and `dist/types/beans/index.d.ts` for the beans subpath.
-
-### Node.js version requirement
-
-`@org-quicko/sheet` requires **Node.js 18.0.0 or later** is recommended, though the `engines` field in `package.json` declares a minimum of **Node.js >= 8.0.0**. Using a current LTS release ensures full compatibility with the ES2022 compilation target used by the library.
+| Subpath | Contents |
+|---|---|
+| `@org-quicko/sheet/beans` | `BaseObject`, `Workbook`, `Sheet`, `Block`, `Table`, `Row`, `List`, `Item` |
+| `@org-quicko/sheet/utils` | `WorkbookUtil`, `SheetUtil`, `TableUtil`, `ListUtil`, `ItemUtil` |
+| `@org-quicko/sheet/converters` | `WorkbookConverter` |
 
 <Tip>
-  See the [Quickstart](/quickstart) page for a complete working example that builds a `Workbook` with a `Table` and `List` block, serializes it to JSON, and exports it to an XLSX buffer.
+  See the [Quickstart](/quickstart) for a full example.
 </Tip>

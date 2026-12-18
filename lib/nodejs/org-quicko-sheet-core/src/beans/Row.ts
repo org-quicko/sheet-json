@@ -1,12 +1,7 @@
-import { JSONArray, JSONValue } from "@org-quicko/core";
-import "reflect-metadata";
+import { JSONValue } from "@org-quicko/core";
+import { z } from "zod";
 
-@Reflect.metadata('name', 'row')
-export class Row extends JSONArray {
+/** Accepts one row of a table. The cell at an index belongs to the header at the same index. */
+export const Row = z.array(JSONValue);
 
-    constructor(row: Array<JSONValue>) {
-        super()
-        this.push(...row)
-    }
-
-}
+export type Row = z.infer<typeof Row>;

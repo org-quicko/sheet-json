@@ -1,34 +1,11 @@
-import { BaseObject as CoreBaseObject, JSONObject } from '@org-quicko/core';
-import { Expose, Transform } from 'class-transformer';
-import 'reflect-metadata';
+import { BaseObject as CoreBaseObject, JSONObject } from "@org-quicko/core";
+import { z } from "zod";
 
-@Reflect.metadata('name', 'base_object')
-@Reflect.metadata('@entity', 'base_object')
-export abstract class BaseObject extends CoreBaseObject {
+/** Accepts the keys that every workbook, sheet and block has. */
+export const BaseObject = CoreBaseObject.extend({
+	"@entity": z.string(),
+	name: z.string(),
+	metadata: JSONObject.optional(),
+});
 
-	@Expose({ name: 'name' })
-	getName(): string {
-		return Reflect.getMetadata('name', this.constructor);
-	}
-
-	@Expose({ name: '@entity' })
-	getEntity(): string {
-		return Reflect.getMetadata('@entity', this.constructor);
-	}
-
-	@Expose({ name: 'metadata' })
-	@Transform(({ value }) => new JSONObject(value), { toClassOnly: true })
-	private metadata!: JSONObject;
-
-
-	getMetadata(): JSONObject {
-		if (!this.metadata) {
-			this.metadata = new JSONObject();
-		}
-		return this.metadata;
-	}
-
-	public setMetadata(value: JSONObject) {
-		this.metadata = value;
-	}
-}
+export type BaseObject = z.infer<typeof BaseObject>;

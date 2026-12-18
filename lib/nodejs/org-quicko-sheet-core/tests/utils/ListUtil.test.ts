@@ -1,0 +1,55 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { List } from "../../src/beans";
+import { ItemUtil, ListUtil } from "../../src/utils";
+
+describe("ListUtil", () => {
+    let list: List;
+
+    beforeEach(() => {
+        list = ListUtil.create("summary_list");
+        ListUtil.addItems(list, [ItemUtil.create("total", 2), ItemUtil.create("owner", null)]);
+    });
+
+    it("creates a valid list with no items", () => {
+        const empty = ListUtil.create("summary_list");
+
+        expect(List.parse(empty)).toEqual(empty);
+        expect(ListUtil.getItems(empty)).toEqual([]);
+    });
+
+    it("finds an item by its key, ignoring case", () => {
+        expect(ListUtil.getItem(list, "TOTAL")).toEqual({ total: 2 });
+        expect(ListUtil.getItem(list, "missing")).toBeNull();
+    });
+
+    it("adds items to the end of the list", () => {
+        ListUtil.addItem(list, ItemUtil.create("currency", "INR"));
+
+        expect(ListUtil.getItems(list)).toEqual([{ total: 2 }, { owner: null }, { currency: "INR" }]);
+    });
+
+    it("replaces the item that has the same key, and keeps its position", () => {
+        ListUtil.replaceItem(list, ItemUtil.create("total", 3));
+
+        expect(list.items).toEqual([{ total: 3 }, { owner: null }]);
+    });
+
+    it("does not add an item when it replaces a key that the list does not have", () => {
+        ListUtil.replaceItem(list, ItemUtil.create("currency", "INR"));
+
+        expect(list.items).toEqual([{ total: 2 }, { owner: null }]);
+    });
+
+    it("removes an item by its index", () => {
+        ListUtil.removeItem(list, 0);
+
+        expect(list.items).toEqual([{ owner: null }]);
+    });
+
+    it("removes an item by its key, ignoring case, and ignores a key that the list does not have", () => {
+        ListUtil.removeItem(list, "Total");
+        ListUtil.removeItem(list, "missing");
+
+        expect(list.items).toEqual([{ owner: null }]);
+    });
+});
