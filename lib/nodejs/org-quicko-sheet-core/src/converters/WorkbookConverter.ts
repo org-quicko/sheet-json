@@ -256,12 +256,6 @@ export class WorkbookConverter {
 		XLSX.utils.sheet_add_aoa(sheet, [table.header], { origin: { r: row, c: 0 } });
 		row += 1;
 
-		// Write the rows together when no cell needs date conversion.
-		if (!table.header.some((column) => typeof column === "string" && column.includes("epoch"))) {
-			XLSX.utils.sheet_add_aoa(sheet, table.rows, { origin: { r: row, c: 0 } });
-			return [sheet, row + table.rows.length];
-		}
-
 		table.rows.forEach((data) => {
 			const convertedData = data.map((value, index) => {
 				// Epoch values are written as ISO dates

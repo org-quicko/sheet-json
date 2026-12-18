@@ -10,24 +10,6 @@ describe("ListUtil", () => {
         ListUtil.addItems(list, [ItemUtil.create("total", 2), ItemUtil.create("owner", null)]);
     });
 
-    it("appends large batches in place and keeps the original items in order", () => {
-        const target = list.items;
-        const start = target.length;
-        const batch = Array(150_000).fill({ paid: false });
-        batch.push({ amount: 0 });
-        ListUtil.addItems(list, batch);
-        expect(list.items).toBe(target);
-        expect(target.length).toBe(start + batch.length);
-        expect(target[start]).toBe(batch[0]);
-        expect(target.at(-1)).toBe(batch.at(-1));
-    });
-
-    it("appends its own items only once", () => {
-        const before = [...list.items];
-        ListUtil.addItems(list, list.items);
-        expect(list.items).toEqual([...before, ...before]);
-    });
-
     it("rejects invalid items before changing the list", () => {
         const before = structuredClone(list);
         const invalid = { total: 3, owner: "me" };

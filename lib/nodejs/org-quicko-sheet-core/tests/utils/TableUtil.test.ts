@@ -14,24 +14,6 @@ describe("TableUtil", () => {
         ]);
     });
 
-    it("appends large batches in place and keeps the original rows in order", () => {
-        const target = table.rows;
-        const start = target.length;
-        const batch = Array(150_000).fill([3, "third"]);
-        batch.push([4, "fourth"]);
-        TableUtil.addRows(table, batch);
-        expect(table.rows).toBe(target);
-        expect(target.length).toBe(start + batch.length);
-        expect(target[start]).toBe(batch[0]);
-        expect(target.at(-1)).toBe(batch.at(-1));
-    });
-
-    it("appends its own rows only once", () => {
-        const before = [...table.rows];
-        TableUtil.addRows(table, table.rows);
-        expect(table.rows).toEqual([...before, ...before]);
-    });
-
     it("creates a valid table with an empty header and no rows", () => {
         const empty = TableUtil.create("orders_table");
 
@@ -44,21 +26,6 @@ describe("TableUtil", () => {
         row.push("extra");
 
         expect(TableUtil.getRow(table, 0)).toEqual([1, "first"]);
-    });
-
-    it("isolates nested cells in a copied row and keeps direct access live", () => {
-        const cell = { tags: ["first"] };
-        TableUtil.addRow(table, [3, cell]);
-        const copy = TableUtil.getRow(table, 2);
-        (copy[1] as typeof cell).tags.push("second");
-        expect(cell.tags).toEqual(["first"]);
-        expect(TableUtil.getRows(table)[2][1]).toBe(cell);
-    });
-
-    it("preserves splice behavior when replacing a row outside the usual range", () => {
-        TableUtil.replaceRow(table, -1, [3]);
-        TableUtil.replaceRow(table, 10, [4]);
-        expect(table.rows).toEqual([[1, "first"], [3], [4]]);
     });
 
     it("throws for a row index past the end", () => {

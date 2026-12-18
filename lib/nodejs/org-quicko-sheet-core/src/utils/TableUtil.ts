@@ -1,5 +1,4 @@
 import type { Column, Table } from "../beans";
-import { appendAll } from "./appendAll";
 
 /**
  * Functions to read and change the header and the rows of a {@link Table}.
@@ -67,12 +66,7 @@ export class TableUtil {
 	 */
 	static getRow<T extends Table>(table: T, index: number): T["rows"][number] {
 		TableUtil.assertRow(table, index);
-		const row = table.rows[index].slice();
-		for (let i = 0; i < row.length; i++) {
-			const cell = row[i];
-			if (cell !== null && typeof cell === "object") row[i] = structuredClone(cell);
-		}
-		return row;
+		return [...table.rows[index]];
 	}
 
 	/**
@@ -90,7 +84,7 @@ export class TableUtil {
 	 * @param rows - The rows to add.
 	 */
 	static addRows<T extends Table>(table: T, rows: T["rows"]): void {
-		appendAll(table.rows, rows);
+		table.rows.push(...rows);
 	}
 
 	/**
@@ -108,11 +102,7 @@ export class TableUtil {
 	 * @param row - The new row.
 	 */
 	static replaceRow<T extends Table>(table: T, index: number, row: T["rows"][number]): void {
-		if (Number.isInteger(index) && index >= 0 && index < table.rows.length) {
-			table.rows[index] = row;
-		} else {
-			table.rows.splice(index, 1, row);
-		}
+		table.rows.splice(index, 1, row);
 	}
 
 	/**
@@ -135,13 +125,7 @@ export class TableUtil {
 	 * A row that has no cell for the column gives null.
 	 */
 	static getColumns(table: Table): Column[] {
-		const { header, rows } = table;
-		return header.map((name, index) => {
-			const column: Column = new Array(rows.length + 1);
-			column[0] = name;
-			for (let i = 0; i < rows.length; i++) column[i + 1] = rows[i][index] ?? null;
-			return column;
-		});
+		return table.header.map((columnName, index) => [columnName, ...table.rows.map((row) => row[index] ?? null)]);
 	}
 
 	/** Throws a RangeError if the table has no row at the index. */
