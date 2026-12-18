@@ -1,6 +1,22 @@
 import { Sheet } from "../beans";
 
-/** Functions to read and change the blocks of a sheet. */
+/**
+ * Functions to read and change the blocks of a {@link Sheet}.
+ *
+ * @remarks
+ * The functions change the sheet that you give. They do not make a copy.
+ *
+ * @example
+ * ```ts
+ * import { SheetUtil, TableUtil } from "@org-quicko/sheet";
+ *
+ * const sheet = SheetUtil.create("summary_sheet");
+ * SheetUtil.addBlock(sheet, TableUtil.create("orders_table"));
+ *
+ * SheetUtil.getBlock(sheet, "orders_table"); // => the table
+ * SheetUtil.getBlock(sheet, "totals_list"); // => null
+ * ```
+ */
 export class SheetUtil {
 	/**
 	 * Creates a sheet with no blocks.
@@ -25,7 +41,9 @@ export class SheetUtil {
 	 * @param sheet - The sheet to read.
 	 * @param index - The index of the block.
 	 * @returns The block.
-	 * @throws RangeError if the index is out of bounds.
+	 *
+	 * @throws {@link RangeError}
+	 * Thrown when the index is out of bounds.
 	 */
 	static getBlock<S extends Sheet>(sheet: S, index: number): S["blocks"][number];
 
@@ -80,6 +98,7 @@ export class SheetUtil {
 		}
 	}
 
+	/** Gets the index of the block with the given name, or -1. Case is ignored. */
 	private static indexOf(sheet: Sheet, name: string): number {
 		return sheet.blocks.findIndex((block) => block.name.toLowerCase() === name.toLowerCase());
 	}

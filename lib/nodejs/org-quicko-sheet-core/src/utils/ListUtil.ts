@@ -1,7 +1,23 @@
 import { Item, List } from "../beans";
 import { ItemUtil } from "./ItemUtil";
 
-/** Functions to read and change the items of a list. */
+/**
+ * Functions to read and change the items of a {@link List}.
+ *
+ * @remarks
+ * The functions change the list that you give. They do not make a copy.
+ *
+ * @example
+ * ```ts
+ * import { ListUtil } from "@org-quicko/sheet";
+ *
+ * const list = ListUtil.create("summary_list");
+ * ListUtil.addItem(list, { currency: "INR" });
+ *
+ * ListUtil.getItem(list, "Currency"); // => { currency: "INR" }
+ * ListUtil.getItem(list, "total"); // => null
+ * ```
+ */
 export class ListUtil {
 	/**
 	 * Creates a list with no items.
@@ -51,6 +67,7 @@ export class ListUtil {
 
 	/**
 	 * Replaces the item that has the same key. Does nothing if the list does not have it.
+	 * The key must match exactly, with the same case.
 	 * @param list - The list to change.
 	 * @param item - The new item.
 	 */
@@ -62,7 +79,7 @@ export class ListUtil {
 	}
 
 	/**
-	 * Removes an item by its index or by its key.
+	 * Removes an item by its index or by its key. Does nothing if the list does not have it.
 	 * @param list - The list to change.
 	 * @param indexOrKey - The index of the item, or its key. Case is ignored for a key.
 	 */

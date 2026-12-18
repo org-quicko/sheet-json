@@ -1,7 +1,19 @@
 import { JSONValue } from "@org-quicko/core";
 import { Item } from "../beans";
 
-/** Functions to create and read an item of a list. An item is an object with one key. */
+/**
+ * Functions to create and read an {@link Item} of a list. An item is an object with one key.
+ *
+ * @example
+ * ```ts
+ * import { ItemUtil } from "@org-quicko/sheet";
+ *
+ * const item = ItemUtil.create("total_orders", 2);
+ *
+ * ItemUtil.getKey(item); // => "total_orders"
+ * ItemUtil.getValue(item); // => 2
+ * ```
+ */
 export class ItemUtil {
 	/**
 	 * Creates an item.
@@ -34,7 +46,7 @@ export class ItemUtil {
 	/**
 	 * Gets the value of an item as a boolean.
 	 * @param item - The item to read.
-	 * @returns False for an empty, zero or null value. True for all other values.
+	 * @returns `false` for `false`, `0`, an empty string or `null`. `true` for all other values.
 	 */
 	static getBooleanValue(item: Item): boolean {
 		return Boolean(ItemUtil.getValue(item));
@@ -43,7 +55,7 @@ export class ItemUtil {
 	/**
 	 * Gets the value of an item as a number.
 	 * @param item - The item to read.
-	 * @returns The number, or NaN if the value is not a number.
+	 * @returns The number, or `NaN` if the value cannot become a number.
 	 */
 	static getNumberValue(item: Item): number {
 		return Number(ItemUtil.getValue(item));
@@ -52,7 +64,7 @@ export class ItemUtil {
 	/**
 	 * Gets the value of an item as a string.
 	 * @param item - The item to read.
-	 * @returns The string.
+	 * @returns The value as text. `null` gives `"null"`.
 	 */
 	static getStringValue(item: Item): string {
 		return String(ItemUtil.getValue(item));
@@ -62,7 +74,7 @@ export class ItemUtil {
 	 * Tells if two items are equal. The keys are compared without regard to case. The values must be identical.
 	 * @param first - The first item.
 	 * @param second - The second item.
-	 * @returns True if the items are equal.
+	 * @returns `true` if the items are equal.
 	 */
 	static equals(first: Item, second: Item): boolean {
 		return ItemUtil.getKey(first).toLowerCase() === ItemUtil.getKey(second).toLowerCase() && ItemUtil.getValue(first) === ItemUtil.getValue(second);

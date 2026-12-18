@@ -2,7 +2,23 @@ import * as XLSX from "xlsx";
 import { WorkbookConverter } from "../converters/WorkbookConverter";
 import { Workbook } from "../beans";
 
-/** Functions to read and change the sheets of a workbook, and to convert it from and to XLSX. */
+/**
+ * Functions to read and change the sheets of a {@link Workbook}, and to convert it from and to XLSX.
+ *
+ * @remarks
+ * The functions change the workbook that you give. They do not make a copy.
+ *
+ * @example
+ * ```ts
+ * import { SheetUtil, WorkbookUtil } from "@org-quicko/sheet";
+ *
+ * const workbook = WorkbookUtil.create("sales_workbook");
+ * WorkbookUtil.addSheet(workbook, SheetUtil.create("summary_sheet"));
+ *
+ * WorkbookUtil.getSheet(workbook, "summary_sheet"); // => the sheet
+ * WorkbookUtil.getSheet(workbook, "other_sheet"); // => null
+ * ```
+ */
 export class WorkbookUtil {
 	/**
 	 * Creates a workbook with no sheets.
@@ -27,7 +43,9 @@ export class WorkbookUtil {
 	 * @param workbook - The workbook to read.
 	 * @param index - The index of the sheet.
 	 * @returns The sheet.
-	 * @throws RangeError if the index is out of bounds.
+	 *
+	 * @throws {@link RangeError}
+	 * Thrown when the index is out of bounds.
 	 */
 	static getSheet<W extends Workbook>(workbook: W, index: number): W["sheets"][number];
 
@@ -74,7 +92,9 @@ export class WorkbookUtil {
 	 * Removes the sheet with the given name.
 	 * @param workbook - The workbook to change.
 	 * @param name - The name of the sheet. Case is ignored.
-	 * @throws RangeError if the workbook does not have the sheet.
+	 *
+	 * @throws {@link RangeError}
+	 * Thrown when the workbook does not have the sheet.
 	 */
 	static removeSheet(workbook: Workbook, name: string): void {
 		const index = WorkbookUtil.indexOf(workbook, name);
@@ -86,10 +106,25 @@ export class WorkbookUtil {
 
 	/**
 	 * Reads a workbook from the bytes of an XLSX file.
+	 *
+	 * @remarks
+	 * {@link WorkbookConverter} gives the layout that the XLSX file must have.
+	 *
 	 * @param buffer - The bytes of the XLSX file.
-	 * @param name - The name of the workbook. The default is the title of the XLSX file.
+	 * @param name - The name of the workbook. The default is the title of the XLSX file, or
+	 * `"workbook"` if the file has no title.
 	 * @returns The workbook.
-	 * @throws ConverterException if the file is not a valid workbook.
+	 *
+	 * @throws ConverterException
+	 * Thrown when the file is not a valid workbook.
+	 *
+	 * @example
+	 * ```ts
+	 * import { readFileSync } from "node:fs";
+	 * import { WorkbookUtil } from "@org-quicko/sheet";
+	 *
+	 * const workbook = WorkbookUtil.fromXlsx(readFileSync("sales.xlsx"), "sales_workbook");
+	 * ```
 	 */
 	static fromXlsx(buffer: Buffer, name?: string): Workbook {
 		return new WorkbookConverter().toWorkbook(buffer, name);
@@ -99,11 +134,20 @@ export class WorkbookUtil {
 	 * Converts a workbook to a SheetJS workbook, which SheetJS can write as an XLSX file.
 	 * @param workbook - The workbook to convert.
 	 * @returns The SheetJS workbook.
+	 *
+	 * @example
+	 * ```ts
+	 * import { WorkbookUtil } from "@org-quicko/sheet";
+	 * import * as XLSX from "xlsx";
+	 *
+	 * XLSX.writeFile(WorkbookUtil.toXlsx(workbook), "sales.xlsx");
+	 * ```
 	 */
 	static toXlsx(workbook: Workbook): XLSX.WorkBook {
 		return new WorkbookConverter().toXlsx(workbook);
 	}
 
+	/** Gets the index of the sheet with the given name, or -1. Case is ignored. */
 	private static indexOf(workbook: Workbook, name: string): number {
 		return workbook.sheets.findIndex((sheet) => sheet.name.toLowerCase() === name.toLowerCase());
 	}

@@ -5,7 +5,39 @@ import { Block, List, Sheet, Table, Workbook } from "../beans";
 /** One line of an XLSX sheet, as an array of raw cell values. */
 type Line = JSONValue[];
 
+/**
+ * Converts a {@link Workbook} from and to XLSX.
+ *
+ * @remarks
+ * Layout of one XLSX tab:
+ *
+ * - Each sheet is one tab. An empty line separates two blocks.
+ * - The first cell of a block is its name. A name that ends with `list` makes a list. All other
+ *   names make a table.
+ * - Table: the line after the name is the header. The lines after the header are the rows.
+ * - List: each line after the name is one item, with the key in the first cell and the value in
+ *   the second cell.
+ *
+ * Dates:
+ *
+ * - A column or a key with `epoch` in its name holds epoch milliseconds in the workbook and an
+ *   ISO date in the XLSX file.
+ * - Text in the format `MM/dd/yyyy` in a table becomes epoch milliseconds.
+ * - Dates are read and written in the time zone {@link WorkbookConverter.TIME_ZONE}.
+ *
+ * @example
+ * ```ts
+ * import { readFileSync } from "node:fs";
+ * import { WorkbookConverter } from "@org-quicko/sheet";
+ * import * as XLSX from "xlsx";
+ *
+ * const converter = new WorkbookConverter();
+ * const workbook = converter.toWorkbook(readFileSync("sales.xlsx"));
+ * XLSX.writeFile(converter.toXlsx(workbook), "copy.xlsx");
+ * ```
+ */
 export class WorkbookConverter {
+	/** Matches an ISO 8601 date with a time and a time zone, for example `2024-04-01T10:00:00+05:30`. */
 	static isoFormatRegex = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 	/**
@@ -17,9 +49,12 @@ export class WorkbookConverter {
 	/**
 	 * Reads a workbook from the bytes of an XLSX file.
 	 * @param fileBuffer - The bytes of the XLSX file.
-	 * @param name - The name of the workbook. The default is the title of the XLSX file.
+	 * @param name - The name of the workbook. The default is the title of the XLSX file, or
+	 * `"workbook"` if the file has no title.
 	 * @returns The workbook.
-	 * @throws ConverterException if the file is not a valid workbook.
+	 *
+	 * @throws {@link ConverterException}
+	 * Thrown when the file is not a valid workbook.
 	 */
 	toWorkbook = (fileBuffer: Buffer, name?: string): Workbook => {
 		try {
@@ -39,9 +74,14 @@ export class WorkbookConverter {
 	};
 
 	/**
-	 * Converts a workbook to a SheetJS workbook.
+	 * Converts a workbook to a SheetJS workbook, which SheetJS can write as an XLSX file.
+	 *
+	 * @remarks
+	 * The tab name is the text after the last period of the sheet name. An XLSX tab name has a
+	 * maximum of 31 characters, so only the last 31 characters are used.
+	 *
 	 * @param workbook - The workbook to convert.
-	 * @returns The SheetJS workbook.
+	 * @returns The SheetJS workbook. Its title is the name of the workbook.
 	 */
 	toXlsx = (workbook: Workbook): XLSX.WorkBook => {
 		const xlsxWorkbook = XLSX.utils.book_new();
@@ -55,6 +95,7 @@ export class WorkbookConverter {
 		return xlsxWorkbook;
 	};
 
+	/** Reads one XLSX tab as a sheet. Each run of lines that are not empty is one block. */
 	private parseSheet = (name: string, sheet: XLSX.WorkSheet): Sheet => {
 		try {
 			const blocks: Block[] = [];
@@ -85,6 +126,7 @@ export class WorkbookConverter {
 		}
 	};
 
+	/** Reads the lines from `begin` to `end` as a list or a table. The name of the block tells which one. */
 	private parseBlock = (lines: Line[], begin: number, end: number): Block => {
 		// The first cell of a block is its name
 		const name = lines[begin][0] as string;
@@ -94,6 +136,7 @@ export class WorkbookConverter {
 		return this.parseTableBlock(name, lines, begin, end);
 	};
 
+	/** Reads the lines from `begin` to `end` as a table. A row gets one cell for each column name. */
 	private parseTableBlock = (name: string, lines: Line[], begin: number, end: number): Table => {
 		try {
 			// The header is the line after the name
@@ -114,6 +157,7 @@ export class WorkbookConverter {
 		}
 	};
 
+	/** Converts the text of a table cell to epoch milliseconds if it is a date. Other text stays as it is. */
 	private parseTableText = (columnName: string, text: string): JSONValue => {
 		const trimmed = text.trim();
 		if (columnName.includes("epoch")) {
@@ -131,6 +175,7 @@ export class WorkbookConverter {
 		return WorkbookConverter.isoFormatRegex.test(trimmed) ? new Date(trimmed).getTime() : text;
 	};
 
+	/** Reads the lines from `begin` to `end` as a list. A line with no key or no value is ignored. */
 	private parseListBlock = (name: string, lines: Line[], begin: number, end: number): List => {
 		try {
 			const items = lines
@@ -147,8 +192,10 @@ export class WorkbookConverter {
 		}
 	};
 
+	/** Tells if all cells of a line are empty. */
 	private isEmptyLine = (line: Line): boolean => line.every((cell) => cell == null);
 
+	/** Adds a sheet to the SheetJS workbook as one tab, with two empty lines between blocks. */
 	private addSheetToXLSX = (xlsxWorkbook: XLSX.WorkBook, sheet: Sheet) => {
 		let xlsxSheet = XLSX.utils.aoa_to_sheet([[]]);
 		let curr = 0;
@@ -171,6 +218,10 @@ export class WorkbookConverter {
 		return xlsxWorkbook;
 	};
 
+	/**
+	 * Writes a list to the tab from the line `startRow`.
+	 * @returns The tab and the index of the line after the list.
+	 */
 	private addListToSheet = (sheet: XLSX.WorkSheet, startRow: number, list: List): [XLSX.WorkSheet, number] => {
 		let row = startRow;
 
@@ -189,6 +240,10 @@ export class WorkbookConverter {
 		return [sheet, row];
 	};
 
+	/**
+	 * Writes a table to the tab from the line `startRow`.
+	 * @returns The tab and the index of the line after the table.
+	 */
 	private addTableToSheet = (sheet: XLSX.WorkSheet, startRow: number, table: Table): [XLSX.WorkSheet, number] => {
 		let row = startRow;
 		XLSX.utils.sheet_add_aoa(sheet, [[table.name]], { origin: { r: row, c: 0 } });

@@ -3,14 +3,33 @@ import { BaseObject } from "./BaseObject";
 import { Row } from "./Row";
 
 /**
- * Accepts a block of repeating records: column names in `header`, one array of cells per row.
+ * Schema of a table: a block of records that have the same columns.
  *
- * Extend it for one table: `Table.extend({ name: z.literal("orders_table"), rows: z.array(OrdersRow) })`.
+ * @remarks
+ * Use {@link TableUtil} to read and change a table. The schema does not compare the length of a
+ * row with the length of the header.
+ *
+ * @example
+ * Extend the schema to describe one table:
+ * ```ts
+ * import { Table } from "@org-quicko/sheet";
+ * import { z } from "zod";
+ *
+ * const OrdersRow = z.tuple([z.string(), z.number()]);
+ * const OrdersTable = Table.extend({
+ * 	name: z.literal("orders_table"),
+ * 	header: z.tuple([z.literal("order_id"), z.literal("amount")]),
+ * 	rows: z.array(OrdersRow),
+ * });
+ * ```
  */
 export const Table = BaseObject.extend({
 	"@entity": z.literal("table"),
+	/** The column names. */
 	header: z.array(z.string()),
+	/** The records. Each row has one cell for each column name. */
 	rows: z.array(Row),
 });
 
+/** A block of records that have the same columns. */
 export type Table = z.infer<typeof Table>;
