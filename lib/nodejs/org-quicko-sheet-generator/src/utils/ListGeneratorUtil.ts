@@ -18,7 +18,15 @@ export class ListGeneratorUtil {
 		const properties: Record<string, any> = blockSchema.properties?.items?.items?.properties ?? {};
 		const keys = Object.keys(properties);
 
-		const items = keys.map((key) => `z.strictObject({ ${GeneratorUtil.propertyName(key)}: ${GeneratorUtil.getZodType(properties[key])} })`);
+		// The value of an item is a primitive. A key with no type accepts each primitive.
+		const structured = keys.find((key) => /JSONObject|JSONArray/.test(GeneratorUtil.getZodType(properties[key])));
+		if (structured) {
+			throw new Error(`The key "${structured}" of the list "${blockName}" has an object or an array as its value. The value of a list item must be a string, a number, a boolean or null.`);
+		}
+		const zodType = (key: string) => GeneratorUtil.getZodType(properties[key]).replace("JSONValue", "ItemValue");
+		const typeScriptType = (key: string) => GeneratorUtil.getTypeScriptType(properties[key]).replace("JSONValue", "ItemValue");
+
+		const items = keys.map((key) => `z.strictObject({ ${GeneratorUtil.propertyName(key)}: ${zodType(key)} })`);
 		const itemsType = items.length > 1 ? `z.union([\n\t\t${items.join(",\n\t\t")},\n\t])` : GeneratorUtil.oneOf("z.union(", items);
 
 		const gettersSetters = keys
@@ -26,7 +34,7 @@ export class ListGeneratorUtil {
 				const camelKey = GeneratorUtil.toCamelCase(key);
 				const validVarName = GeneratorUtil.variableName(camelKey);
 				const capitalizedKey = GeneratorUtil.capitalize(camelKey);
-				const type = GeneratorUtil.getTypeScriptType(properties[key]);
+				const type = typeScriptType(key);
 				return `
 	static add${capitalizedKey}(list: ${listName}, ${validVarName}: ${type}): void {
 		list.items.push({ ${GeneratorUtil.propertyName(key) === validVarName ? validVarName : `${GeneratorUtil.propertyName(key)}: ${validVarName}`} });
@@ -54,7 +62,7 @@ ${gettersSetters}
 }
 `;
 
-		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}${GeneratorUtil.coreImport(body)}import { List${keys.length ? ", ListUtil" : ""} } from "@org-quicko/sheet";
+		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { ${/\bItemValue\b/.test(body) ? "ItemValue, " : ""}List${keys.length ? ", ListUtil" : ""} } from "@org-quicko/sheet";
 import { z } from "zod";
 
 ${body}`;

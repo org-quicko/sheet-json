@@ -9,15 +9,16 @@ An item is one named value of a [list](/api/list). It is an object with the key 
 ## Import
 
 ```ts
-import { Item, ItemUtil } from '@org-quicko/sheet';
-import { JSONValue } from '@org-quicko/core';
+import { Item, ItemUtil, ItemValue } from '@org-quicko/sheet';
 ```
 
 ---
 
 ## `Item`
 
-A bean: a zod schema and a type with the same name. It is a record of JSON values: `z.record(z.string(), JSONValue)`.
+A bean: a zod schema and a type with the same name. It is a record of primitive values: `z.record(z.string(), ItemValue)`.
+
+`ItemValue` is also a bean. It accepts a string, a number, a boolean, `null` or `undefined`. An object or an array is not a valid value.
 
 Write each item with one key. `ItemUtil` reads the first key of an item.
 
@@ -30,7 +31,7 @@ All functions are static.
 ### `create(key, value)`
 
 ```ts
-static create(key: string, value: JSONValue): Item
+static create(key: string, value: ItemValue): Item
 ```
 
 Creates an item.
@@ -50,7 +51,7 @@ Gets the key of an item.
 ### `getValue(item)`
 
 ```ts
-static getValue(item: Item): JSONValue
+static getValue(item: Item): ItemValue
 ```
 
 Gets the value of an item.

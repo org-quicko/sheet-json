@@ -20,7 +20,7 @@ function buildJson(): Record<string, any> {
                             [2, null],
                         ],
                     },
-                    { "@entity": "list", name: "summary_list", items: [{ total: 2 }, { owner: { name: "first" } }] },
+                    { "@entity": "list", name: "summary_list", items: [{ total: 2 }, { owner: "first" }, { is_paid: true }, { note: null }] },
                 ],
             },
         ],
@@ -86,5 +86,15 @@ describe("Workbook bean", () => {
         json.sheets[0].blocks[0].rows[0][0] = new Date();
 
         expect(issuePaths(json)).toEqual(["sheets.0.blocks.0.rows.0.0"]);
+    });
+
+    it.each([
+        ["an object", { name: "first" }],
+        ["an array", ["first"]],
+    ])("rejects %s as the value of a list item", (_kind, value) => {
+        const json = buildJson();
+        json.sheets[0].blocks[1].items[1] = { owner: value };
+
+        expect(issuePaths(json)).toEqual(["sheets.0.blocks.1.items.1.owner"]);
     });
 });

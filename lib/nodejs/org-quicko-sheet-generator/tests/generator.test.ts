@@ -155,6 +155,31 @@ describe("ObjectGeneratorUtil", () => {
 		return schema;
 	}
 
+	/** A workbook JSON Schema with one list, whose keys have the given field schemas. */
+	function listSchema(keys: Record<string, Record<string, any>>): Record<string, any> {
+		const schema = JsonToSchemaGeneratorUtil.generate({
+			name: "rules_workbook",
+			"@entity": "workbook",
+			sheets: [{ name: "rules_sheet", "@entity": "sheet", blocks: [{ name: "rules_list", "@entity": "list", items: [] }] }],
+		} as any);
+		blockSchema(schema, "rules_list").properties.items.items = { type: "object", properties: keys, additionalProperties: false };
+		return schema;
+	}
+
+	it.each(["object", "array"])("refuses a list key whose value is an %s", async (type) => {
+		await expect(generate(listSchema({ address: { type } }))).rejects.toThrow(/"address".*"rules_list"/);
+	});
+
+	it("accepts only a primitive value for a list key that has no type", async () => {
+		const { RulesList, RulesListUtil } = await generate(listSchema({ note: {} }));
+		const list = RulesListUtil.create();
+		RulesListUtil.addNote(list, "first");
+		RulesListUtil.addNote(list, 2);
+
+		expect(issuePaths(RulesList, list)).toEqual([]);
+		expect(issuePaths(RulesList, { ...list, items: [{ note: { text: "first" } }] })).toEqual(["items.0.note"]);
+	});
+
 	it("accepts the workbook that the schema describes", async () => {
 		const { OrdersWorkbook } = await generateOrders();
 

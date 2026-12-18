@@ -1,5 +1,4 @@
-import { JSONValue } from "@org-quicko/core";
-import { Item } from "../beans";
+import { Item, ItemValue } from "../beans";
 
 /**
  * Functions to create and read an {@link Item} of a list. An item is an object with one key.
@@ -18,10 +17,10 @@ export class ItemUtil {
 	/**
 	 * Creates an item.
 	 * @param key - The key of the item.
-	 * @param value - The value of the item.
+	 * @param value - The value of the item. It cannot be an object or an array.
 	 * @returns The new item.
 	 */
-	static create(key: string, value: JSONValue): Item {
+	static create(key: string, value: ItemValue): Item {
 		return { [key]: value };
 	}
 
@@ -39,7 +38,7 @@ export class ItemUtil {
 	 * @param item - The item to read.
 	 * @returns The value.
 	 */
-	static getValue(item: Item): JSONValue {
+	static getValue(item: Item): ItemValue {
 		return Object.values(item)[0];
 	}
 

@@ -1,6 +1,6 @@
 import { ConverterException, DateUtil, JSONValue } from "@org-quicko/core";
 import * as XLSX from "xlsx";
-import { Block, List, Sheet, Table, Workbook } from "../beans";
+import { Block, ItemValue, List, Sheet, Table, Workbook } from "../beans";
 
 /** One line of an XLSX sheet, as an array of raw cell values. */
 type Line = JSONValue[];
@@ -183,7 +183,7 @@ export class WorkbookConverter {
 				.filter(([key, value]) => key != null && value != null)
 				.map(([key, value]) => {
 					const epoch = typeof key === "string" && key.includes("epoch") && typeof value === "string";
-					return { [String(key)]: epoch ? this.parseEpochText(value) : value };
+					return { [String(key)]: (epoch ? this.parseEpochText(value) : value) as ItemValue };
 				});
 
 			return { "@entity": "list", name, items };

@@ -50,7 +50,7 @@ Workbook
 
 ## Lists
 
-- `items` is an array of **single-key** objects: `{"currency": "INR"}`. The key reads like a label in column A and the value like the cell beside it.
+- `items` is an array of **single-key** objects: `{"currency": "INR"}`. The key reads like a label in column A and the value like the cell beside it. The value is a string, a number, a boolean or `null`, never an object or an array.
 - Use a list for named, one-off values: totals, report parameters, a taxpayer profile.
 - Keys are unique within a list and keep their order.
 
