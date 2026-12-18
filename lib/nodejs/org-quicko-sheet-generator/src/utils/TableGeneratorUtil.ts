@@ -45,12 +45,12 @@ export class ${tableName}Util {
 		return TableUtil.getRow(table, index);
 	}
 
-	static addRow(table: ${tableName}, row: ${rowName}): void {
-		TableUtil.addRow(table, row);
+	static addRow(table: ${tableName}, row: Partial<${rowName}>): void {
+		TableUtil.addRow(table, ${rowName}.parse(row));
 	}
 
-	static replaceRow(table: ${tableName}, index: number, row: ${rowName}): void {
-		TableUtil.replaceRow(table, index, row);
+	static replaceRow(table: ${tableName}, index: number, row: Partial<${rowName}>): void {
+		TableUtil.replaceRow(table, index, ${rowName}.parse(row));
 	}
 }
 `;
@@ -63,13 +63,15 @@ export class ${tableName}Util {
 				const camelCaseHeader = GeneratorUtil.toCamelCase(String(column));
 				const validVarName = GeneratorUtil.variableName(camelCaseHeader);
 				const methodName = GeneratorUtil.capitalize(camelCaseHeader);
-				const type = GeneratorUtil.getTypeScriptType(columns[index]);
+				const type = `${rowName}[${index}]`;
 				return `
-	static get${methodName}(row: ${rowName}): ${type} {
+	static get${methodName}(row: ${rowName}): ${type};
+	static get${methodName}(row: Partial<${rowName}>): ${type} | undefined;
+	static get${methodName}(row: Partial<${rowName}>): ${type} | undefined {
 		return row[${index}];
 	}
 
-	static set${methodName}(row: ${rowName}, ${validVarName}: ${type}): void {
+	static set${methodName}(row: Partial<${rowName}>, ${validVarName}: ${type}): void {
 		row[${index}] = ${validVarName};
 	}`;
 			})
@@ -81,8 +83,8 @@ export type ${rowName} = z.infer<typeof ${rowName}>;
 
 export class ${rowName}Util {
 	/** Creates an empty row. Set the cells with the set methods. */
-	static create(): ${rowName} {
-		return [] as unknown as ${rowName};
+	static create(): Partial<${rowName}> {
+		return [];
 	}
 ${gettersSetters}
 }

@@ -14,47 +14,57 @@ export type OrdersRow = z.infer<typeof OrdersRow>;
 
 export class OrdersRowUtil {
 	/** Creates an empty row. Set the cells with the set methods. */
-	static create(): OrdersRow {
-		return [] as unknown as OrdersRow;
+	static create(): Partial<OrdersRow> {
+		return [];
 	}
 
-	static getOrderId(row: OrdersRow): string {
+	static getOrderId(row: OrdersRow): OrdersRow[0];
+	static getOrderId(row: Partial<OrdersRow>): OrdersRow[0] | undefined;
+	static getOrderId(row: Partial<OrdersRow>): OrdersRow[0] | undefined {
 		return row[0];
 	}
 
-	static setOrderId(row: OrdersRow, orderId: string): void {
+	static setOrderId(row: Partial<OrdersRow>, orderId: OrdersRow[0]): void {
 		row[0] = orderId;
 	}
 
-	static getCustomer(row: OrdersRow): string {
+	static getCustomer(row: OrdersRow): OrdersRow[1];
+	static getCustomer(row: Partial<OrdersRow>): OrdersRow[1] | undefined;
+	static getCustomer(row: Partial<OrdersRow>): OrdersRow[1] | undefined {
 		return row[1];
 	}
 
-	static setCustomer(row: OrdersRow, customer: string): void {
+	static setCustomer(row: Partial<OrdersRow>, customer: OrdersRow[1]): void {
 		row[1] = customer;
 	}
 
-	static getAmount(row: OrdersRow): number {
+	static getAmount(row: OrdersRow): OrdersRow[2];
+	static getAmount(row: Partial<OrdersRow>): OrdersRow[2] | undefined;
+	static getAmount(row: Partial<OrdersRow>): OrdersRow[2] | undefined {
 		return row[2];
 	}
 
-	static setAmount(row: OrdersRow, amount: number): void {
+	static setAmount(row: Partial<OrdersRow>, amount: OrdersRow[2]): void {
 		row[2] = amount;
 	}
 
-	static getIsPaid(row: OrdersRow): boolean {
+	static getIsPaid(row: OrdersRow): OrdersRow[3];
+	static getIsPaid(row: Partial<OrdersRow>): OrdersRow[3] | undefined;
+	static getIsPaid(row: Partial<OrdersRow>): OrdersRow[3] | undefined {
 		return row[3];
 	}
 
-	static setIsPaid(row: OrdersRow, isPaid: boolean): void {
+	static setIsPaid(row: Partial<OrdersRow>, isPaid: OrdersRow[3]): void {
 		row[3] = isPaid;
 	}
 
-	static getOrderedAtEpoch(row: OrdersRow): number {
+	static getOrderedAtEpoch(row: OrdersRow): OrdersRow[4];
+	static getOrderedAtEpoch(row: Partial<OrdersRow>): OrdersRow[4] | undefined;
+	static getOrderedAtEpoch(row: Partial<OrdersRow>): OrdersRow[4] | undefined {
 		return row[4];
 	}
 
-	static setOrderedAtEpoch(row: OrdersRow, orderedAtEpoch: number): void {
+	static setOrderedAtEpoch(row: Partial<OrdersRow>, orderedAtEpoch: OrdersRow[4]): void {
 		row[4] = orderedAtEpoch;
 	}
 }

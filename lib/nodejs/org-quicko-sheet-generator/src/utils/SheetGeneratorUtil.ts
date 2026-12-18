@@ -7,6 +7,8 @@ import { ListGeneratorUtil } from "./ListGeneratorUtil";
 import { SchemaRefResolverUtil } from "./SchemaRefResolverUtil";
 import { TableGeneratorUtil } from "./TableGeneratorUtil";
 
+export type GeneratedDefinition = { schema: JsonSchema; isCommon?: boolean };
+
 export class SheetGeneratorUtil {
 	/**
 	 * Writes the zod bean of a sheet and of each of its blocks, and the util class that has an add
@@ -16,9 +18,9 @@ export class SheetGeneratorUtil {
 	 * @param sheetsDir - The directory for all generated sheets
 	 * @param tablesDir - The directory for all generated tables
 	 * @param listsDir - The directory for all generated lists
-	 * @param definitions - Block definitions already written for this workbook, by generated class name.
+	 * @param definitions - Block definitions already written for this directory, by generated class name.
 	 */
-	public static generate(rootSchema: JsonSchema, sheet: JsonSchema, sheetsDir: string, tablesDir: string, listsDir: string, definitions = new Map<string, JsonSchema>()): void {
+	public static generate(rootSchema: JsonSchema, sheet: JsonSchema, sheetsDir: string, tablesDir: string, listsDir: string, definitions = new Map<string, GeneratedDefinition>()) {
 		const sheetSchema = SchemaRefResolverUtil.resolveIfRef(sheet, rootSchema)!;
 
 		const blocksSchema = SchemaRefResolverUtil.resolveIfRef(sheetSchema.properties?.blocks, rootSchema);
@@ -37,11 +39,13 @@ export class SheetGeneratorUtil {
 		}
 
 		const sheetName = GeneratorUtil.getFirstEnum(sheetSchema, "name");
-		const sheetClassName = GeneratorUtil.className(sheetName, "Sheet");
+		const workbookName = GeneratorUtil.getFirstEnum(rootSchema, "name");
+		const sheetSource = definitions.has(GeneratorUtil.className(sheetName, "Sheet")) ? `${workbookName}_${sheetName}` : sheetName;
+		const sheetClassName = GeneratorUtil.className(sheetSource, "Sheet");
+		if (definitions.has(sheetClassName)) throw new Error(`Duplicate generated sheet "${sheetClassName}".`);
+		definitions.set(sheetClassName, { schema: sheetSchema });
 
 		const blocks = blockOneOf.map((block: JsonSchema) => {
-			// A block that is a reference is used by more than one sheet
-			const isCommon = Boolean(block.$ref);
 			const blockSchema = SchemaRefResolverUtil.resolveIfRef(block, rootSchema)!;
 			const name = GeneratorUtil.getFirstEnum(blockSchema, "name");
 			const isList = GeneratorUtil.getFirstEnum(blockSchema, "@entity") === "list";
@@ -49,19 +53,23 @@ export class SheetGeneratorUtil {
 			let sourceName = name;
 			let className = GeneratorUtil.className(name, suffix);
 			// Keep the JSON name and accessors stable. Only disambiguate generated files and types.
-			if (definitions.has(className) && !isDeepStrictEqual(definitions.get(className), blockSchema)) {
-				sourceName = `${sheetName}_${name}`;
+			if (definitions.has(className) && !isDeepStrictEqual(definitions.get(className)?.schema, blockSchema)) {
+				sourceName = `${sheetSource}_${name}`;
 				className = GeneratorUtil.className(sourceName, suffix);
 				if (definitions.has(className)) {
 					throw new Error(`Duplicate generated block class "${className}" in sheet "${sheetName}".`);
 				}
 			}
-			definitions.set(className, blockSchema);
-
-			if (isList) {
-				ListGeneratorUtil.generate(blockSchema, name, listsDir, isCommon, sourceName);
-			} else {
-				TableGeneratorUtil.generate(blockSchema, name, tablesDir, isCommon, sourceName);
+			// A reference and an inline definition can point to the same generated block.
+			const existing = definitions.get(className);
+			const isCommon = existing?.isCommon ?? Boolean(block.$ref);
+			if (!existing) {
+				definitions.set(className, { schema: blockSchema, isCommon });
+				if (isList) {
+					ListGeneratorUtil.generate(blockSchema, name, listsDir, isCommon, sourceName);
+				} else {
+					TableGeneratorUtil.generate(blockSchema, name, tablesDir, isCommon, sourceName);
+				}
 			}
 
 			const importDir = `${isList ? "lists" : "tables"}${isCommon ? "/common" : ""}`;
@@ -115,6 +123,7 @@ ${accessors}
 }
 `;
 
-		FileUtil.write(path.join(sheetsDir, GeneratorUtil.toKebabCase(sheetName), `${sheetClassName}.ts`), content);
+		FileUtil.write(path.join(sheetsDir, GeneratorUtil.toKebabCase(sheetSource), `${sheetClassName}.ts`), content);
+		return { name: sheetName, sourceName: sheetSource, className: sheetClassName, methodName: GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(sheetName)) };
 	}
 }

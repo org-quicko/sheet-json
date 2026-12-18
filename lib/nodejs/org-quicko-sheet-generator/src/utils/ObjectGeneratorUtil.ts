@@ -1,9 +1,10 @@
+import { tmpdir } from "node:os";
 import fs from "fs";
 import path from "path";
 import { JsonSchema } from "../beans/JsonSchema";
 import { FileUtil } from "./FileUtil";
 import { GeneratorUtil } from "./GeneratorUtil";
-import { SheetGeneratorUtil } from "./SheetGeneratorUtil";
+import { type GeneratedDefinition, SheetGeneratorUtil } from "./SheetGeneratorUtil";
 import { WorkbookGeneratorUtil } from "./WorkbookGeneratorUtil";
 
 // --- Core Code-Generation Logic -----------------------------
@@ -20,7 +21,41 @@ export class ObjectGeneratorUtil {
 	 * @param outputDir - The directory to output the generated files to.
 	 */
 	public static generate(schema: JsonSchema, outputDir: string): void {
-		// Create output folders if needed
+		this.stage(outputDir, (dir) => this.writeWorkbook(schema, dir, new Map()));
+	}
+
+	/** Keep input subdirectories separate and publish only a complete tree. */
+	public static generateDirectory(inputDir: string, outputDir: string): void {
+		const visit = (input: string, output: string) => {
+			const definitions = new Map<string, GeneratedDefinition>();
+			const entries = fs.readdirSync(input, { withFileTypes: true });
+			for (const entry of entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
+				const file = path.join(input, entry.name);
+				if (entry.isDirectory()) {
+					visit(file, path.join(output, entry.name));
+				} else if (entry.isFile() && entry.name.endsWith(".json")) {
+					try {
+						this.writeWorkbook(JSON.parse(fs.readFileSync(file, "utf8")), output, definitions);
+					} catch (error) {
+						throw new Error(`${file}: ${error instanceof Error ? error.message : error}`, { cause: error });
+					}
+				}
+			}
+		};
+		this.stage(outputDir, (dir) => visit(inputDir, dir));
+	}
+
+	private static stage(outputDir: string, write: (dir: string) => void): void {
+		const staging = fs.mkdtempSync(path.join(tmpdir(), "sheet-generator-"));
+		try {
+			write(staging);
+			fs.cpSync(staging, outputDir, { recursive: true });
+		} finally {
+			fs.rmSync(staging, { recursive: true, force: true });
+		}
+	}
+
+	private static writeWorkbook(schema: JsonSchema, outputDir: string, definitions: Map<string, GeneratedDefinition>): void {
 		const baseDir = outputDir;
 		const workbookDir = path.join(baseDir, "workbook");
 		const sheetsDir = path.join(baseDir, "sheets");
@@ -39,10 +74,13 @@ export class ObjectGeneratorUtil {
 		// Handle multiple sheet types if items is oneOf
 		const sheetSchemas = sheetsSchema.items.oneOf || [sheetsSchema.items];
 
-		WorkbookGeneratorUtil.generate(schema, sheetSchemas, workbookDir);
-
-		const definitions = new Map<string, JsonSchema>();
-		sheetSchemas.forEach((sheetSchema: JsonSchema) => SheetGeneratorUtil.generate(schema, sheetSchema, sheetsDir, tablesDir, listsDir, definitions));
+		const workbook = GeneratorUtil.className(GeneratorUtil.getFirstEnum(schema, "name"), "Workbook");
+		if (definitions.has(workbook)) throw new Error(`Duplicate workbook "${workbook}".`);
+		definitions.set(workbook, { schema });
+		const sheets = sheetSchemas.map((sheet: JsonSchema) =>
+			SheetGeneratorUtil.generate(schema, sheet, sheetsDir, tablesDir, listsDir, definitions),
+		);
+		WorkbookGeneratorUtil.generate(schema, sheets, workbookDir);
 
 		// Generate index file
 		this.generateIndexFile(baseDir, [

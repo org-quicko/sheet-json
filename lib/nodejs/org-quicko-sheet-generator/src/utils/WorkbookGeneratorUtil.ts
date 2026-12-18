@@ -2,27 +2,21 @@ import path from "path";
 import { JsonSchema } from "../beans/JsonSchema";
 import { FileUtil } from "./FileUtil";
 import { GeneratorUtil } from "./GeneratorUtil";
-import { SchemaRefResolverUtil } from "./SchemaRefResolverUtil";
 
 export class WorkbookGeneratorUtil {
 	/**
 	 * Writes the zod bean of a workbook, and the util class that has an add method and a get
 	 * method for each sheet.
 	 * @param schema - The JSON Schema of the workbook
-	 * @param sheetSchemas - The JSON Schema of each sheet, or a reference to it
+	 * @param sheets - The original names and generated symbols of the sheets
 	 * @param workbookDir - The directory for the generated workbook
 	 */
-	public static generate(schema: JsonSchema, sheetSchemas: JsonSchema[], workbookDir: string): void {
+	public static generate(schema: JsonSchema, sheets: { name: string; sourceName: string; className: string; methodName: string }[], workbookDir: string): void {
 		const workbookName = GeneratorUtil.getFirstEnum(schema, "name");
 		const workbookClassName = GeneratorUtil.className(workbookName, "Workbook");
 
-		const sheets = sheetSchemas.map((sheetSchema) => {
-			const name = GeneratorUtil.getFirstEnum(SchemaRefResolverUtil.resolveIfRef(sheetSchema, schema)!, "name");
-			return { name, className: GeneratorUtil.className(name, "Sheet"), methodName: GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(name)) };
-		});
-
 		const imports = sheets
-			.map((sheet) => `import { ${sheet.className}, ${sheet.className}Util } from "../sheets/${GeneratorUtil.toKebabCase(sheet.name)}/${sheet.className}";`)
+			.map((sheet) => `import { ${sheet.className}, ${sheet.className}Util } from "../sheets/${GeneratorUtil.toKebabCase(sheet.sourceName)}/${sheet.className}";`)
 			.join("\n");
 
 		const accessors = sheets

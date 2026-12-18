@@ -16,67 +16,19 @@ schemaToObjectProgram
     .version('1.0.0')
     .requiredOption('-i, --input <path>', 'Input schema file or directory')
     .requiredOption('-o, --output <path>', 'Output directory for generated TypeScript files')
-    .action(async (options) => {
+    .action((options) => {
+        const input = path.resolve(options.input);
+        const output = path.resolve(options.output);
         try {
-            const inputPath = path.resolve(options.input);
-            const outputDir = path.resolve(options.output);
-
-            // Check if input exists
-            if (!fs.existsSync(inputPath)) {
-                console.error(`Error: Input path "${inputPath}" does not exist.`);
-                process.exit(1);
+            if (fs.statSync(input).isDirectory()) {
+                ObjectGeneratorUtil.generateDirectory(input, output);
+            } else {
+                ObjectGeneratorUtil.generate(JSON.parse(fs.readFileSync(input, "utf8")), output);
             }
-
-            // Create output directory if needed
-            if (!fs.existsSync(outputDir)) {
-                fs.mkdirSync(outputDir, { recursive: true });
-            }
-            const processFile = (inputFile: string, relativeOutputPath: string) => {
-              if (!inputFile.endsWith('.json')) { // Assuming .schema.json, but could also be just .json
-                  console.error(`Error: Input file ${inputFile} must be a JSON file (.json)`);
-                  return; // Skip non-JSON files
-              }
-
-              try {
-                // Read and parse schema file
-                const schemaContent = fs.readFileSync(inputFile, 'utf-8');
-                const schema = JSON.parse(schemaContent);
-
-                // Generate TypeScript code from schema
-                // Pass the relative output path to the generator
-                ObjectGeneratorUtil.generate(schema, path.join(outputDir, relativeOutputPath));
-
-                console.log(`TypeScript code generated successfully for: ${inputFile} in ${path.join(outputDir, relativeOutputPath)}`);
-
-              } catch (error: Error | any) { 
-                console.error(`Error during TypeScript code generation for ${inputFile}:`, error.message || error); // more robust error message
-                // Don't exit; continue with other files.
-              }
-          };
-
-
-          if (fs.lstatSync(inputPath).isDirectory()) {
-              const processDirectory = (directory: string, relativePath: string = "") => {
-                    fs.readdirSync(directory).forEach((file) => {
-                        const fullPath = path.join(directory, file);
-                        const stat = fs.lstatSync(fullPath)
-
-                        if(stat.isDirectory()){
-                            processDirectory(fullPath, path.join(relativePath, file))
-                        } else if (stat.isFile()){
-                            processFile(fullPath, relativePath)
-                        }
-                    })
-              }
-              processDirectory(inputPath)
-          } else {
-            processFile(inputPath, "")
-          }
         } catch (error) {
-            console.error('Error during TypeScript code generation:', error);
-            process.exit(1);
+            console.error(`Generation failed for ${input}: ${error instanceof Error ? error.message : error}`);
+            process.exitCode = 1;
         }
     });
 
-// Parse CLI arguments
 schemaToObjectProgram.parse(process.argv);

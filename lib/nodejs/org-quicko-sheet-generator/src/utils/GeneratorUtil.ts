@@ -187,7 +187,9 @@ export class GeneratorUtil {
 			case "object":
 				return "JSONObject";
 			case "array":
-				return "JSONArray";
+				return field.items && !Array.isArray(field.items) && typeof field.items === "object"
+					? `z.array(${this.getZodType(field.items)})`
+					: "JSONArray";
 			default:
 				return "JSONValue";
 		}

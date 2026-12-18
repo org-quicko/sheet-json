@@ -22,11 +22,11 @@ export class OrdersTableUtil {
 		return TableUtil.getRow(table, index);
 	}
 
-	static addRow(table: OrdersTable, row: OrdersRow): void {
-		TableUtil.addRow(table, row);
+	static addRow(table: OrdersTable, row: Partial<OrdersRow>): void {
+		TableUtil.addRow(table, OrdersRow.parse(row));
 	}
 
-	static replaceRow(table: OrdersTable, index: number, row: OrdersRow): void {
-		TableUtil.replaceRow(table, index, row);
+	static replaceRow(table: OrdersTable, index: number, row: Partial<OrdersRow>): void {
+		TableUtil.replaceRow(table, index, OrdersRow.parse(row));
 	}
 }

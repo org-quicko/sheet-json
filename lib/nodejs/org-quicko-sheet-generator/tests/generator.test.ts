@@ -155,6 +155,62 @@ describe("ObjectGeneratorUtil", () => {
 		expect(RulesTable.parse({ ...table, rows: null })).toEqual({ ...table, rows: [] });
 	});
 
+	function generateDirectory(...schemas: Record<string, any>[]) {
+		const input = path.join(workDir, "input");
+		fs.mkdirSync(input);
+		schemas.forEach((schema, index) => fs.writeFileSync(path.join(input, `${index}.json`), JSON.stringify(schema)));
+		ObjectGeneratorUtil.generateDirectory(input, workDir);
+	}
+
+	it("keeps workbook definitions separate when a directory contains conflicting sheets", async () => {
+		const first = tableSchema({ status: { type: "string" } });
+		const second = tableSchema({ amount: { type: "number" } });
+		second.properties.name.enum = ["sales_workbook"];
+		generateDirectory(first, second);
+		const { RulesWorkbookUtil, SalesWorkbookUtil } = await import(path.join(workDir, "index.ts"));
+		expect(RulesWorkbookUtil.create().sheets[0].blocks[0].header).toEqual(["status"]);
+		expect(SalesWorkbookUtil.create().sheets[0].blocks[0].header).toEqual(["amount"]);
+	});
+
+	it("shares the same table when one workbook uses a reference and another defines it inline", async () => {
+		const first = tableSchema({ id: { type: "number" } });
+		const second = structuredClone(first);
+		second.properties.name.enum = ["sales_workbook"];
+		const blocks = second.properties.sheets.items.oneOf[0].properties.blocks.items.oneOf;
+		second.definitions = { table: blocks[0] };
+		blocks[0] = { $ref: "#/definitions/table" };
+		generateDirectory(first, second);
+		const { RulesWorkbookUtil, SalesWorkbookUtil } = await import(path.join(workDir, "index.ts"));
+		expect(RulesWorkbookUtil.create().sheets).toEqual(SalesWorkbookUtil.create().sheets);
+		expect(fs.readdirSync(path.join(workDir, "tables"), { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith("RulesTable.ts"))).toHaveLength(1);
+	});
+
+	it("leaves existing output intact when a batch fails", () => {
+		const existing = path.join(workDir, "index.ts");
+		fs.writeFileSync(existing, "previous");
+		const invalid = listSchema({ headers: { type: "object" } });
+		invalid.properties.name.enum = ["invalid_workbook"];
+		expect(() => generateDirectory(tableSchema({ id: { type: "number" } }), invalid)).toThrow(/headers/);
+		expect(fs.readFileSync(existing, "utf8")).toBe("previous");
+		expect(fs.existsSync(path.join(workDir, "workbook"))).toBe(false);
+	});
+
+	it("validates array elements in table cells", async () => {
+		const { RulesRow } = await generate(tableSchema({ tags: { type: "array", items: { type: "string", minLength: 2 } } }));
+		expect(RulesRow.parse([["ab"]])).toEqual([["ab"]]);
+		for (const value of [3, "a", null]) expect(RulesRow.safeParse([[value]]).success).toBe(false);
+	});
+
+	it("rejects incomplete rows before adding or replacing them", async () => {
+		const { OrdersTableUtil, OrdersRowUtil } = await generateOrders();
+		const table = OrdersTableUtil.create();
+		const row = OrdersRowUtil.create();
+		expect(() => OrdersTableUtil.addRow(table, row)).toThrow();
+		OrdersTableUtil.addRow(table, ["id", 2, true]);
+		expect(() => OrdersTableUtil.replaceRow(table, 0, row)).toThrow();
+		expect(table.rows).toEqual([["id", 2, true]]);
+	});
+
 	function generateOrders(): Promise<Record<string, any>> {
 		return generate(JsonToSchemaGeneratorUtil.generate(ORDERS_JSON as any));
 	}
@@ -427,6 +483,11 @@ const table = OrdersSheetUtil.getOrdersTable(sheet)!;
 const row: OrdersRow = OrdersTableUtil.getRow(table, 0);
 TableUtil.addRow(table, ["ORD-2", 10, false]);
 
+const draft = OrdersRowUtil.create();
+// @ts-expect-error An empty row has no order ID yet.
+const missing: string = OrdersRowUtil.getOrderId(draft);
+OrdersRowUtil.setAmount(draft, 10);
+OrdersTableUtil.addRow(table, draft);
 export const orderId: string = OrdersRowUtil.getOrderId(row);
 export const amount: number = OrdersRowUtil.getAmount(row);
 export const isPaid: boolean = OrdersRowUtil.getIsPaid(row);

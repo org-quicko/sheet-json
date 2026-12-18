@@ -92,3 +92,6 @@ json-to-schema --input <path-to-json-file-or-directory> --output <path-to-output
 ```bash
 schema-to-objects --input <path-to-schema-file-or-directory> --output <path-to-output-directory>
 ```
+When workbooks in one input directory use the same sheet name, the generator adds the workbook name to subsequent sheet types. The JSON names stay the same. Generate related schemas in one directory run. If a schema fails, the command exits with a nonzero status and leaves the previous output unchanged.
+
+A generated row factory returns a partial row. Fill its cells with the generated setters. The generated table methods validate the row before adding it or replacing an existing row. An invalid row leaves the table unchanged.
