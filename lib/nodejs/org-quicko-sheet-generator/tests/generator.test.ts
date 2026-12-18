@@ -134,6 +134,27 @@ describe("ObjectGeneratorUtil", () => {
 		return import(path.join(workDir, "index.ts"));
 	}
 
+	it("keeps different dividend columns in each sheet with the same table name", async () => {
+		const sheets = ["stock_sheet", "mutual_fund_sheet"].map((name, index) => ({
+			name, "@entity": "sheet",
+			blocks: [{ name: "dividend_table", "@entity": "table", header: index ? ["amount"] : ["per_share", "amount"], rows: index ? [[10]] : [[2, 10]] }],
+		}));
+		const data = { name: "tradebook_workbook", "@entity": "workbook", sheets };
+		const { TradebookWorkbook } = await generate(JsonToSchemaGeneratorUtil.generate(data as any));
+		expect(TradebookWorkbook.parse(data)).toEqual(data);
+		sheets[0].blocks = sheets[1].blocks;
+		expect(TradebookWorkbook.safeParse(data).success).toBe(false);
+	});
+
+	it("reads a generated table with a numeric header and omitted rows", async () => {
+		const schema = tableSchema({ year: { type: "number" } });
+		blockSchema(schema, "rules_table").properties.header.items = [{ type: "number", enum: [2025] }];
+		const { RulesTable } = await generate(schema);
+		const table = { "@entity": "table", name: "rules_table", header: [2025] };
+		expect(RulesTable.parse(table)).toEqual({ ...table, rows: [] });
+		expect(RulesTable.parse({ ...table, rows: null })).toEqual({ ...table, rows: [] });
+	});
+
 	function generateOrders(): Promise<Record<string, any>> {
 		return generate(JsonToSchemaGeneratorUtil.generate(ORDERS_JSON as any));
 	}

@@ -53,6 +53,7 @@ export class ListUtil {
 	 * @param item - The item to add.
 	 */
 	static addItem<L extends List>(list: L, item: L["items"][number]): void {
+		Item.parse(item);
 		list.items.push(item);
 	}
 
@@ -62,6 +63,7 @@ export class ListUtil {
 	 * @param items - The items to add.
 	 */
 	static addItems<L extends List>(list: L, items: L["items"]): void {
+		for (const item of items) Item.parse(item);
 		list.items.push(...items);
 	}
 
@@ -72,6 +74,7 @@ export class ListUtil {
 	 * @param item - The new item.
 	 */
 	static replaceItem<L extends List>(list: L, item: L["items"][number]): void {
+		Item.parse(item);
 		const index = list.items.findIndex((current) => ItemUtil.getKey(current) === ItemUtil.getKey(item));
 		if (index !== -1) {
 			list.items[index] = item;

@@ -26,9 +26,9 @@ import { Row } from "./Row";
 export const Table = BaseObject.extend({
 	"@entity": z.literal("table"),
 	/** The column names. */
-	header: z.array(z.string()),
+	header: z.array(z.union([z.string(), z.number()])),
 	/** The records. Each row has one cell for each column name. */
-	rows: z.array(Row),
+	rows: z.array(Row).nullish().transform((rows) => rows ?? []),
 });
 
 /** A block of records that have the same columns. */

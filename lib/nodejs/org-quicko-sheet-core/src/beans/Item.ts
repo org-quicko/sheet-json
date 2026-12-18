@@ -23,7 +23,9 @@ export type ItemValue = z.infer<typeof ItemValue>;
  * Item.safeParse({ address: { city: "Pune" } }).success; // => false
  * ```
  */
-export const Item = z.record(z.string(), ItemValue);
+export const Item = z.record(z.string(), ItemValue).refine((item) => Object.keys(item).length === 1, {
+	message: "An item must have exactly one key-value pair",
+});
 
 /** One named value of a list, as an object with one key: `{ "currency": "INR" }`. */
 export type Item = z.infer<typeof Item>;

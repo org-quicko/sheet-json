@@ -41,7 +41,8 @@ export class ObjectGeneratorUtil {
 
 		WorkbookGeneratorUtil.generate(schema, sheetSchemas, workbookDir);
 
-		sheetSchemas.forEach((sheetSchema: JsonSchema) => SheetGeneratorUtil.generate(schema, sheetSchema, sheetsDir, tablesDir, listsDir));
+		const definitions = new Map<string, JsonSchema>();
+		sheetSchemas.forEach((sheetSchema: JsonSchema) => SheetGeneratorUtil.generate(schema, sheetSchema, sheetsDir, tablesDir, listsDir, definitions));
 
 		// Generate index file
 		this.generateIndexFile(baseDir, [

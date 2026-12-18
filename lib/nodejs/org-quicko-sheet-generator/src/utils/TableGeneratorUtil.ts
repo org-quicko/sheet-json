@@ -11,16 +11,17 @@ export class TableGeneratorUtil {
 	 * @param blockName - The name of the table
 	 * @param tablesDir - The directory for all generated tables
 	 * @param isCommon - True if more than one sheet uses the table
+	 * @param sourceName - The name for files and types when sheets define different blocks with the same name.
 	 */
-	public static generate(blockSchema: JsonSchema, blockName: string, tablesDir: string, isCommon: boolean) {
-		const tableName = GeneratorUtil.className(blockName, "Table");
+	public static generate(blockSchema: JsonSchema, blockName: string, tablesDir: string, isCommon: boolean, sourceName = blockName) {
+		const tableName = GeneratorUtil.className(sourceName, "Table");
 		const rowName = tableName.replace(/Table$/, "Row");
 
 		const headerItems = blockSchema.properties?.header?.items;
-		const header: string[] = Array.isArray(headerItems) ? headerItems.map((item) => item.enum?.[0]) : [];
+		const header: (string | number)[] = Array.isArray(headerItems) ? headerItems.map((item) => item.enum?.[0]) : [];
 		const columns: Record<string, any>[] = blockSchema.properties?.rows?.items?.items ?? [];
 
-		const tableDirectory = path.join(tablesDir, isCommon ? "common" : "", GeneratorUtil.toKebabCase(blockName));
+		const tableDirectory = path.join(tablesDir, isCommon ? "common" : "", GeneratorUtil.toKebabCase(sourceName));
 
 		const tableContent = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Table, TableUtil } from "@org-quicko/sheet";
 import { z } from "zod";
@@ -29,7 +30,7 @@ import { ${rowName} } from "./${rowName}";
 export const ${tableName} = Table.extend({
 	name: z.literal(${GeneratorUtil.literal(blockName)}),
 	header: z.tuple([${header.map((column) => `z.literal(${GeneratorUtil.literal(column)})`).join(", ")}]),
-	rows: z.array(${rowName}),
+	rows: z.array(${rowName}).nullish().transform((rows) => rows ?? []),
 });
 
 export type ${tableName} = z.infer<typeof ${tableName}>;
@@ -59,7 +60,7 @@ export class ${tableName}Util {
 
 		const gettersSetters = header
 			.map((column, index) => {
-				const camelCaseHeader = GeneratorUtil.toCamelCase(column);
+				const camelCaseHeader = GeneratorUtil.toCamelCase(String(column));
 				const validVarName = GeneratorUtil.variableName(camelCaseHeader);
 				const methodName = GeneratorUtil.capitalize(camelCaseHeader);
 				const type = GeneratorUtil.getTypeScriptType(columns[index]);

@@ -10,6 +10,16 @@ describe("ListUtil", () => {
         ListUtil.addItems(list, [ItemUtil.create("total", 2), ItemUtil.create("owner", null)]);
     });
 
+    it("rejects invalid items before changing the list", () => {
+        const before = structuredClone(list);
+        const invalid = { total: 3, owner: "me" };
+        expect(() => List.parse({ ...list, items: [{}] })).toThrow();
+        expect(() => ListUtil.addItem(list, {})).toThrow();
+        expect(() => ListUtil.addItems(list, [{ paid: false }, invalid])).toThrow();
+        expect(() => ListUtil.replaceItem(list, invalid)).toThrow();
+        expect(list).toEqual(before);
+    });
+
     it("creates a valid list with no items", () => {
         const empty = ListUtil.create("summary_list");
 

@@ -50,6 +50,21 @@ function toBuffer(rows: unknown[][]): Buffer {
 describe("WorkbookConverter", () => {
     const converter = new WorkbookConverter();
 
+    it("rejects a multi-key item instead of losing a value on export", () => {
+        const workbook = buildWorkbook();
+        (workbook.sheets[0].blocks[1] as List).items = [{ amount: 0, paid: false }];
+        expect(() => converter.toXlsx(workbook)).toThrow(/exactly one key-value pair/);
+    });
+
+    it("preserves numeric headers and their cells through JSON and XLSX", () => {
+        const workbook = buildWorkbook();
+        const table = workbook.sheets[0].blocks[0] as Table;
+        table.header = [2024, "region", 2025];
+        table.rows = [[10, "West", 20]];
+        const file = XLSX.write(converter.toXlsx(Workbook.parse(workbook)), { type: "buffer", bookType: "xlsx" });
+        expect(converter.toWorkbook(file).sheets[0].blocks[0]).toEqual(table);
+    });
+
     describe("toXlsx", () => {
         it("names the sheet after the last segment of the sheet name", () => {
             const xlsx = converter.toXlsx(buildWorkbook());

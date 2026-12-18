@@ -1,6 +1,6 @@
 import { ConverterException, DateUtil, JSONValue } from "@org-quicko/core";
 import * as XLSX from "xlsx";
-import { Block, ItemValue, List, Sheet, Table, Workbook } from "../beans";
+import { Block, Item, ItemValue, List, Sheet, Table, Workbook } from "../beans";
 
 /** One line of an XLSX sheet, as an array of raw cell values. */
 type Line = JSONValue[];
@@ -141,8 +141,8 @@ export class WorkbookConverter {
 		try {
 			// The header is the line after the name
 			const header = (lines[begin + 1] ?? [])
-				.filter((cell): cell is string => typeof cell === "string")
-				.map((cell) => cell.trim());
+				.filter((cell) => typeof cell === "string" || typeof cell === "number")
+				.map((cell) => typeof cell === "string" ? cell.trim() : cell);
 
 			const rows = lines.slice(begin + 2, end + 1).map((line) =>
 				header.map((columnName, index) => {
@@ -158,9 +158,9 @@ export class WorkbookConverter {
 	};
 
 	/** Converts the text of a table cell to epoch milliseconds if it is a date. Other text stays as it is. */
-	private parseTableText = (columnName: string, text: string): JSONValue => {
+	private parseTableText = (columnName: string | number, text: string): JSONValue => {
 		const trimmed = text.trim();
-		if (columnName.includes("epoch")) {
+		if (typeof columnName === "string" && columnName.includes("epoch")) {
 			return this.parseEpochText(text);
 		}
 		if (DateUtil.isValidDate(trimmed, "MM/dd/yyyy", WorkbookConverter.TIME_ZONE)) {
@@ -229,7 +229,7 @@ export class WorkbookConverter {
 
 		row += 1;
 		list.items.forEach((item) => {
-			const [key, value] = Object.entries(item)[0];
+			const [key, value] = Object.entries(Item.parse(item))[0];
 			// Epoch values are written as ISO dates
 			const cell = key.includes("epoch") && typeof value === "number" ? DateUtil.printDate(DateUtil.fromMillis(value), WorkbookConverter.TIME_ZONE) : value;
 
@@ -255,7 +255,7 @@ export class WorkbookConverter {
 		table.rows.forEach((data) => {
 			const convertedData = data.map((value, index) => {
 				// Epoch values are written as ISO dates
-				if (table.header[index]?.includes("epoch") && typeof value === "number") {
+				if (typeof table.header[index] === "string" && table.header[index].includes("epoch") && typeof value === "number") {
 					return DateUtil.printDate(DateUtil.fromMillis(value), WorkbookConverter.TIME_ZONE, "yyyy-MM-dd'T'HH:mm:ssXXX");
 				}
 				return value;

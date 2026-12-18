@@ -11,9 +11,10 @@ export class ListGeneratorUtil {
 	 * @param blockName - The name of the list
 	 * @param listsDir - The directory for all generated lists
 	 * @param isCommon - True if more than one sheet uses the list
+	 * @param sourceName - The name for files and types when sheets define different blocks with the same name.
 	 */
-	public static generate(blockSchema: JsonSchema, blockName: string, listsDir: string, isCommon: boolean) {
-		const listName = GeneratorUtil.className(blockName, "List");
+	public static generate(blockSchema: JsonSchema, blockName: string, listsDir: string, isCommon: boolean, sourceName = blockName) {
+		const listName = GeneratorUtil.className(sourceName, "List");
 
 		const properties: Record<string, any> = blockSchema.properties?.items?.items?.properties ?? {};
 		const keys = Object.keys(properties);
@@ -67,7 +68,7 @@ import { z } from "zod";
 
 ${body}`;
 
-		const listDirectory = path.join(listsDir, isCommon ? "common" : "", GeneratorUtil.toKebabCase(blockName));
+		const listDirectory = path.join(listsDir, isCommon ? "common" : "", GeneratorUtil.toKebabCase(sourceName));
 		FileUtil.write(path.join(listDirectory, `${listName}.ts`), content);
 	}
 }

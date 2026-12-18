@@ -132,7 +132,7 @@ export class JsonToSchemaGeneratorUtil {
 				"@entity": { type: "string", enum: ["table"] },
 				header: {
 					type: "array",
-					items: block.header?.map((h) => ({ type: "string", enum: [h] })) ?? [],
+					items: block.header?.map((h) => ({ type: typeof h, enum: [h] })) ?? [],
 					additionalItems: false,
 					minItems: headerSize,
 					maxItems: headerSize,

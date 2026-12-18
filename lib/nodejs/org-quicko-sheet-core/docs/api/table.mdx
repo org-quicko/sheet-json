@@ -27,16 +27,16 @@ A bean: a zod schema and a type with the same name. It extends [`BaseObject`](/a
   The name of the table.
 </ResponseField>
 
-<ResponseField name="metadata" type="JSONObject">
+<ResponseField name="metadata" type="JSONObject | null">
   Optional key-value annotations.
 </ResponseField>
 
-<ResponseField name="header" type="string[]" required>
+<ResponseField name="header" type="(string | number)[]" required>
   The column names.
 </ResponseField>
 
-<ResponseField name="rows" type="Row[]" required>
-  The rows.
+<ResponseField name="rows" type="Row[] | null">
+  If the input omits rows or sets them to `null`, parsing returns an empty array.
 </ResponseField>
 
 The bean does not examine the number of cells in a row. To validate the columns of one table, extend the bean:

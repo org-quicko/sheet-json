@@ -7,7 +7,7 @@ import { OrdersRow } from "./OrdersRow";
 export const OrdersTable = Table.extend({
 	name: z.literal("orders_table"),
 	header: z.tuple([z.literal("order_id"), z.literal("customer"), z.literal("amount"), z.literal("is_paid"), z.literal("ordered_at_epoch")]),
-	rows: z.array(OrdersRow),
+	rows: z.array(OrdersRow).nullish().transform((rows) => rows ?? []),
 });
 
 export type OrdersTable = z.infer<typeof OrdersTable>;

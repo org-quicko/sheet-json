@@ -14,7 +14,7 @@ export const BaseObject = CoreBaseObject.extend({
 	/** The name of the object. The utils find a sheet or a block by this name. */
 	name: z.string(),
 	/** Data about the object that is not part of its content, for example a pagination key. */
-	metadata: JSONObject.optional(),
+	metadata: JSONObject.nullish(),
 });
 
 /** The keys that each workbook, sheet and block has. */

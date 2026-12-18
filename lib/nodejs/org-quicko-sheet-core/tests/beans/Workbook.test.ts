@@ -67,11 +67,18 @@ describe("Workbook bean", () => {
         expect(issuePaths(json)).toEqual(["sheets.0.blocks.0.@entity"]);
     });
 
-    it("rejects a table without rows", () => {
+    it("reads a table without rows as empty and preserves null metadata", () => {
         const json = buildJson();
         delete json.sheets[0].blocks[0].rows;
 
-        expect(issuePaths(json)).toEqual(["sheets.0.blocks.0.rows"]);
+        json.metadata = null;
+        const parsed = Workbook.parse(json);
+        expect(parsed.metadata).toBeNull();
+        expect(parsed.sheets[0].blocks[0]).toMatchObject({ rows: [] });
+        json.sheets[0].blocks[0].rows = null;
+        expect(Workbook.parse(json)).toEqual(parsed);
+        json.sheets[0].blocks[0].rows = "invalid";
+        expect(Workbook.safeParse(json).success).toBe(false);
     });
 
     it("keeps the keys of the core base object and removes keys that it does not know", () => {
