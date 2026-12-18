@@ -25,13 +25,15 @@ export class GeneratorUtil {
 	}
 
 	/**
-	 * Converts a snake_case string to camelCase.
+	 * Converts a snake_case string to camelCase. Each character that is not a letter or a digit
+	 * separates two words, so "@entity" becomes "entity".
 	 * @param str - The snake_case string to convert
 	 * @returns The camelCase string
 	 */
 	public static toCamelCase(str: string): string {
 		return str
-			.split("_")
+			.split(/[^A-Za-z0-9]+/)
+			.filter(Boolean)
 			.map((word, index) => (index === 0 ? word : this.capitalize(word)))
 			.join("");
 	}

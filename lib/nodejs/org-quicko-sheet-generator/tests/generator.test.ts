@@ -278,6 +278,16 @@ describe("ObjectGeneratorUtil", () => {
 		expect([RulesRowUtil.getClass(row), RulesRowUtil.get1stPrice(row)]).toEqual(["B", 2]);
 	});
 
+	it("generates valid code for a column whose name has a character that an identifier cannot have", async () => {
+		const { RulesRowUtil } = await generate(tableSchema({ "@entity": { type: "string" }, "gst-rate": { type: "number" } }));
+		const row = ["plan", 5];
+
+		RulesRowUtil.setEntity(row, "order");
+		RulesRowUtil.setGstRate(row, 18);
+
+		expect([RulesRowUtil.getEntity(row), RulesRowUtil.getGstRate(row)]).toEqual(["order", 18]);
+	});
+
 	it("applies the type and the rules of each field", async () => {
 		const { RulesRow } = await generate(
 			tableSchema({
