@@ -79,7 +79,12 @@ export class ${tableName}Util {
 
 export type ${rowName} = z.infer<typeof ${rowName}>;
 
-export class ${rowName}Util {${gettersSetters}
+export class ${rowName}Util {
+	/** Creates an empty row. Set the cells with the set methods. */
+	static create(): ${rowName} {
+		return [] as unknown as ${rowName};
+	}
+${gettersSetters}
 }
 `;
 		const rowContent = `${GeneratorUtil.AUTO_GEN_COMMENT}${GeneratorUtil.coreImport(rowBody)}import { z } from "zod";

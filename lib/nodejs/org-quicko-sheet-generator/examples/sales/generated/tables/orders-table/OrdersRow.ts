@@ -13,6 +13,11 @@ export const OrdersRow = z.tuple([
 export type OrdersRow = z.infer<typeof OrdersRow>;
 
 export class OrdersRowUtil {
+	/** Creates an empty row. Set the cells with the set methods. */
+	static create(): OrdersRow {
+		return [] as unknown as OrdersRow;
+	}
+
 	static getOrderId(row: OrdersRow): string {
 		return row[0];
 	}

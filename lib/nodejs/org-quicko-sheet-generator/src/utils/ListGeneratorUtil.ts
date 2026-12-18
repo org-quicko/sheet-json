@@ -19,13 +19,10 @@ export class ListGeneratorUtil {
 		const properties: Record<string, any> = blockSchema.properties?.items?.items?.properties ?? {};
 		const keys = Object.keys(properties);
 
-		// The value of an item is a primitive. A key with no type accepts each primitive.
-		const structured = keys.find((key) => /JSONObject|JSONArray/.test(GeneratorUtil.getZodType(properties[key])));
-		if (structured) {
-			throw new Error(`The key "${structured}" of the list "${blockName}" has an object or an array as its value. The value of a list item must be a string, a number, a boolean or null.`);
-		}
-		const zodType = (key: string) => GeneratorUtil.getZodType(properties[key]).replace("JSONValue", "ItemValue");
-		const typeScriptType = (key: string) => GeneratorUtil.getTypeScriptType(properties[key]).replace("JSONValue", "ItemValue");
+		// The value of an item is a primitive or an array of primitives. A key with no type accepts each of them.
+		const types = new Map(keys.map((key) => [key, ListGeneratorUtil.valueTypes(properties[key], key, blockName)]));
+		const zodType = (key: string) => types.get(key)!.zod;
+		const typeScriptType = (key: string) => types.get(key)!.typeScript;
 
 		const items = keys.map((key) => `z.strictObject({ ${GeneratorUtil.propertyName(key)}: ${zodType(key)} })`);
 		const itemsType = items.length > 1 ? `z.union([\n\t\t${items.join(",\n\t\t")},\n\t])` : GeneratorUtil.oneOf("z.union(", items);
@@ -70,5 +67,45 @@ ${body}`;
 
 		const listDirectory = path.join(listsDir, isCommon ? "common" : "", GeneratorUtil.toKebabCase(sourceName));
 		FileUtil.write(path.join(listDirectory, `${listName}.ts`), content);
+	}
+
+	/**
+	 * Converts the JSON Schema of the value of a list key to a zod type and a TypeScript type.
+	 * @param field - The JSON Schema of the value
+	 * @param key - The key of the list item
+	 * @param blockName - The name of the list
+	 * @returns The source code of the two types
+	 * @throws Error if the value is an object, or an array that contains objects or arrays
+	 */
+	private static valueTypes(field: Record<string, any> | undefined, key: string, blockName: string): { zod: string; typeScript: string } {
+		const refuse = (): never => {
+			throw new Error(`The key "${key}" of the list "${blockName}" has a value that is not valid. The value of a list item must be a string, a number, a boolean, null, or an array of these.`);
+		};
+		const typesOf = (schema: Record<string, any> | undefined): string[] => [schema?.type].flat().filter((type) => type && type !== "null");
+
+		const valueTypes = typesOf(field);
+		if (valueTypes.includes("object")) {
+			refuse();
+		}
+		if (!valueTypes.includes("array")) {
+			return {
+				zod: GeneratorUtil.getZodType(field).replace("JSONValue", "ItemValue"),
+				typeScript: GeneratorUtil.getTypeScriptType(field).replace("JSONValue", "ItemValue"),
+			};
+		}
+
+		const elementTypes = typesOf(field!.items);
+		if (valueTypes.length > 1 || elementTypes.includes("object") || elementTypes.includes("array")) {
+			refuse();
+		}
+		// An array with no item type accepts each primitive
+		const typed = elementTypes.length > 0 || field!.items?.enum?.length;
+		const elementZod = typed ? GeneratorUtil.getZodType(field!.items) : "z.union([z.string(), z.number(), z.boolean(), z.null()])";
+		const elementType = typed ? GeneratorUtil.getTypeScriptType(field!.items) : "string | number | boolean | null";
+		const nullable = [field!.type].flat().includes("null");
+		return {
+			zod: `z.array(${elementZod})${nullable ? ".nullable()" : ""}`,
+			typeScript: `${elementType.includes(" | ") ? `(${elementType})` : elementType}[]${nullable ? " | null" : ""}`,
+		};
 	}
 }

@@ -95,9 +95,17 @@ describe("Workbook bean", () => {
         expect(issuePaths(json)).toEqual(["sheets.0.blocks.0.rows.0.0"]);
     });
 
+    it("accepts an array of primitives as the value of a list item", () => {
+        const json = buildJson();
+        json.sheets[0].blocks[1].items[1] = { owner: ["first", 2, true, null] };
+
+        expect(issuePaths(json)).toEqual([]);
+    });
+
     it.each([
         ["an object", { name: "first" }],
-        ["an array", ["first"]],
+        ["an array that contains an object", [{ name: "first" }]],
+        ["an array that contains an array", [["first"]]],
     ])("rejects %s as the value of a list item", (_kind, value) => {
         const json = buildJson();
         json.sheets[0].blocks[1].items[1] = { owner: value };

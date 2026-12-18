@@ -17,7 +17,7 @@ export class ItemUtil {
 	/**
 	 * Creates an item.
 	 * @param key - The key of the item.
-	 * @param value - The value of the item. It cannot be an object or an array.
+	 * @param value - The value of the item: a primitive or an array of primitives. It cannot be an object.
 	 * @returns The new item.
 	 */
 	static create(key: string, value: ItemValue): Item {

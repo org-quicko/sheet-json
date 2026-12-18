@@ -187,8 +187,31 @@ describe("ObjectGeneratorUtil", () => {
 		return schema;
 	}
 
-	it.each(["object", "array"])("refuses a list key whose value is an %s", async (type) => {
-		await expect(generate(listSchema({ address: { type } }))).rejects.toThrow(/"address".*"rules_list"/);
+	it.each([
+		["an object", { type: "object" }],
+		["an array of objects", { type: "array", items: { type: "object" } }],
+		["an array of arrays", { type: "array", items: { type: "array" } }],
+	])("refuses a list key whose value is %s", async (_kind, value) => {
+		await expect(generate(listSchema({ address: value }))).rejects.toThrow(/"address".*"rules_list"/);
+	});
+
+	it("accepts an array of the given type as the value of a list key", async () => {
+		const { RulesList, RulesListUtil } = await generate(listSchema({ languages: { type: "array", items: { type: "string" } } }));
+		const list = RulesListUtil.create();
+		RulesListUtil.addLanguages(list, ["en", "hi"]);
+
+		expect(RulesListUtil.valueOfLanguages(list)).toEqual(["en", "hi"]);
+		expect(issuePaths(RulesList, list)).toEqual([]);
+		expect(issuePaths(RulesList, { ...list, items: [{ languages: ["en", 2] }] })).toEqual(["items.0.languages.1"]);
+	});
+
+	it("accepts an array of primitives for a list key that is an array with no item type", async () => {
+		const { RulesList, RulesListUtil } = await generate(listSchema({ tags: { type: "array" } }));
+		const list = RulesListUtil.create();
+		RulesListUtil.addTags(list, ["first", 2, true, null]);
+
+		expect(issuePaths(RulesList, list)).toEqual([]);
+		expect(issuePaths(RulesList, { ...list, items: [{ tags: [{ text: "first" }] }] })).toEqual(["items.0.tags.0"]);
 	});
 
 	it("accepts only a primitive value for a list key that has no type", async () => {
@@ -332,6 +355,18 @@ describe("ObjectGeneratorUtil", () => {
 		RulesRowUtil.setGstRate(row, 18);
 
 		expect([RulesRowUtil.getEntity(row), RulesRowUtil.getGstRate(row)]).toEqual(["order", 18]);
+	});
+
+	it("creates an empty row that the set methods fill", async () => {
+		const { RulesRow, RulesRowUtil } = await generate(tableSchema({ code: { type: "string" }, price: { type: "number" } }));
+		const row = RulesRowUtil.create();
+
+		expect(row).toEqual([]);
+
+		RulesRowUtil.setCode(row, "A");
+		RulesRowUtil.setPrice(row, 2);
+
+		expect(RulesRow.parse(row)).toEqual(["A", 2]);
 	});
 
 	it("applies the type and the rules of each field", async () => {

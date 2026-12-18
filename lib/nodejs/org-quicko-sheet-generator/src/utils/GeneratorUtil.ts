@@ -147,13 +147,13 @@ export class GeneratorUtil {
 	}
 
 	/**
-	 * Writes the import of the JSON types of @org-quicko/core that the given source code uses.
+	 * Writes the import of the JSON types that the given source code uses. @org-quicko/sheet exports them again.
 	 * @param code - The source code that follows the import
 	 * @returns The import statement with a line break, or an empty string
 	 */
 	public static coreImport(code: string): string {
 		const names = ["JSONArray", "JSONObject", "JSONValue"].filter((name) => new RegExp(`\\b${name}\\b`).test(code));
-		return names.length ? `import { ${names.join(", ")} } from "@org-quicko/core";\n` : "";
+		return names.length ? `import { ${names.join(", ")} } from "@org-quicko/sheet";\n` : "";
 	}
 
 	/**

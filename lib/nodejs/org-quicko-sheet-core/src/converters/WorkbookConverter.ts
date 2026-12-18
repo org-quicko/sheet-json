@@ -16,7 +16,8 @@ type Line = JSONValue[];
  *   names make a table.
  * - Table: the line after the name is the header. The lines after the header are the rows.
  * - List: each line after the name is one item, with the key in the first cell and the value in
- *   the second cell.
+ *   the second cell. A value that is an array is written as text with a comma between its values,
+ *   and it is read back as text.
  *
  * Dates:
  *
@@ -230,8 +231,11 @@ export class WorkbookConverter {
 		row += 1;
 		list.items.forEach((item) => {
 			const [key, value] = Object.entries(Item.parse(item))[0];
-			// Epoch values are written as ISO dates
-			const cell = key.includes("epoch") && typeof value === "number" ? DateUtil.printDate(DateUtil.fromMillis(value), WorkbookConverter.TIME_ZONE) : value;
+			// Epoch values are written as ISO dates. An array is written as text, with a comma between its values.
+			let cell = key.includes("epoch") && typeof value === "number" ? DateUtil.printDate(DateUtil.fromMillis(value), WorkbookConverter.TIME_ZONE) : value;
+			if (Array.isArray(cell)) {
+				cell = cell.join(", ");
+			}
 
 			XLSX.utils.sheet_add_aoa(sheet, [[key, cell]], { origin: { r: row, c: 0 } });
 			row += 1;

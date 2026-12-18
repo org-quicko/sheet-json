@@ -77,7 +77,7 @@ Give each row one cell for each column of the header. Use `null` for an empty ce
 |---|---|---|---|
 | `items` | array of objects | Yes | One object for each named value |
 
-Write each item as an object with one key: `{ "currency": "INR" }`. The value is a string, a number, a boolean or `null`. An object or an array is not valid. The util classes read the first key of an item.
+Write each item as an object with one key: `{ "currency": "INR" }`. The value is a string, a number, a boolean, `null`, or an array of these. An object is not valid, and an array cannot contain an object or an array. The util classes read the first key of an item.
 
 ## Values
 

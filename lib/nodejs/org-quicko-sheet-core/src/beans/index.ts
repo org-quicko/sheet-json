@@ -1,3 +1,6 @@
+// The JSON types of a cell. Generated code imports them from this package, so a project needs
+// only one version of @org-quicko/core for them.
+export { JSONArray, JSONObject, JSONValue } from "@org-quicko/core";
 export * from "./BaseObject";
 export * from "./Block";
 export * from "./Item";

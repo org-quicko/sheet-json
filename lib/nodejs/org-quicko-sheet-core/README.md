@@ -57,7 +57,7 @@ Version 3 replaces the `class-transformer` and `class-validator` classes with zo
 | `new Item(key, value)`, `item.getKey()`, `item.getValue()` | `ItemUtil.create(key, value)`, `ItemUtil.getKey(item)`, `ItemUtil.getValue(item)` |
 | `getName()`, `getEntity()`, `getMetadata()` | The `name`, `@entity` and `metadata` properties |
 
-The value of an item is now a primitive (`ItemValue`): a string, a number, a boolean, `null` or `undefined`. `Item` rejects an object or an array as a value.
+The value of an item is now an `ItemValue`: a string, a number, a boolean, `null`, `undefined`, or an array of strings, numbers, booleans and `null`. `Item` rejects an object as a value, and an array that contains an object or an array.
 | `Workbook.fromXlsx(buffer)`, `Workbook.toXlsx(workbook)` | `WorkbookUtil.fromXlsx(buffer)`, `WorkbookUtil.toXlsx(workbook)` |
 
 `reflect-metadata` and the `experimentalDecorators` and `emitDecoratorMetadata` compiler options are not necessary. A row is an array and a column is an array with the column name first, in place of the `Row` and `Column` classes.
