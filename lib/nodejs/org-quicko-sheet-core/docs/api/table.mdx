@@ -9,7 +9,7 @@ A table is a block of repeating records. It has column names in `header` and one
 ## Import
 
 ```ts
-import { Row, Table, TableUtil } from '@org-quicko/sheet';
+import { Column, ColumnUtil, Row, Table, TableUtil } from '@org-quicko/sheet';
 import { JSONValue } from '@org-quicko/core';
 ```
 
@@ -51,6 +51,15 @@ const OrdersTable = Table.extend({ name: z.literal('orders_table'), rows: z.arra
 The generator writes such beans for you. See [Serialization](/concepts/serialization#generated-beans-for-one-workbook).
 
 ---
+
+## `Column`
+
+A column contains its header followed by the cells in row order. Use `ColumnUtil.getColumnHeader` to read the header as text. An empty column returns an empty string.
+
+```ts
+const column = Column.parse([2025, 10, null]);
+ColumnUtil.getColumnHeader(column); // "2025"
+```
 
 ## `Row`
 
@@ -169,7 +178,7 @@ Throws a `RangeError` if the index is out of bounds.
 ### `getColumns(table)`
 
 ```ts
-static getColumns(table: Table): JSONValue[][]
+static getColumns(table: Table): Column[]
 ```
 
 Gets all columns of the table.

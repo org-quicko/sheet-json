@@ -3,6 +3,7 @@
 export { JSONArray, JSONObject, JSONValue } from "@org-quicko/core";
 export * from "./BaseObject";
 export * from "./Block";
+export * from "./Column";
 export * from "./Item";
 export * from "./List";
 export * from "./Row";

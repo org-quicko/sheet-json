@@ -52,6 +52,7 @@ Version 3 replaces the `class-transformer` and `class-validator` classes with zo
 | `new Workbook()`, `new Table()` on a class with `@Reflect.metadata('name', ...)` | `WorkbookUtil.create(name)`, `TableUtil.create(name)` |
 | `workbook.getSheet(name)`, `addSheet(sheet)`, `replaceSheet(sheet)`, `removeSheet(name)` | `WorkbookUtil.getSheet(workbook, name)`, `addSheet(workbook, sheet)`, `replaceSheet(workbook, sheet)`, `removeSheet(workbook, name)` |
 | `sheet.getBlock(name)`, `addBlock(block)`, `replaceBlock(block)`, `removeBlock(name)` | `SheetUtil.getBlock(sheet, name)`, `addBlock(sheet, block)`, `replaceBlock(sheet, block)`, `removeBlock(sheet, name)` |
+| `column.getColumnHeader()` | `ColumnUtil.getColumnHeader(column)` |
 | `table.getRow(i)`, `addRow(row)`, `replaceRow(i, row)`, `removeRow(i)`, `getColumns()` | `TableUtil.getRow(table, i)`, `addRow(table, row)`, `replaceRow(table, i, row)`, `removeRow(table, i)`, `getColumns(table)` |
 | `list.getItem(key)`, `addItem(item)`, `replaceItem(item)`, `removeItem(key)` | `ListUtil.getItem(list, key)`, `addItem(list, item)`, `replaceItem(list, item)`, `removeItem(list, key)` |
 | `new Item(key, value)`, `item.getKey()`, `item.getValue()` | `ItemUtil.create(key, value)`, `ItemUtil.getKey(item)`, `ItemUtil.getValue(item)` |
