@@ -5,6 +5,16 @@ import { settingsListJson, SettingsList } from '../fixtures';
 describe('ListUtils', () => {
   const list = () => SettingsList.parse(settingsListJson());
 
+  it('keeps the list unchanged when a write includes an invalid item', () => {
+    const target = list();
+    const before = structuredClone(target.items);
+    const invalid = { currency: 'USD', amount: 1 };
+    expect(() => ListUtils.addItem(target, {})).toThrow();
+    expect(() => ListUtils.addItems(target, [{ region: 'south' }, invalid])).toThrow();
+    expect(() => ListUtils.replaceItem(target, invalid)).toThrow();
+    expect(target.items).toEqual(before);
+  });
+
   it('returns null for a different case or a missing key', () => {
     const missing = ListUtils.getItem(list(), 'CURRENCY');
     expect(missing).toBeNull();

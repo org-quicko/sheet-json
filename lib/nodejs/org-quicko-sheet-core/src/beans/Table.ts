@@ -10,7 +10,7 @@ import { Row } from './Row';
  */
 export const Table = BaseObject.extend({
   '@entity': z.literal('table'),
-  header: z.array(z.string()),
+  header: z.array(z.union([z.string(), z.number()])),
   rows: z.array(Row),
 });
 

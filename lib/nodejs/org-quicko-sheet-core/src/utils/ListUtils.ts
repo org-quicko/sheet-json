@@ -1,4 +1,4 @@
-import type { Item } from '../beans/Item';
+import { Item } from '../beans/Item';
 import type { List } from '../beans/List';
 
 type MatchingItem<I, K extends string> = I extends Item ? K extends keyof I ? I : never : never;
@@ -16,10 +16,12 @@ export const ListUtils = {
   getItem,
 
   addItem(list: List, item: Item): void {
+    Item.parse(item);
     list.items.push(item);
   },
 
   addItems(list: List, items: Item[]): void {
+    for (const item of items) Item.parse(item);
     for (let i = 0, count = items.length; i < count; i++) list.items.push(items[i]);
   },
 
@@ -27,7 +29,7 @@ export const ListUtils = {
    * Replaces the first item with the exact key. If there is no such item, the list stays the same.
    */
   replaceItem(list: List, item: Item): void {
-    const [key] = Object.keys(item);
+    const [key] = Object.keys(Item.parse(item));
     const index = list.items.findIndex((current) => Object.hasOwn(current, key));
     if (index !== -1) list.items[index] = item;
   },

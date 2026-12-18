@@ -8,10 +8,11 @@ describe('Item', () => {
     expect(list.items).toEqual(items);
   });
 
-  it('accepts empty records and preserves multiple entries', () => {
-    const input = { currency: 'INR', amount: 10 };
-    expect(Item.parse({})).toEqual({});
-    expect(Item.parse(input)).toEqual(input);
+  it('rejects lists with empty or multi-key items', () => {
+    for (const item of [{}, { currency: 'INR', amount: 10 }]) {
+      expect(Item.safeParse(item).success).toBe(false);
+      expect(List.safeParse({ '@entity': 'list', name: 'settings', items: [item] }).success).toBe(false);
+    }
   });
 
   it('rejects arrays as items', () => {

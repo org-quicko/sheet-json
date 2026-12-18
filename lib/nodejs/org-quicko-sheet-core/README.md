@@ -31,10 +31,10 @@ Each bean is a zod schema and a TypeScript type with the same name. `Table.parse
 | `Workbook` | `@entity: "workbook"` and `sheets` |
 | `Sheet` | `@entity: "sheet"` and `blocks` |
 | `Block` | A `Table` or a `List`. `@entity` selects the schema. |
-| `Table` | `@entity: "table"`, `header` and `rows` |
-| `List` | `@entity: "list"` and `items` |
+| `Table` | `@entity: "table"`, `header: (string \| number)[]` and `rows` |
+| `List` | `@entity: "list"` and `items: Item[]` |
 | `Row` | One table row: a JSON array |
-| `Item` | A record with string keys and primitive values |
+| `Item` | Exactly one string key and one primitive value. Each item uses one XLSX row. |
 
 Use Zod to add rules for a specific table. You can also [generate the schemas and accessors](docs/guides/generated-beans.mdx).
 

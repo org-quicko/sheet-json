@@ -50,6 +50,34 @@ function toBuffer(rows: unknown[][]): Buffer {
 describe("WorkbookConverter", () => {
     const converter = new WorkbookConverter();
 
+    it("rejects invalid items before writing them to XLSX", () => {
+        const workbook = buildWorkbook();
+        for (const item of [{}, { currency: "INR", amount: 0 }]) {
+            firstBlock<List>(workbook, 1).items = [item];
+            expect(() => converter.toXlsx(workbook)).toThrow(/exactly one key-value pair/);
+        }
+    });
+
+    it("exports each list entry in order as a separate XLSX row", () => {
+        const workbook = buildWorkbook();
+        firstBlock<List>(workbook, 1).items = [{ currency: "INR" }, { amount: 0 }, { paid: false }];
+        const file = XLSX.write(converter.toXlsx(Workbook.parse(workbook)), { type: "buffer", bookType: "xlsx" });
+
+        expect(firstBlock<List>(converter.toWorkbook(file), 1).items).toEqual([
+            { currency: "INR" }, { amount: 0 }, { paid: false },
+        ]);
+    });
+
+    it("preserves numeric headers and their cells through JSON and XLSX", () => {
+        const workbook = buildWorkbook();
+        const table = firstBlock<Table>(workbook);
+        table.header = [2024, "region", 2025];
+        table.rows = [[10, "West", 20]];
+        const file = XLSX.write(converter.toXlsx(Workbook.parse(workbook)), { type: "buffer", bookType: "xlsx" });
+
+        expect(firstBlock<Table>(converter.toWorkbook(file))).toEqual(table);
+    });
+
     describe("toXlsx", () => {
         it("names the sheet after the last segment of the sheet name", () => {
             const xlsx = converter.toXlsx(buildWorkbook());

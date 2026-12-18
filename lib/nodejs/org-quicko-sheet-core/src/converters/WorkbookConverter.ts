@@ -98,7 +98,9 @@ export class WorkbookConverter {
 	private parseTableBlock = (name: string, lines: Line[], begin: number, end: number): Table => {
 		try {
 			const headerLine = lines[begin + 1] ?? [];
-			const header = headerLine.filter((cell): cell is string => typeof cell === "string").map((cell) => cell.trim());
+			const header = headerLine
+				.filter((cell) => typeof cell === "string" || typeof cell === "number")
+				.map((cell) => typeof cell === "string" ? cell.trim() : cell);
 			const rows: Row[] = lines
 				.slice(begin + 2, end + 1)
 				.map((line) => header.map((column, index) => this.readCell(column, line[index] ?? null)));
@@ -108,12 +110,12 @@ export class WorkbookConverter {
 		}
 	};
 
-	private readCell = (column: string, cell: JSONValue): JSONValue => {
+	private readCell = (column: string | number, cell: JSONValue): JSONValue => {
 		if (typeof cell !== "string") {
 			return cell;
 		}
 		const text = cell.trim();
-		if (column.includes("epoch")) {
+		if (typeof column === "string" && column.includes("epoch")) {
 			return WorkbookConverter.isoFormatRegex.test(text) ? new Date(text).getTime() : cell;
 		}
 		return DateUtil.isValidDate(text, "MM/dd/yyyy", WorkbookConverter.TIME_ZONE)
@@ -159,9 +161,9 @@ export class WorkbookConverter {
 		XLSX.utils.sheet_add_aoa(sheet, [[list.name]], { origin: { r: row, c: 0 } });
 		row += 1;
 		list.items.forEach((item) => {
-			const [key, value] = Object.entries(item)[0] ?? [];
+			const [[key, value]] = Object.entries(Item.parse(item));
 			const cell =
-				typeof key === "string" && key.includes("epoch") && typeof value === "number"
+				key.includes("epoch") && typeof value === "number"
 					? DateUtil.printDate(DateUtil.fromMillis(value), WorkbookConverter.TIME_ZONE)
 					: value;
 			XLSX.utils.sheet_add_aoa(sheet, [[key, cell]], { origin: { r: row, c: 0 } });
@@ -178,7 +180,7 @@ export class WorkbookConverter {
 		row += 1;
 		table.rows.forEach((tableRow) => {
 			const cells = tableRow.map((value, index) =>
-				table.header[index]?.includes("epoch") && typeof value === "number"
+				typeof table.header[index] === "string" && table.header[index].includes("epoch") && typeof value === "number"
 					? DateUtil.printDate(DateUtil.fromMillis(value), WorkbookConverter.TIME_ZONE, "yyyy-MM-dd'T'HH:mm:ssXXX")
 					: value,
 			);
