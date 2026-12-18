@@ -149,6 +149,7 @@ export class WorkbookUtil {
 
 	/** Gets the index of the sheet with the given name, or -1. Case is ignored. */
 	private static indexOf(workbook: Workbook, name: string): number {
-		return workbook.sheets.findIndex((sheet) => sheet.name.toLowerCase() === name.toLowerCase());
+		const target = name.toLowerCase();
+		return workbook.sheets.findIndex((sheet) => sheet.name.toLowerCase() === target);
 	}
 }

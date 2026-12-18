@@ -100,6 +100,7 @@ export class SheetUtil {
 
 	/** Gets the index of the block with the given name, or -1. Case is ignored. */
 	private static indexOf(sheet: Sheet, name: string): number {
-		return sheet.blocks.findIndex((block) => block.name.toLowerCase() === name.toLowerCase());
+		const target = name.toLowerCase();
+		return sheet.blocks.findIndex((block) => block.name.toLowerCase() === target);
 	}
 }

@@ -66,6 +66,20 @@ describe("WorkbookConverter", () => {
     });
 
     describe("toXlsx", () => {
+        it("keeps subsequent blocks aligned after writing a table without date conversion", () => {
+            const workbook = buildWorkbook();
+            const table = workbook.sheets[0].blocks[0] as Table;
+            table.header = ["id", "paid"];
+            table.rows = [[0, false], [1], [2, true]];
+            const before = structuredClone(workbook);
+            const file = XLSX.write(converter.toXlsx(workbook), { type: "buffer", bookType: "xlsx" });
+            const [orders, summary] = converter.toWorkbook(file).sheets[0].blocks;
+
+            expect(workbook).toEqual(before);
+            expect(orders).toMatchObject({ rows: [[0, false], [1, null], [2, true]] });
+            expect(summary).toMatchObject({ name: "summary_list", items: [{ total: 2 }, expect.anything()] });
+        });
+
         it("names the sheet after the last segment of the sheet name", () => {
             const xlsx = converter.toXlsx(buildWorkbook());
 

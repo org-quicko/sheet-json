@@ -117,7 +117,9 @@ Gets all rows of the table.
 static getRow<T extends Table>(table: T, index: number): T['rows'][number]
 ```
 
-Gets a copy of a row. A change to the copy does not change the table.
+Gets an independent copy of the row, including nested objects and arrays. A change to the copy does not change the table.
+
+For a read-only loop, iterate over `TableUtil.getRows(table)` to avoid copying each row. This gives direct access to the stored rows. Changes to those rows affect the table.
 
 Throws a `RangeError` if the index is out of bounds.
 

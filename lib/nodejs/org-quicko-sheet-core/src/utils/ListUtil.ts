@@ -1,5 +1,6 @@
 import { Item, List } from "../beans";
 import { ItemUtil } from "./ItemUtil";
+import { appendAll } from "./appendAll";
 
 /**
  * Functions to read and change the items of a {@link List}.
@@ -44,7 +45,8 @@ export class ListUtil {
 	 * @returns The item, or null if the list does not have it.
 	 */
 	static getItem<L extends List>(list: L, key: string): L["items"][number] | null {
-		return list.items.find((item) => ItemUtil.getKey(item)?.toLowerCase() === key.toLowerCase()) ?? null;
+		const index = ListUtil.indexOf(list, key);
+		return index === -1 ? null : list.items[index];
 	}
 
 	/**
@@ -64,7 +66,7 @@ export class ListUtil {
 	 */
 	static addItems<L extends List>(list: L, items: L["items"]): void {
 		for (const item of items) Item.parse(item);
-		list.items.push(...items);
+		appendAll(list.items, items);
 	}
 
 	/**
@@ -75,7 +77,8 @@ export class ListUtil {
 	 */
 	static replaceItem<L extends List>(list: L, item: L["items"][number]): void {
 		Item.parse(item);
-		const index = list.items.findIndex((current) => ItemUtil.getKey(current) === ItemUtil.getKey(item));
+		const target = ItemUtil.getKey(item);
+		const index = list.items.findIndex((current) => ItemUtil.getKey(current) === target);
 		if (index !== -1) {
 			list.items[index] = item;
 		}
@@ -91,9 +94,17 @@ export class ListUtil {
 			list.items.splice(indexOrKey, 1);
 			return;
 		}
-		const index = list.items.findIndex((item: Item) => ItemUtil.getKey(item)?.toLowerCase() === indexOrKey.toLowerCase());
+		const index = ListUtil.indexOf(list, indexOrKey);
 		if (index !== -1) {
 			list.items.splice(index, 1);
 		}
+	}
+
+	private static indexOf(list: List, key: string): number {
+		const target = key.toLowerCase();
+		for (let i = 0; i < list.items.length; i++) {
+			if (ItemUtil.getKey(list.items[i])?.toLowerCase() === target) return i;
+		}
+		return -1;
 	}
 }
