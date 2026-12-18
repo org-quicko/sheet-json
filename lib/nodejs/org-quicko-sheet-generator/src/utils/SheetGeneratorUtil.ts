@@ -7,115 +7,101 @@ import { SchemaRefResolverUtil } from "./SchemaRefResolverUtil";
 import { TableGeneratorUtil } from "./TableGeneratorUtil";
 
 export class SheetGeneratorUtil {
-	public static generate(rootSchema: JsonSchema, sheet: JsonSchema, sheetsDir: string, tablesDir: string, listsDir: string, classNames: { sheet: string[]; table: string[]; list: string[]; row: string[] }): void {
-		// First, resolve if `sheetSchema` is a $ref
+	/**
+	 * Writes the zod bean of a sheet and of each of its blocks, and the util class that has an add
+	 * method and a get method for each block.
+	 * @param rootSchema - The JSON Schema of the workbook
+	 * @param sheet - The JSON Schema of the sheet, or a reference to it
+	 * @param sheetsDir - The directory for all generated sheets
+	 * @param tablesDir - The directory for all generated tables
+	 * @param listsDir - The directory for all generated lists
+	 */
+	public static generate(rootSchema: JsonSchema, sheet: JsonSchema, sheetsDir: string, tablesDir: string, listsDir: string): void {
 		const sheetSchema = SchemaRefResolverUtil.resolveIfRef(sheet, rootSchema)!;
 
-		let blocksSchema = sheetSchema.properties?.blocks;
-		blocksSchema = SchemaRefResolverUtil.resolveIfRef(blocksSchema, rootSchema)!;
+		const blocksSchema = SchemaRefResolverUtil.resolveIfRef(sheetSchema.properties?.blocks, rootSchema);
 		if (!blocksSchema || blocksSchema.type !== "array") {
 			throw new Error(`Invalid JSON Schema: "blocks" definition not found or malformed.`);
 		}
 
-		let blockItems = blocksSchema.items;
-		blockItems = SchemaRefResolverUtil.resolveIfRef(blockItems, rootSchema)!;
+		const blockItems = SchemaRefResolverUtil.resolveIfRef(blocksSchema.items, rootSchema);
 		if (!blockItems) {
 			throw new Error(`Invalid JSON Schema: "blocks.items" not found.`);
 		}
 
-		let blockOneOf = blockItems?.oneOf;
-		blockOneOf = SchemaRefResolverUtil.resolveIfRef(blockOneOf, rootSchema)!;
+		const blockOneOf = blockItems.oneOf;
 		if (!Array.isArray(blockOneOf)) {
 			throw new Error(`Invalid JSON Schema: "blocks.items.oneOf" not found or not an array.`);
 		}
 
-		const sheetNameEnum = GeneratorUtil.getFirstEnum(sheetSchema, "name");
-		const sheetClassName = GeneratorUtil.sanitizeName(GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(sheetNameEnum)), "Sheet");
+		const sheetName = GeneratorUtil.getFirstEnum(sheetSchema, "name");
+		const sheetClassName = GeneratorUtil.className(sheetName, "Sheet");
 
-		// Keep track for mixin generation
-		classNames.sheet.push(sheetClassName);
-
-		const blocksSubtypes: string[] = [];
-		const blocksImports: string[] = [];
-
-		blockOneOf.forEach((block: JsonSchema) => {
+		const blocks = blockOneOf.map((block: JsonSchema) => {
+			// A block that is a reference is used by more than one sheet
 			const isCommon = Boolean(block.$ref);
-
 			const blockSchema = SchemaRefResolverUtil.resolveIfRef(block, rootSchema)!;
-			const blockNameEnum = GeneratorUtil.getFirstEnum(blockSchema, "name");
-			const blockEntityEnum = GeneratorUtil.getFirstEnum(blockSchema, "@entity");
-			const blockClassName = GeneratorUtil.sanitizeName(GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(blockNameEnum)), blockEntityEnum === "list" ? "List" : "Table");
+			const name = GeneratorUtil.getFirstEnum(blockSchema, "name");
+			const isList = GeneratorUtil.getFirstEnum(blockSchema, "@entity") === "list";
+			const className = GeneratorUtil.className(name, isList ? "List" : "Table");
 
-			blocksSubtypes.push(`{\n\t\t\t\t\tvalue: ${blockClassName},\n\t\t\t\t\tname: '${blockNameEnum}'\n\t\t\t\t}`);
-
-			const importDir = (blockEntityEnum === "table" ? "tables" : "lists") + (isCommon ? "/common/" : "/");
-			const importPath = `../../${importDir}${GeneratorUtil.toKebabCase(blockNameEnum)}/${blockClassName}`;
-			blocksImports.push(`import { ${blockClassName} } from '${importPath}'`);
-
-			if (blockEntityEnum === "table") {
-				TableGeneratorUtil.generate(blockSchema, blockNameEnum, tablesDir, classNames, isCommon);
-			} else if (blockEntityEnum === "list") {
-				ListGeneratorUtil.generate(blockSchema, blockNameEnum, listsDir, classNames, isCommon);
+			if (isList) {
+				ListGeneratorUtil.generate(blockSchema, name, listsDir, isCommon);
+			} else {
+				TableGeneratorUtil.generate(blockSchema, name, tablesDir, isCommon);
 			}
+
+			const importDir = `${isList ? "lists" : "tables"}${isCommon ? "/common" : ""}`;
+			const entity = isList ? "list" : "table";
+			const methodName = GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(name));
+			return { name, className, entity, methodName, importPath: `../../${importDir}/${GeneratorUtil.toKebabCase(name)}/${className}` };
 		});
 
-		const sheetImportsInner = `
-import { Sheet, Block } from '@org-quicko/sheet';
-import { Expose, Type } from 'class-transformer';
-import { ValidateNested } from 'class-validator';
-import 'reflect-metadata';
-${blocksImports.join("\n")}`.trim();
+		const imports = blocks.map((block) => `import { ${block.className}, ${block.className}Util } from "${block.importPath}";`).join("\n");
 
-		const sheetClassContent = `${GeneratorUtil.AUTO_GEN_COMMENT}${sheetImportsInner}
+		const accessors = blocks
+			.map(
+				(block) => `
+	static add${block.methodName}(sheet: ${sheetClassName}, ${block.entity}: ${block.className}): void {
+		SheetUtil.addBlock(sheet, ${block.entity});
+	}
 
-@Reflect.metadata('name', '${sheetNameEnum}')
-export class ${sheetClassName} extends Sheet {
-    @Expose()
-    @ValidateNested({ each: true })
-    @Type(() => Block, {
-        keepDiscriminatorProperty: true,
-        discriminator: {
-            property: 'name',
-            subTypes: [
-                ${blocksSubtypes.join(",\n\t\t\t\t")}
-            ],
-        },
-    })
-    override blocks: Array<Block> = new Array<Block>();
+	/** Gets the block, or null if the sheet does not have it. */
+	static get${block.methodName}(sheet: ${sheetClassName}): ${block.className} | null {
+		return SheetUtil.getBlock(sheet, ${GeneratorUtil.literal(block.name)}) as ${block.className} | null;
+	}`,
+			)
+			.join("\n");
 
-    constructor() {
-        super();
-        ${blockOneOf
-			.map((blockSchema: JsonSchema) => {
-				const block = SchemaRefResolverUtil.resolveIfRef(blockSchema, rootSchema)!;
-				const bName = GeneratorUtil.getFirstEnum(block, "name");
-				const bEntity = GeneratorUtil.getFirstEnum(block, "@entity");
-				const bClassName = GeneratorUtil.sanitizeName(GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(bName)), bEntity === "list" ? "List" : "Table");
-				return `this.blocks.push(new ${bClassName}());`;
-			})
-			.join("\n        ")}
-    }
+		const blockSchemas = GeneratorUtil.oneOf(
+			`z.discriminatedUnion("name", `,
+			blocks.map((block) => block.className),
+		);
 
-    ${blockOneOf
-		.map((blockSchema: JsonSchema) => {
-			const block = SchemaRefResolverUtil.resolveIfRef(blockSchema, rootSchema)!;
-			const bName = GeneratorUtil.getFirstEnum(block, "name");
-			const bEntity = GeneratorUtil.getFirstEnum(block, "@entity");
-			const bClassName = GeneratorUtil.sanitizeName(GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(bName)), bEntity === "list" ? "List" : "Table");
+		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Sheet${blocks.length ? ", SheetUtil" : ""} } from "@org-quicko/sheet";
+import { z } from "zod";
+${imports}
 
-			return `
-    add${GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(bName))}(${bEntity}: ${bClassName}): void {
-        this.addBlock(${bEntity});
-    }
+export const ${sheetClassName} = Sheet.extend({
+	name: z.literal(${GeneratorUtil.literal(sheetName)}),
+	blocks: z.array(${blockSchemas}),
+});
 
-    get${GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(bName))}(): ${bClassName} {
-        return this.getBlock('${bName}') as ${bClassName};
-    }`;
-		})
-		.join("\n")}
+export type ${sheetClassName} = z.infer<typeof ${sheetClassName}>;
+
+export class ${sheetClassName}Util {
+	/** Creates the sheet with each of its blocks, and no rows or items. */
+	static create(): ${sheetClassName} {
+		return {
+			"@entity": "sheet",
+			name: ${GeneratorUtil.literal(sheetName)},
+			blocks: [${blocks.map((block) => `${block.className}Util.create()`).join(", ")}],
+		};
+	}
+${accessors}
 }
-`.trim();
+`;
 
-		FileUtil.write(path.join(sheetsDir, GeneratorUtil.toKebabCase(sheetNameEnum), `${sheetClassName}.ts`), sheetClassContent);
+		FileUtil.write(path.join(sheetsDir, GeneratorUtil.toKebabCase(sheetName), `${sheetClassName}.ts`), content);
 	}
 }

@@ -4,92 +4,86 @@ import { FileUtil } from "./FileUtil";
 import { GeneratorUtil } from "./GeneratorUtil";
 
 export class TableGeneratorUtil {
-	public static generate(blockSchema: JsonSchema, blockName: string, tablesDir: string, classNames: { table: string[]; row: string[] }, isCommon: boolean) {
-		const blockClassName = GeneratorUtil.sanitizeName(GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(blockName)), "Table");
+	/**
+	 * Writes the zod beans of a table and its row, and the util classes that have the methods of
+	 * the table and the getters and setters of the row.
+	 * @param blockSchema - The JSON Schema of the table
+	 * @param blockName - The name of the table
+	 * @param tablesDir - The directory for all generated tables
+	 * @param isCommon - True if more than one sheet uses the table
+	 */
+	public static generate(blockSchema: JsonSchema, blockName: string, tablesDir: string, isCommon: boolean) {
+		const tableName = GeneratorUtil.className(blockName, "Table");
+		const rowName = tableName.replace(/Table$/, "Row");
 
-		const headerItems = blockSchema.properties?.header?.items || [];
-		const headerEnum = Array.isArray(headerItems) ? headerItems.map((item) => item.enum?.[0]) : [];
+		const headerItems = blockSchema.properties?.header?.items;
+		const header: string[] = Array.isArray(headerItems) ? headerItems.map((item) => item.enum?.[0]) : [];
+		const columns: Record<string, any>[] = blockSchema.properties?.rows?.items?.items ?? [];
 
-		const tableDirectoryName = GeneratorUtil.toKebabCase(blockName);
-		const tableDirectory = isCommon ? path.join(tablesDir, "common", tableDirectoryName) : path.join(tablesDir, tableDirectoryName);
+		const tableDirectory = path.join(tablesDir, isCommon ? "common" : "", GeneratorUtil.toKebabCase(blockName));
 
-		classNames.table.push(blockClassName);
+		const tableContent = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Table, TableUtil } from "@org-quicko/sheet";
+import { z } from "zod";
+import { ${rowName} } from "./${rowName}";
 
-		const rowClassName = blockClassName.replace(/Table$/, "Row");
+export const ${tableName} = Table.extend({
+	name: z.literal(${GeneratorUtil.literal(blockName)}),
+	header: z.tuple([${header.map((column) => `z.literal(${GeneratorUtil.literal(column)})`).join(", ")}]),
+	rows: z.array(${rowName}),
+});
 
-		const tableClass = `${GeneratorUtil.AUTO_GEN_COMMENT}import { JSONArray } from '@org-quicko/core';
-import { Table } from '@org-quicko/sheet';
-import 'reflect-metadata';
-import { ${rowClassName} } from './${rowClassName}';
+export type ${tableName} = z.infer<typeof ${tableName}>;
 
-@Reflect.metadata('name', '${blockName}')
-export class ${blockClassName} extends Table {
-    private static header = new JSONArray(
-        Array.from([
-            ${headerEnum.map((h: string) => `'${h}'`).join(",\n\t\t\t")}
-        ])
-    );
+export class ${tableName}Util {
+	/** Creates the table with its header and no rows. */
+	static create(): ${tableName} {
+		return { "@entity": "table", name: ${GeneratorUtil.literal(blockName)}, header: [${header.map((column) => GeneratorUtil.literal(column)).join(", ")}], rows: [] };
+	}
 
-    constructor() {
-        super();
-        super.setHeader(${blockClassName}.header);
-    }
+	static getRow(table: ${tableName}, index: number): ${rowName} {
+		return TableUtil.getRow(table, index);
+	}
 
-    override getRow(index: number): ${rowClassName} {
-        return new ${rowClassName}(super.getRow(index));
-    }
+	static addRow(table: ${tableName}, row: ${rowName}): void {
+		TableUtil.addRow(table, row);
+	}
 
-    override addRow(row: ${rowClassName}): void {
-        super.addRow(row);
-    }
+	static replaceRow(table: ${tableName}, index: number, row: ${rowName}): void {
+		TableUtil.replaceRow(table, index, row);
+	}
+}
+`;
+		FileUtil.write(path.join(tableDirectory, `${tableName}.ts`), tableContent);
 
-    override replaceRow(index: number, row: ${rowClassName}): void {
-        super.replaceRow(index, row);
-    }
-}`.trim();
+		const cells = header.map((column, index) => `\n\t${GeneratorUtil.getZodType(columns[index])}, // ${column}`).join("");
 
-		FileUtil.write(path.join(tableDirectory, `${blockClassName}.ts`), tableClass);
-
-		classNames.row.push(rowClassName);
-
-		// generate all getter/setter pairs
-		const gettersSetters = headerEnum
-			.map((header: string, index: number) => {
-				const camelCaseHeader = GeneratorUtil.toCamelCase(header);
-				const validVarName = /^[0-9]/.test(camelCaseHeader) ? `_${camelCaseHeader}` : camelCaseHeader;
-
-				const type = GeneratorUtil.getTypeScriptType(blockSchema.properties?.rows?.items?.items?.[index]?.type);
-
+		const gettersSetters = header
+			.map((column, index) => {
+				const camelCaseHeader = GeneratorUtil.toCamelCase(column);
+				const validVarName = GeneratorUtil.variableName(camelCaseHeader);
+				const methodName = GeneratorUtil.capitalize(camelCaseHeader);
+				const type = GeneratorUtil.getTypeScriptType(columns[index]);
 				return `
+	static get${methodName}(row: ${rowName}): ${type} {
+		return row[${index}];
+	}
 
-    get${GeneratorUtil.capitalize(camelCaseHeader)}(): ${type} {
-            
-        return this[${index}] as ${type};
-    }
-
-    set${GeneratorUtil.capitalize(camelCaseHeader)}(${validVarName}: ${type}): void {
-        this[${index}] = ${validVarName};
-    }`;
+	static set${methodName}(row: ${rowName}, ${validVarName}: ${type}): void {
+		row[${index}] = ${validVarName};
+	}`;
 			})
 			.join("\n");
 
-		let orgQuickoImports;
-		if (gettersSetters.includes("JSONObject")) {
-			orgQuickoImports = `import { JSONObject`;
-		}
-		if (gettersSetters.includes("JSONArray")) {
-			orgQuickoImports = orgQuickoImports ? `${orgQuickoImports}, JSONArray` : `import { JSONArray`;
-		}
-		if (orgQuickoImports) {
-			orgQuickoImports += ` } from '@org-quicko/core';\n`;
-		}
+		const rowBody = `export const ${rowName} = z.tuple([${cells}${cells ? "\n" : ""}]);
 
-		const rowClass = `${GeneratorUtil.AUTO_GEN_COMMENT}${orgQuickoImports || ""}import { Row } from '@org-quicko/sheet';
+export type ${rowName} = z.infer<typeof ${rowName}>;
 
-export class ${rowClassName} extends Row {
-${gettersSetters}
-}`.trim();
+export class ${rowName}Util {${gettersSetters}
+}
+`;
+		const rowContent = `${GeneratorUtil.AUTO_GEN_COMMENT}${GeneratorUtil.coreImport(rowBody)}import { z } from "zod";
 
-		FileUtil.write(path.join(tableDirectory, `${rowClassName}.ts`), rowClass);
+${rowBody}`;
+		FileUtil.write(path.join(tableDirectory, `${rowName}.ts`), rowContent);
 	}
 }

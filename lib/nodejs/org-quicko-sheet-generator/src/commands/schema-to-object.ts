@@ -12,7 +12,7 @@ const schemaToObjectProgram = new Command();
 schemaToObjectProgram
     .name('schema-to-objects')
     .alias('s2o')
-    .description('Generate TypeScript classes from JSON schema file or directory')
+    .description('Generate zod beans and util classes from JSON schema file or directory')
     .version('1.0.0')
     .requiredOption('-i, --input <path>', 'Input schema file or directory')
     .requiredOption('-o, --output <path>', 'Output directory for generated TypeScript files')
@@ -42,14 +42,14 @@ schemaToObjectProgram
                 const schemaContent = fs.readFileSync(inputFile, 'utf-8');
                 const schema = JSON.parse(schemaContent);
 
-                // Generate TypeScript classes from schema
+                // Generate TypeScript code from schema
                 // Pass the relative output path to the generator
                 ObjectGeneratorUtil.generate(schema, path.join(outputDir, relativeOutputPath));
 
-                console.log(`TypeScript classes generated successfully for: ${inputFile} in ${path.join(outputDir, relativeOutputPath)}`);
+                console.log(`TypeScript code generated successfully for: ${inputFile} in ${path.join(outputDir, relativeOutputPath)}`);
 
               } catch (error: Error | any) { 
-                console.error(`Error during TypeScript class generation for ${inputFile}:`, error.message || error); // more robust error message
+                console.error(`Error during TypeScript code generation for ${inputFile}:`, error.message || error); // more robust error message
                 // Don't exit; continue with other files.
               }
           };
@@ -73,7 +73,7 @@ schemaToObjectProgram
             processFile(inputPath, "")
           }
         } catch (error) {
-            console.error('Error during TypeScript class generation:', error);
+            console.error('Error during TypeScript code generation:', error);
             process.exit(1);
         }
     });

@@ -1,16 +1,19 @@
 # sheet-generator
 
-A command-line tool which provides a simple workflow to generate TypeScript objects from JSON schemas. Using this generator, you can generate [sheet objects](https://github.com/org-quicko/sheet-js) and use them in your projects.
+A command-line tool which provides a simple workflow to generate TypeScript code from JSON schemas. Using this generator, you can generate zod beans and util classes for your [sheet-json](https://github.com/org-quicko/sheet-json) workbooks and use them in your projects.
 
 ### Overview
 - This tool automates the generation of sheet objects, thus reducing manual model maintenance and ensuring consistency across your codebase.
 - Reads JSON schemas that define fields, validations, and relationships.
-- Outputs TypeScript classes from these schemas, complete with decorators.
+- Outputs a zod bean (a schema and a type with the same name) and a util class with typed getters and setters for each workbook, sheet, table, row and list.
 
 ### Installation
 ```bash
-npm install @org-quicko/sheet-generator
+npm install -D @org-quicko/sheet-generator
+npm install @org-quicko/sheet zod
 ```
+
+The generated code imports `@org-quicko/sheet` (version 3 or higher) and `zod`. A file for a field of type `object` or `array` imports the JSON types of `@org-quicko/core` (version 3) too.
 
 ##### Prerequisites
 - Node.js: v22.12.0 or higher
@@ -29,14 +32,44 @@ npm install @org-quicko/sheet-generator
 ### A typical workflow
 - Define your model in a JSON schema describing your data structures (sheets, rows, columns, etc.) and put that schema in your codebase in an appropriate folder.
 
-- Now you can generate TypeScript classes from the JSON schema:
+- Now you can generate TypeScript code from the JSON schema:
 ```bash
 npm run generate
 ```
 
-TypeScript classes will be generated in your output path. Now you can import the generated classes into your project as needed.
+The TypeScript code will be generated in your output path. Now you can import it into your project as needed:
 
-Ensure your IDE recognizes the generated objects directory as part of your project's source paths to seamlessly integrate the generated classes.
+```ts
+import { OrdersRowUtil, OrdersSheetUtil, OrdersTableUtil, OrdersWorkbook, OrdersWorkbookUtil, SummaryListUtil } from "./generated";
+
+// Throws a ZodError if the JSON does not match the schema. The result is typed plain JSON.
+const workbook: OrdersWorkbook = OrdersWorkbook.parse(json);
+
+const sheet = OrdersWorkbookUtil.getOrdersSheet(workbook)!;
+const table = OrdersSheetUtil.getOrdersTable(sheet)!;
+
+const row = OrdersTableUtil.getRow(table, 0);
+OrdersRowUtil.getAmount(row); // number
+OrdersRowUtil.setIsPaid(row, true);
+OrdersTableUtil.replaceRow(table, 0, row);
+
+const list = OrdersSheetUtil.getSummaryList(sheet)!;
+SummaryListUtil.addTotalOrders(list, 2);
+SummaryListUtil.valueOfTotalOrders(list); // 2
+
+// An empty workbook with every sheet and block of the schema
+const empty = OrdersWorkbookUtil.create();
+```
+
+Each generated bean (`OrdersWorkbook`, `OrdersSheet`, `OrdersTable`, `OrdersRow`, `SummaryList`) is a zod schema and a TypeScript type with the same name, and it extends the bean of `@org-quicko/sheet`. Each `...Util` class has the methods that the generated classes of version 2 had, with the object as the first parameter.
+
+The generated beans apply the field rules of the JSON schema: the type, `null` in the type, `enum`, `pattern`, `minLength`, `maxLength`, `minimum` and `maximum`. A row must have one cell for each column of the table.
+
+Ensure your IDE recognizes the generated directory as part of your project's source paths. Do not edit the generated files. Change the JSON schema and generate again.
+
+### Example
+
+[`examples/sales`](examples/sales/) has a sample workbook, the JSON schema made from it, the generated code and code that uses it.
 
 ### Available commands
 
@@ -54,7 +87,7 @@ excel-to-schema --input <path-to-excel-file-or-directory> --output <path-to-outp
 json-to-schema --input <path-to-json-file-or-directory> --output <path-to-output-directory>
 ```
 - `schema-to-objects`
-    - Generates TypeScript classes from a specified JSON Schema file.
+    - Generates zod beans and util classes from a specified JSON Schema file.
     - Alias: `s2o`
 ```bash
 schema-to-objects --input <path-to-schema-file-or-directory> --output <path-to-output-directory>

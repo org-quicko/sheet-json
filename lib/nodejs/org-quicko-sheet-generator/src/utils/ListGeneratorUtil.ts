@@ -4,56 +4,62 @@ import { FileUtil } from "./FileUtil";
 import { GeneratorUtil } from "./GeneratorUtil";
 
 export class ListGeneratorUtil {
-	public static generate(blockSchema: JsonSchema, blockName: string, listsDir: string, classNames: { list: string[] }, isCommon: boolean) {
-		const listDirectoryName = GeneratorUtil.toKebabCase(blockName);
-		const listDirectory = isCommon ? path.join(listsDir, "common", listDirectoryName) : path.join(listsDir, listDirectoryName);
+	/**
+	 * Writes the zod bean of a list, and the util class that has an add method and a valueOf
+	 * method for each key.
+	 * @param blockSchema - The JSON Schema of the list
+	 * @param blockName - The name of the list
+	 * @param listsDir - The directory for all generated lists
+	 * @param isCommon - True if more than one sheet uses the list
+	 */
+	public static generate(blockSchema: JsonSchema, blockName: string, listsDir: string, isCommon: boolean) {
+		const listName = GeneratorUtil.className(blockName, "List");
 
-		const className = GeneratorUtil.sanitizeName(GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(blockName)), "List");
+		const properties: Record<string, any> = blockSchema.properties?.items?.items?.properties ?? {};
+		const keys = Object.keys(properties);
 
-		// Keep track for mixin generation
-		classNames.list.push(className);
+		const items = keys.map((key) => `z.strictObject({ ${GeneratorUtil.propertyName(key)}: ${GeneratorUtil.getZodType(properties[key])} })`);
+		const itemsType = items.length > 1 ? `z.union([\n\t\t${items.join(",\n\t\t")},\n\t])` : GeneratorUtil.oneOf("z.union(", items);
 
-		// Get properties from schema
-		const properties = blockSchema.properties?.items?.items?.properties;
-		if (!properties) return;
-
-		// Generate getters and setters for each property
-		const gettersSetters = Object.entries(properties)
-			.map(([key, value]: [string, any]) => {
+		const gettersSetters = keys
+			.map((key) => {
 				const camelKey = GeneratorUtil.toCamelCase(key);
-				const validVarName = /^[0-9]/.test(camelKey) ? `_${camelKey}` : camelKey;
+				const validVarName = GeneratorUtil.variableName(camelKey);
 				const capitalizedKey = GeneratorUtil.capitalize(camelKey);
-				const type = GeneratorUtil.getTypeScriptType(value.type);
-				const nullable = type.includes("null");
-
+				const type = GeneratorUtil.getTypeScriptType(properties[key]);
 				return `
-                add${capitalizedKey}(${validVarName}: ${type}) {
-                    super.addItem(new Item('${key}', ${nullable ? `${validVarName}!` : validVarName}));
-                }
-            
-                valueOf${capitalizedKey}(): ${type} {
-                    return super.getItem('${key}')?.getValue() as ${type};
-                }`;
+	static add${capitalizedKey}(list: ${listName}, ${validVarName}: ${type}): void {
+		list.items.push({ ${GeneratorUtil.propertyName(key) === validVarName ? validVarName : `${GeneratorUtil.propertyName(key)}: ${validVarName}`} });
+	}
+
+	static valueOf${capitalizedKey}(list: ${listName}): ${type.includes(" | ") ? `(${type})` : type} | undefined {
+		return ListUtil.getItem<List>(list, ${GeneratorUtil.literal(key)})?.${GeneratorUtil.propertyName(key) === key ? key : `[${GeneratorUtil.literal(key)}]`} as ${type.includes(" | ") ? `(${type})` : type} | undefined;
+	}`;
 			})
 			.join("\n");
 
-		let orgQuickoImports: string | undefined;
-		if (gettersSetters.includes("JSONObject")) {
-			orgQuickoImports = `import { JSONObject`;
-		}
-		if (gettersSetters.includes("JSONArray")) {
-			orgQuickoImports = orgQuickoImports ? `${orgQuickoImports}, JSONArray` : `import { JSONArray`;
-		}
-		if (orgQuickoImports) {
-			orgQuickoImports += ` } from "@org-quicko/core";\n`;
-		}
+		const body = `export const ${listName} = List.extend({
+	name: z.literal(${GeneratorUtil.literal(blockName)}),
+	items: z.array(${itemsType}),
+});
 
-		const listClass = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Item, List } from '@org-quicko/sheet';\n${orgQuickoImports || ""}
-@Reflect.metadata('name', '${blockName}')
-export class ${className} extends List {${gettersSetters}
+export type ${listName} = z.infer<typeof ${listName}>;
+
+export class ${listName}Util {
+	/** Creates the list with no items. */
+	static create(): ${listName} {
+		return { "@entity": "list", name: ${GeneratorUtil.literal(blockName)}, items: [] };
+	}
+${gettersSetters}
 }
-`.trim();
+`;
 
-		FileUtil.write(path.join(listDirectory, `${className}.ts`), listClass);
+		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}${GeneratorUtil.coreImport(body)}import { List${keys.length ? ", ListUtil" : ""} } from "@org-quicko/sheet";
+import { z } from "zod";
+
+${body}`;
+
+		const listDirectory = path.join(listsDir, isCommon ? "common" : "", GeneratorUtil.toKebabCase(blockName));
+		FileUtil.write(path.join(listDirectory, `${listName}.ts`), content);
 	}
 }
