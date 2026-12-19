@@ -27,11 +27,11 @@ pnpm add @org-quicko/sheet zod
 | Package | Kind | Purpose |
 |---|---|---|
 | `zod` (`^4.1.0`) | Peer dependency | The beans are zod schemas |
-| `@org-quicko/core` (`3.0.0-alpha.2`) | Dependency | `BaseObject`, `JSONValue`, `JSONObject`, `JSONArray`, date functions and `ConverterException` |
+| `@org-quicko/core` (`3.0.0-alpha.3`) | Dependency | `BaseObject`, date functions and `ConverterException` |
 | `xlsx` (SheetJS) | Dependency | Reads and writes XLSX files |
 
 <Note>
-  `@org-quicko/core` 3.0.0-alpha.2 comes from the Quicko registry. Make sure that your package manager can read that registry before you install.
+  `@org-quicko/core` 3.0.0-alpha.3 comes from the Quicko registry. Make sure that your package manager can read that registry before you install.
 </Note>
 
 ### TypeScript configuration
@@ -43,9 +43,9 @@ Sheet.js does not use decorators. Your `tsconfig.json` needs no special options.
 The package has CommonJS and ESM builds. Node.js and bundlers select the correct build automatically.
 
 ```typescript
-import { Workbook, Sheet, Block, Table, Row, List, Item, BaseObject } from '@org-quicko/sheet';
+import { Workbook, Sheet, Block, Table, List, Item, BaseObject } from '@org-quicko/sheet';
 import { WorkbookUtil, SheetUtil, TableUtil, ListUtil, ItemUtil } from '@org-quicko/sheet';
-import { JSONValue, JSONObject, JSONArray } from '@org-quicko/core';
+import { JSONValue, JSONObject, JSONArray } from '@org-quicko/sheet';
 ```
 
 ```javascript
@@ -64,7 +64,7 @@ The package also has these subpaths:
 
 | Subpath | Contents |
 |---|---|
-| `@org-quicko/sheet/beans` | `BaseObject`, `Workbook`, `Sheet`, `Block`, `Table`, `Row`, `List`, `Item` |
+| `@org-quicko/sheet/beans` | `BaseObject`, `Workbook`, `Sheet`, `Block`, `Table`, `List`, `Item`, `JSONValue`, `JSONObject`, `JSONArray` |
 | `@org-quicko/sheet/utils` | `WorkbookUtil`, `SheetUtil`, `TableUtil`, `ListUtil`, `ItemUtil` |
 | `@org-quicko/sheet/converters` | `WorkbookConverter` |
 

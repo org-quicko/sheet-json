@@ -1,5 +1,6 @@
-import { BaseObject as CoreBaseObject, JSONObject } from "@org-quicko/core";
+import { BaseObject as CoreBaseObject } from "@org-quicko/core";
 import { z } from "zod";
+import { JSONObject } from "./JSON";
 
 /**
  * Schema of the keys that each workbook, sheet and block has.

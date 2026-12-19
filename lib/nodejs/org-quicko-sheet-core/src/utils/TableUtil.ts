@@ -1,4 +1,4 @@
-import type { Column, Table } from "../beans";
+import type { JSONValue, Table } from "../beans";
 
 /**
  * Functions to read and change the header and the rows of a {@link Table}.
@@ -124,7 +124,7 @@ export class TableUtil {
 	 * @returns One array for each column. The first value is the column name. The cells of the rows follow.
 	 * A row that has no cell for the column gives null.
 	 */
-	static getColumns(table: Table): Column[] {
+	static getColumns(table: Table): JSONValue[][] {
 		return table.header.map((columnName, index) => [columnName, ...table.rows.map((row) => row[index] ?? null)]);
 	}
 

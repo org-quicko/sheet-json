@@ -4,16 +4,17 @@ import { z } from "zod";
 const Primitive = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 
 /**
- * Schema of the value of an item: a string, a number, a boolean, `null`, `undefined`, or an
+ * Schema of the value of an item: a string, a number, a boolean, `null`, or an
  * array of strings, numbers, booleans and `null`.
  *
  * @remarks
- * An object is not a valid value, and an array cannot contain an object or an array. Use a table,
+ * `undefined` is not a valid value, because JSON drops a key that has it. Use `null` for an item
+ * with no value. An object is not a valid value, and an array cannot contain an object or an array. Use a table,
  * or more items, for data with a structure.
  */
-export const ItemValue = z.union([Primitive, z.undefined(), z.array(Primitive)]);
+export const ItemValue = z.union([Primitive, z.array(Primitive)]);
 
-/** The value of an item: a primitive, `null`, `undefined`, or an array of primitives. */
+/** The value of an item: a primitive, `null`, or an array of primitives. */
 export type ItemValue = z.infer<typeof ItemValue>;
 
 /**

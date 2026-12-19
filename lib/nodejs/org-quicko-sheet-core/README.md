@@ -14,11 +14,11 @@ TypeScript toolkit with zod schemas for the sheet-json format, a spreadsheet-lik
 npm install @org-quicko/sheet zod
 ```
 
-`zod` is a peer dependency. `@org-quicko/sheet` 3 uses the JSON types of `@org-quicko/core` 3.
+`zod` is a peer dependency. `@org-quicko/sheet` 3 uses `@org-quicko/core` 3. The JSON types (`JSONValue`, `JSONObject`, `JSONArray`) are in `@org-quicko/sheet`, and `JSONValue` is `z.json()` from zod.
 
 ## Usage
 
-A workbook is plain JSON. Each bean (`Workbook`, `Sheet`, `Table`, `Row`, `List`, `Item`) is a zod schema and a TypeScript type with the same name. The util classes have the methods of the 2.x classes, with the object as the first parameter.
+A workbook is plain JSON. Each bean (`Workbook`, `Sheet`, `Table`, `List`, `Item`) is a zod schema and a TypeScript type with the same name. The util classes have the methods of the 2.x classes, with the object as the first parameter.
 
 ```ts
 import { ItemUtil, List, ListUtil, SheetUtil, Table, TableUtil, Workbook, WorkbookUtil } from "@org-quicko/sheet";
@@ -52,13 +52,13 @@ Version 3 replaces the `class-transformer` and `class-validator` classes with zo
 | `new Workbook()`, `new Table()` on a class with `@Reflect.metadata('name', ...)` | `WorkbookUtil.create(name)`, `TableUtil.create(name)` |
 | `workbook.getSheet(name)`, `addSheet(sheet)`, `replaceSheet(sheet)`, `removeSheet(name)` | `WorkbookUtil.getSheet(workbook, name)`, `addSheet(workbook, sheet)`, `replaceSheet(workbook, sheet)`, `removeSheet(workbook, name)` |
 | `sheet.getBlock(name)`, `addBlock(block)`, `replaceBlock(block)`, `removeBlock(name)` | `SheetUtil.getBlock(sheet, name)`, `addBlock(sheet, block)`, `replaceBlock(sheet, block)`, `removeBlock(sheet, name)` |
-| `column.getColumnHeader()` | `ColumnUtil.getColumnHeader(column)` |
+| `column.getColumnHeader()` | `column[0]` |
 | `table.getRow(i)`, `addRow(row)`, `replaceRow(i, row)`, `removeRow(i)`, `getColumns()` | `TableUtil.getRow(table, i)`, `addRow(table, row)`, `replaceRow(table, i, row)`, `removeRow(table, i)`, `getColumns(table)` |
 | `list.getItem(key)`, `addItem(item)`, `replaceItem(item)`, `removeItem(key)` | `ListUtil.getItem(list, key)`, `addItem(list, item)`, `replaceItem(list, item)`, `removeItem(list, key)` |
 | `new Item(key, value)`, `item.getKey()`, `item.getValue()` | `ItemUtil.create(key, value)`, `ItemUtil.getKey(item)`, `ItemUtil.getValue(item)` |
 | `getName()`, `getEntity()`, `getMetadata()` | The `name`, `@entity` and `metadata` properties |
 
-The value of an item is now an `ItemValue`: a string, a number, a boolean, `null`, `undefined`, or an array of strings, numbers, booleans and `null`. `Item` rejects an object as a value, and an array that contains an object or an array.
+The value of an item is now an `ItemValue`: a string, a number, a boolean, `null`, or an array of strings, numbers, booleans and `null`. `undefined` is not a valid value. Use `null` for an item with no value. `Item` rejects an object as a value, and an array that contains an object or an array.
 | `Workbook.fromXlsx(buffer)`, `Workbook.toXlsx(workbook)` | `WorkbookUtil.fromXlsx(buffer)`, `WorkbookUtil.toXlsx(workbook)` |
 
-`reflect-metadata` and the `experimentalDecorators` and `emitDecoratorMetadata` compiler options are not necessary. A row is an array and a column is an array with the column name first, in place of the `Row` and `Column` classes.
+`reflect-metadata` and the `experimentalDecorators` and `emitDecoratorMetadata` compiler options are not necessary. The `Row` and `Column` classes are removed, and there is no bean in their place. A row is an array of cells, and a column from `getColumns` is an array with the column name first.

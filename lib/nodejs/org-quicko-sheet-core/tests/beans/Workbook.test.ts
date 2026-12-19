@@ -103,6 +103,7 @@ describe("Workbook bean", () => {
     });
 
     it.each([
+        ["undefined", undefined],
         ["an object", { name: "first" }],
         ["an array that contains an object", [{ name: "first" }]],
         ["an array that contains an array", [["first"]]],

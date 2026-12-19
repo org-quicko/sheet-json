@@ -10,7 +10,7 @@ Sheet.js data has four levels. A workbook contains sheets. A sheet contains bloc
 Workbook
 └── sheets: Sheet[]
     └── blocks: Block[]
-        ├── Table  header: (string | number)[]      rows: Row[]
+        ├── Table  header: (string | number)[]      rows: JSONValue[][]
         └── List   items: Item[]
 ```
 
@@ -29,7 +29,7 @@ const workbook: Workbook = Workbook.parse(json); // Workbook is the schema and t
 | Workbook | `Workbook` | `WorkbookUtil` |
 | Sheet | `Sheet` | `SheetUtil` |
 | Block | `Block` | `SheetUtil` |
-| Table | `Table`, `Row` | `TableUtil` |
+| Table | `Table` | `TableUtil` |
 | List | `List`, `Item` | `ListUtil`, `ItemUtil` |
 
 The util functions take the object as the first parameter. The functions that change data change that object.

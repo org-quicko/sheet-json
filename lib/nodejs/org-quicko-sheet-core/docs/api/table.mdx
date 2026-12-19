@@ -1,7 +1,7 @@
 ---
 title: "Table — bean and TableUtil"
 sidebarTitle: "Table"
-description: "API reference for the Table and Row beans and for TableUtil in Sheet.js."
+description: "API reference for the Table bean and for TableUtil in Sheet.js."
 ---
 
 A table is a block of repeating records. It has column names in `header` and one array of cells for each row in `rows`.
@@ -9,8 +9,7 @@ A table is a block of repeating records. It has column names in `header` and one
 ## Import
 
 ```ts
-import { Column, ColumnUtil, Row, Table, TableUtil } from '@org-quicko/sheet';
-import { JSONValue } from '@org-quicko/core';
+import { JSONValue, Table, TableUtil } from '@org-quicko/sheet';
 ```
 
 ---
@@ -35,8 +34,8 @@ A bean: a zod schema and a type with the same name. It extends [`BaseObject`](/a
   The column names.
 </ResponseField>
 
-<ResponseField name="rows" type="Row[] | null">
-  If the input omits rows or sets them to `null`, parsing returns an empty array.
+<ResponseField name="rows" type="JSONValue[][] | null">
+  Each row is an array of cells. The cell at an index belongs to the column at the same index. If the input omits rows or sets them to `null`, parsing returns an empty array.
 </ResponseField>
 
 The bean does not examine the number of cells in a row. To validate the columns of one table, extend the bean:
@@ -52,18 +51,9 @@ The generator writes such beans for you. See [Serialization](/concepts/serializa
 
 ---
 
-## `Column`
+## `JSONValue`
 
-A column contains its header followed by the cells in row order. Use `ColumnUtil.getColumnHeader` to read the header as text. An empty column returns an empty string.
-
-```ts
-const column = Column.parse([2025, 10, null]);
-ColumnUtil.getColumnHeader(column); // "2025"
-```
-
-## `Row`
-
-A bean for one row: an array of JSON values. The cell at an index belongs to the column at the same index. `JSONValue` comes from `@org-quicko/core`. It is a string, a number, a boolean, `null`, an array or an object.
+A bean for one cell. It is `z.json()` from zod: a string, a number, a boolean, `null`, an array or an object. `@org-quicko/sheet` also exports `JSONObject` and `JSONArray`. There is no bean for a row or a column. Each of them is an array of JSON values.
 
 ---
 
@@ -178,7 +168,7 @@ Throws a `RangeError` if the index is out of bounds.
 ### `getColumns(table)`
 
 ```ts
-static getColumns(table: Table): Column[]
+static getColumns(table: Table): JSONValue[][]
 ```
 
 Gets all columns of the table.

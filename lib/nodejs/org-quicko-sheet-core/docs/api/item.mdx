@@ -18,7 +18,7 @@ import { Item, ItemUtil, ItemValue } from '@org-quicko/sheet';
 
 A bean: a zod schema and a type with the same name. It is a record of item values: `z.record(z.string(), ItemValue)`.
 
-`ItemValue` is also a bean. It accepts a string, a number, a boolean, `null`, `undefined`, or an array of strings, numbers, booleans and `null`. An object is not a valid value, and an array cannot contain an object or an array.
+`ItemValue` is also a bean. It accepts a string, a number, a boolean, `null`, or an array of strings, numbers, booleans and `null`. `undefined` is not a valid value, because JSON drops a key that has it. Use `null` for an item with no value. An object is not a valid value, and an array cannot contain an object or an array.
 
 Write each item with one key. `ItemUtil` reads the first key of an item.
 

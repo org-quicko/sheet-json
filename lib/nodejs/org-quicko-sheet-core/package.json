@@ -65,7 +65,7 @@
 		"node": ">=8.0.0"
 	},
 	"dependencies": {
-		"@org-quicko/core": "3.0.0-alpha.2",
+		"@org-quicko/core": "3.0.0-alpha.3",
 		"tslib": "^2.9.1",
 		"xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
 	},
