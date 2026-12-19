@@ -1,79 +1,38 @@
-import { JSONValue } from "@org-quicko/core";
-import "reflect-metadata";
+import { z } from "zod";
+
+/** A value that has no structure: a string, a number, a boolean or `null`. */
+const Primitive = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 
 /**
- * Represents an item with a key-value pair.
- * 
- * The class uses Reflect metadata to associate additional metadata with the class.
- * Metadata can be retrieved using the Reflect API.
+ * Schema of the value of an item: a string, a number, a boolean, `null`, or an
+ * array of strings, numbers, booleans and `null`.
+ *
+ * @remarks
+ * `undefined` is not a valid value, because JSON drops a key that has it. Use `null` for an item
+ * with no value. An object is not a valid value, and an array cannot contain an object or an array. Use a table,
+ * or more items, for data with a structure.
  */
-@Reflect.metadata('name', 'item')
-export class Item {
+export const ItemValue = z.union([Primitive, z.array(Primitive)]);
 
-	private key: string;
+/** The value of an item: a primitive, `null`, or an array of primitives. */
+export type ItemValue = z.infer<typeof ItemValue>;
 
-	private value: JSONValue;
+/**
+ * Schema of one named value of a list. An item is one key with one value.
+ *
+ * @example
+ * ```ts
+ * import { Item } from "@org-quicko/sheet";
+ *
+ * const currency: Item = { currency: "INR" };
+ * const languages: Item = { languages: ["en", "hi"] };
+ *
+ * Item.safeParse({ address: { city: "Pune" } }).success; // => false
+ * ```
+ */
+export const Item = z.record(z.string(), ItemValue).refine((item) => Object.keys(item).length === 1, {
+	message: "An item must have exactly one key-value pair",
+});
 
-	/**
-	 * Constructs an Item instance.
-	 * @param key - The key of the item.
-	 * @param value - The value associated with the key.
-	 */
-	constructor(key: string, value: JSONValue) {
-		this.key = key;
-		this.value = value;
-	}
-
-	/**
-	 * Retrieves the key of the item.
-	 * @returns The key as a string.
-	 */
-	public getKey(): string {
-		return this.key;
-	}
-
-	/**
-	 * Retrieves the value of the item.
-	 * @returns The value as an Object.
-	 */
-	public getValue(): JSONValue {
-		return this.value;
-	}
-
-	/**
-	 * Converts the value to a boolean.
-	 * @returns The boolean representation of the value.
-	 */
-	public getBooleanValue(): boolean {
-		return Boolean(this.value);
-	}
-
-	/**
-	 * Converts the value to a number.
-	 * If the conversion fails, it returns NaN instead of null.
-	 * @returns The numeric representation of the value, or NaN if conversion fails.
-	 */
-	public getNumberValue(): number {
-		const numericValue = Number(this.value);
-		return Number.isNaN(numericValue) ? NaN : numericValue;
-	}
-
-	/**
-	 * Converts the value to a string.
-	 * @returns The string representation of the value.
-	 */
-	public getStringValue(): string {
-		return String(this.value);
-	}
-
-	/**
-	 * Compares this Item to another Item.
-	 * The comparison is case-insensitive for the key and exact for the value.
-	 * 
-	 * @param {Item} item - The item to compare with.
-	 * @returns {boolean} - True if the items are equal, false otherwise.
-	 */
-	public equals(item: Item): boolean {
-		return this.getKey().toLowerCase() === item.getKey().toLowerCase() && this.getValue() === item.getValue();
-	}
-}
+/** One named value of a list, as an object with one key: `{ "currency": "INR" }`. */
+export type Item = z.infer<typeof Item>;

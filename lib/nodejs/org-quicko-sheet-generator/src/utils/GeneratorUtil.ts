@@ -25,13 +25,15 @@ export class GeneratorUtil {
 	}
 
 	/**
-	 * Converts a snake_case string to camelCase.
+	 * Converts a snake_case string to camelCase. Each character that is not a letter or a digit
+	 * separates two words, so "@entity" becomes "entity".
 	 * @param str - The snake_case string to convert
 	 * @returns The camelCase string
 	 */
 	public static toCamelCase(str: string): string {
 		return str
-			.split("_")
+			.split(/[^A-Za-z0-9]+/)
+			.filter(Boolean)
 			.map((word, index) => (index === 0 ? word : this.capitalize(word)))
 			.join("");
 	}
@@ -65,28 +67,148 @@ export class GeneratorUtil {
 	}
 
 	/**
-	 * Converts a JSON Schema type to its TypeScript equivalent.
-	 * @param type - The JSON Schema type to convert
-	 * @returns The corresponding TypeScript type
+	 * Builds the name of a generated schema, type or util class from a sheet-json name.
+	 * @param name - The snake_case name of the workbook, sheet or block
+	 * @param suffix - The suffix that says what the node is, for example "Table"
+	 * @returns The PascalCase name, which ends with the suffix
 	 */
-	public static getTypeScriptType(type: unknown): string {
-		if (Array.isArray(type)) {
-			return type.map((t) => this.getTypeScriptType(t)).join(" | ");
+	public static className(name: string, suffix: string): string {
+		return this.sanitizeName(this.capitalize(this.toCamelCase(name)), suffix);
+	}
+
+	/**
+	 * Makes a valid parameter name from a camelCase name. A name cannot start with a digit and
+	 * cannot be a reserved word.
+	 * @param camelCaseName - The camelCase name of a column or a key
+	 * @returns The parameter name
+	 */
+	public static variableName(camelCaseName: string): string {
+		const reserved = /^(break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|export|extends|false|finally|for|function|if|import|in|instanceof|new|null|return|super|switch|this|throw|true|try|typeof|var|void|while|with|yield|let|static|await|arguments|eval|package|interface|private|protected|public|implements)$/;
+		return /^[0-9]/.test(camelCaseName) || reserved.test(camelCaseName) ? `_${camelCaseName}` : camelCaseName;
+	}
+
+	/**
+	 * Writes a value as a TypeScript literal.
+	 * @param value - The value to write
+	 * @returns The source code of the literal
+	 */
+	public static literal(value: unknown): string {
+		return JSON.stringify(value);
+	}
+
+	/**
+	 * Converts the JSON Schema of a table column or a list value to the source code of a zod schema.
+	 * @param field - The JSON Schema of the field
+	 * @returns The source code of the zod schema
+	 */
+	public static getZodType(field: Record<string, any> | undefined): string {
+		const types: string[] = [field?.type].flat().filter(Boolean);
+		const nullable = types.includes("null");
+		const valueTypes = types.filter((type) => type !== "null");
+
+		let zodType: string;
+		if (field?.enum?.length) {
+			zodType = `z.literal(${this.literal(field.enum)})`;
+		} else if (valueTypes.length === 0) {
+			return nullable ? "z.null()" : "JSONValue";
+		} else if (valueTypes.length === 1) {
+			zodType = this.getZodValueType(valueTypes[0], field!);
+		} else {
+			zodType = `z.union([${valueTypes.map((type) => this.getZodValueType(type, field!)).join(", ")}])`;
 		}
 
+		return nullable ? `${zodType}.nullable()` : zodType;
+	}
+
+	/**
+	 * Converts the JSON Schema of a table column or a list value to a TypeScript type.
+	 * @param field - The JSON Schema of the field
+	 * @returns The source code of the TypeScript type
+	 */
+	public static getTypeScriptType(field: Record<string, any> | undefined): string {
+		const types: string[] = [field?.type].flat().filter(Boolean);
 		const typeMap: Record<string, string> = {
-			integer: "number",
-			number: "number",
-			epoch: "number",
-			long: "number",
-			null: "null",
 			string: "string",
+			integer: "number",
+			long: "number",
+			epoch: "number",
+			number: "number",
 			boolean: "boolean",
 			object: "JSONObject",
 			array: "JSONArray",
+			null: "null",
 		};
 
-		return typeMap[type as string] || "unknown";
+		const names: string[] = field?.enum?.length ? field.enum.map((value: unknown) => this.literal(value)) : types.filter((type) => type !== "null").map((type) => typeMap[type] ?? "JSONValue");
+		if (types.includes("null")) {
+			names.push("null");
+		}
+		return names.length ? Array.from(new Set(names)).join(" | ") : "JSONValue";
+	}
+
+	/**
+	 * Writes the import of the JSON types that the given source code uses. @org-quicko/sheet exports them again.
+	 * @param code - The source code that follows the import
+	 * @returns The import statement with a line break, or an empty string
+	 */
+	public static coreImport(code: string): string {
+		const names = ["JSONArray", "JSONObject", "JSONValue"].filter((name) => new RegExp(`\\b${name}\\b`).test(code));
+		return names.length ? `import { ${names.join(", ")} } from "@org-quicko/sheet";\n` : "";
+	}
+
+	/**
+	 * Writes a property name. A name that is not a valid identifier is written in quotes.
+	 * @param name - The property name
+	 * @returns The source code of the property name
+	 */
+	public static propertyName(name: string): string {
+		return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) ? name : this.literal(name);
+	}
+
+	/**
+	 * Converts one JSON Schema type, with the rules that apply to it, to the source code of a zod schema.
+	 */
+	private static getZodValueType(type: string, field: Record<string, any>): string {
+		const rule = (method: string, value: unknown) => (value == null ? "" : `.${method}(${this.literal(value)})`);
+
+		switch (type) {
+			case "string": {
+				const pattern = field.pattern == null ? "" : `.regex(new RegExp(${this.literal(field.pattern)}))`;
+				return `z.string()${rule("min", field.minLength)}${rule("max", field.maxLength)}${pattern}`;
+			}
+			case "integer":
+			case "long":
+			case "epoch":
+				return `z.int()${rule("min", field.minimum)}${rule("max", field.maximum)}`;
+			case "number":
+				return `z.number()${rule("min", field.minimum)}${rule("max", field.maximum)}`;
+			case "boolean":
+				return "z.boolean()";
+			case "object":
+				return "JSONObject";
+			case "array":
+				return field.items && !Array.isArray(field.items) && typeof field.items === "object"
+					? `z.array(${this.getZodType(field.items)})`
+					: "JSONArray";
+			default:
+				return "JSONValue";
+		}
+	}
+
+	/**
+	 * Writes the zod schema for a value that matches one of the given schemas.
+	 * @param union - The start of the zod union call, for example "z.union(". The schemas follow as an array
+	 * @param schemas - The source code of each schema
+	 * @returns The source code of the zod schema
+	 */
+	public static oneOf(union: string, schemas: string[]): string {
+		if (schemas.length === 0) {
+			return "z.never()";
+		}
+		if (schemas.length === 1) {
+			return schemas[0];
+		}
+		return `${union}[${schemas.join(", ")}])`;
 	}
 
 	/**

@@ -1,255 +1,204 @@
 ---
-title: "Table — columnar data block with headers and rows"
+title: "Table — bean and TableUtil"
 sidebarTitle: "Table"
-description: "API reference for the Table class in Sheet.js. Stores columnar data as a header JSONArray and rows JSONArray, with column projection and row manipulation methods."
+description: "API reference for the Table bean and for TableUtil in Sheet.js."
 ---
 
-`Table` is the primary columnar data structure in Sheet.js. It extends `Block` and stores data as a flat header (`JSONArray`) and an array of row arrays (`JSONArray` of `JSONArray`s). Tables are attached to a `Sheet` and are identified during serialization by their `@entity` value of `"table"`. You can construct a `Table` directly, call `setHeader` to define column names, then use the various `addRow` / `removeRow` / `replaceRow` methods to manage data. The `getColumns()` method provides a column-oriented projection of the same data.
+A table is a block of repeating records. It has column names in `header` and one array of cells for each row in `rows`.
 
 ## Import
 
 ```ts
-import { Table } from '@org-quicko/sheet';
-import { JSONArray } from '@org-quicko/core';
+import { JSONValue, Table, TableUtil } from '@org-quicko/sheet';
 ```
 
 ---
 
-## Constructor
+## `Table`
+
+A bean: a zod schema and a type with the same name. It extends [`BaseObject`](/api/workbook#baseobject).
+
+<ResponseField name="@entity" type='"table"' required>
+  The entity of the object.
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  The name of the table.
+</ResponseField>
+
+<ResponseField name="metadata" type="JSONObject | null">
+  Optional key-value annotations.
+</ResponseField>
+
+<ResponseField name="header" type="(string | number)[]" required>
+  The column names.
+</ResponseField>
+
+<ResponseField name="rows" type="JSONValue[][] | null">
+  Each row is an array of cells. The cell at an index belongs to the column at the same index. If the input omits rows or sets them to `null`, parsing returns an empty array.
+</ResponseField>
+
+The bean does not examine the number of cells in a row. To validate the columns of one table, extend the bean:
 
 ```ts
-new Table()
+import { z } from 'zod';
+
+const OrdersRow = z.tuple([z.string(), z.number()]);
+const OrdersTable = Table.extend({ name: z.literal('orders_table'), rows: z.array(OrdersRow) });
 ```
 
-Creates a new `Table` with empty `header` and `rows` arrays. Both are initialized as `new JSONArray()`.
+The generator writes such beans for you. See [Serialization](/concepts/serialization#generated-beans-for-one-workbook).
 
 ---
 
-## Instance Methods
+## `JSONValue`
 
-### `getHeader()`
+A bean for one cell. It is `z.json()` from zod: a string, a number, a boolean, `null`, an array or an object. `@org-quicko/sheet` also exports `JSONObject` and `JSONArray`. There is no bean for a row or a column. Each of them is an array of JSON values.
+
+---
+
+## `TableUtil`
+
+All functions are static. The functions that change a table change the object that you give them. `TableUtil` does not validate rows. Use the `Table` bean for validation.
+
+### `create(name)`
 
 ```ts
-getHeader(): JSONArray
+static create(name: string): Table
 ```
 
-<ResponseField name="return" type="JSONArray">
-  The table's column header row. Returns an empty `JSONArray` when no header has been set.
+Creates a table with an empty header and no rows.
+
+---
+
+### `getHeader(table)`
+
+```ts
+static getHeader<T extends Table>(table: T): T['header']
+```
+
+Gets the column names.
+
+---
+
+### `setHeader(table, header)`
+
+```ts
+static setHeader<T extends Table>(table: T, header: T['header']): void
+```
+
+Sets the column names.
+
+---
+
+### `getRows(table)`
+
+```ts
+static getRows<T extends Table>(table: T): T['rows']
+```
+
+Gets all rows of the table.
+
+---
+
+### `getRow(table, index)`
+
+```ts
+static getRow<T extends Table>(table: T, index: number): T['rows'][number]
+```
+
+Gets a copy of a row. A change to the copy does not change the table.
+
+Throws a `RangeError` if the index is out of bounds.
+
+---
+
+### `addRow(table, row)`
+
+```ts
+static addRow<T extends Table>(table: T, row: T['rows'][number]): void
+```
+
+Adds a row to the end of the table.
+
+---
+
+### `addRows(table, rows)`
+
+```ts
+static addRows<T extends Table>(table: T, rows: T['rows']): void
+```
+
+Adds rows to the end of the table.
+
+---
+
+### `popRow(table)`
+
+```ts
+static popRow(table: Table): void
+```
+
+Removes the last row of the table.
+
+---
+
+### `replaceRow(table, index, row)`
+
+```ts
+static replaceRow<T extends Table>(table: T, index: number, row: T['rows'][number]): void
+```
+
+Replaces the row at an index.
+
+---
+
+### `removeRow(table, index)`
+
+```ts
+static removeRow(table: Table, index: number): void
+```
+
+Removes the row at an index.
+
+Throws a `RangeError` if the index is out of bounds.
+
+---
+
+### `getColumns(table)`
+
+```ts
+static getColumns(table: Table): JSONValue[][]
+```
+
+Gets all columns of the table.
+
+<ResponseField name="return" type="JSONValue[][]">
+  One array for each column. The first value is the column name. The cells of the rows follow. A row that has no cell for the column gives `null`. A table with an empty header gives an empty array.
 </ResponseField>
 
 ---
 
-### `setHeader(header)`
+## Example
 
 ```ts
-setHeader(header: JSONArray): void
-```
-
-Replaces the table's header with the supplied array. The order of elements in `header` must match the order of values in each row.
-
-<ParamField path="header" type="JSONArray" required>
-  A `JSONArray` of column name strings, e.g. `new JSONArray(['id', 'name', 'score'])`.
-</ParamField>
-
----
-
-### `getRows()`
-
-```ts
-getRows(): JSONArray
-```
-
-Returns the underlying rows array. Each element is itself a `JSONArray` representing one row.
-
-<ResponseField name="return" type="JSONArray">
-  All rows stored in the table. Returns an empty `JSONArray` when no rows have been added.
-</ResponseField>
-
----
-
-### `getRow(index)`
-
-```ts
-getRow(index: number): JSONArray
-```
-
-Retrieves a single row by its zero-based index.
-
-<ParamField path="index" type="number" required>
-  Zero-based row index.
-</ParamField>
-
-<ResponseField name="return" type="JSONArray">
-  A **new** `JSONArray` copy of the row at the given index.
-</ResponseField>
-
-<Note>
-  `getRow` returns a shallow copy of the row — `new JSONArray(rows.at(index))` — not a reference to the internal array. Mutating the returned value does **not** modify the table's stored data. Use `replaceRow` to update a row in place.
-</Note>
-
-<Warning>
-  Throws `RangeError: Index out of bounds: {index}` when `index >= table.length()`.
-</Warning>
-
----
-
-### `addRow(row)`
-
-```ts
-addRow(row: JSONArray): void
-```
-
-Appends a single row to the end of the table.
-
-<ParamField path="row" type="JSONArray" required>
-  A `JSONArray` whose elements correspond positionally to the header columns.
-</ParamField>
-
----
-
-### `addRows(rows)`
-
-```ts
-addRows(rows: JSONArray[]): void
-```
-
-Appends multiple rows in a single call. Each element of `rows` is treated the same as an argument to `addRow`.
-
-<ParamField path="rows" type="JSONArray[]" required>
-  An array of `JSONArray` row objects to append.
-</ParamField>
-
----
-
-### `popRow()`
-
-```ts
-popRow(): void
-```
-
-Removes the last row from the table. If the table has no rows, this is a no-op.
-
----
-
-### `replaceRow(index, row)`
-
-```ts
-replaceRow(index: number, row: JSONArray): void
-```
-
-Replaces the row at the given index with a new row array.
-
-<ParamField path="index" type="number" required>
-  Zero-based index of the row to replace.
-</ParamField>
-
-<ParamField path="row" type="JSONArray" required>
-  The replacement row data.
-</ParamField>
-
----
-
-### `removeRow(index)`
-
-```ts
-removeRow(index: number): void
-```
-
-Removes the row at the given index and collapses the rows array.
-
-<ParamField path="index" type="number" required>
-  Zero-based index of the row to remove.
-</ParamField>
-
-<Warning>
-  Throws `RangeError: Index out of bounds: {index}` when `index >= table.length()`.
-</Warning>
-
----
-
-### `getColumns()`
-
-```ts
-getColumns(): Array<Column>
-```
-
-Returns a column-oriented view of the table. Each `Column` in the returned array extends `Array<JSONValue>` and has the column's header value at index `0`, followed by the corresponding cell value from each row.
-
-<ResponseField name="return" type="Array<Column>">
-  One `Column` per header entry. Returns an empty array if the header is empty. Each `Column` exposes a `getColumnHeader(): string` helper method.
-</ResponseField>
-
----
-
-### `length()`
-
-```ts
-length(): number
-```
-
-<ResponseField name="return" type="number">
-  The number of data rows currently in the table (does not count the header).
-</ResponseField>
-
----
-
-## Inherited from `BaseObject`
-
-| Method | Signature | Description |
-|---|---|---|
-| `getName` | `getName(): string` | Returns `"table"` — set via `Reflect` metadata. |
-| `getEntity` | `getEntity(): string` | Returns `"table"` — the `@entity` discriminator value. |
-| `getMetadata` | `getMetadata(): JSONObject` | Returns the block's metadata map, lazily initialized. |
-| `setMetadata` | `setMetadata(value: JSONObject): void` | Replaces the block's metadata map. |
-
----
-
-## Epoch Date Column Headers
-
-<Note>
-  Column headers that contain the substring `"epoch"` trigger special date handling during XLSX import and export. On import, ISO 8601 date strings in that column are automatically converted to Unix epoch milliseconds (a `number`). On export, numeric epoch values in those columns are serialized back to ISO 8601 strings. Name your columns accordingly — e.g. `"created_epoch"`, `"updated_epoch"` — to opt in to this automatic conversion.
-</Note>
-
----
-
-## Usage Example
-
-```ts
-import { Table, Sheet, Workbook } from '@org-quicko/sheet';
-import { JSONArray } from '@org-quicko/core';
-import * as XLSX from 'xlsx';
-
-// ── Build a Table ─────────────────────────────────────────────────────────
-const table = new Table();
-table.setHeader(new JSONArray(['id', 'product', 'revenue', 'created_epoch']));
-
-table.addRow(new JSONArray([1, 'Widget A', 12500, 1704067200000]));
-table.addRow(new JSONArray([2, 'Widget B', 8300,  1704153600000]));
-table.addRow(new JSONArray([3, 'Widget C', 19900, 1704240000000]));
-
-console.log('Row count:', table.length()); // 3
-
-// ── Read a row (copy, not reference) ─────────────────────────────────────
-const row = table.getRow(0);
-console.log('First row:', row); // [1, 'Widget A', 12500, 1704067200000]
-
-// ── Replace and remove rows ───────────────────────────────────────────────
-table.replaceRow(1, new JSONArray([2, 'Widget B v2', 9100, 1704153600000]));
-table.removeRow(2); // removes 'Widget C'
-
-// ── Column-oriented access ────────────────────────────────────────────────
-const columns = table.getColumns();
-columns.forEach((col) => {
-  console.log('Column:', col.getColumnHeader(), '→', col.slice(1));
-});
-
-// ── Export to XLSX ────────────────────────────────────────────────────────
-const sheet = new Sheet();
-sheet.addBlock(table);
-
-const workbook = new Workbook();
-workbook.addSheet(sheet);
-
-const xlsxWb = Workbook.toXlsx(workbook);
-XLSX.writeFile(xlsxWb, './output.xlsx');
+import { Table, TableUtil } from '@org-quicko/sheet';
+
+const table = TableUtil.create('orders_table');
+TableUtil.setHeader(table, ['id', 'name']);
+
+TableUtil.addRows(table, [
+  [1, 'first'],
+  [2, 'second'],
+]);
+TableUtil.addRow(table, [3, 'third']);
+TableUtil.replaceRow(table, 0, [10, 'tenth']);
+TableUtil.removeRow(table, 1);
+
+TableUtil.getRows(table);    // [[10, 'tenth'], [3, 'third']]
+TableUtil.getRow(table, 0);  // [10, 'tenth'], a copy
+TableUtil.getColumns(table); // [['id', 10, 3], ['name', 'tenth', 'third']]
+table.rows.length;     // 2
+
+Table.parse(table);
 ```

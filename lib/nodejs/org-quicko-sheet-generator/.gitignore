@@ -2,3 +2,6 @@ dist
 lib
 node_modules
 coverage
+
+# Code that the tests generate
+tests/.generated-*

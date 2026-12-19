@@ -54,22 +54,19 @@
         "tab": "API Reference",
         "groups": [
           {
-            "group": "Data Classes",
+            "group": "Beans and utils",
             "pages": [
               "api/workbook",
               "api/sheet",
               "api/table",
               "api/list",
-              "api/item",
-              "api/row",
-              "api/column"
+              "api/item"
             ]
           },
           {
             "group": "Utilities",
             "pages": [
-              "api/workbook-converter",
-              "api/types"
+              "api/workbook-converter"
             ]
           }
         ]

@@ -4,72 +4,64 @@ import { FileUtil } from "./FileUtil";
 import { GeneratorUtil } from "./GeneratorUtil";
 
 export class WorkbookGeneratorUtil {
-	public static generate(schema: JsonSchema, sheetSchemas: JsonSchema[], workbookDir: string, classNames: { workbook: string[] }): void {
-		const workbookNameEnum = GeneratorUtil.getFirstEnum(schema, "name");
-		const workbookClassName = GeneratorUtil.sanitizeName(GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(workbookNameEnum)), "Workbook");
+	/**
+	 * Writes the zod bean of a workbook, and the util class that has an add method and a get
+	 * method for each sheet.
+	 * @param schema - The JSON Schema of the workbook
+	 * @param sheets - The original names and generated symbols of the sheets
+	 * @param workbookDir - The directory for the generated workbook
+	 */
+	public static generate(schema: JsonSchema, sheets: { name: string; sourceName: string; className: string; methodName: string }[], workbookDir: string): void {
+		const workbookName = GeneratorUtil.getFirstEnum(schema, "name");
+		const workbookClassName = GeneratorUtil.className(workbookName, "Workbook");
 
-		// Keep track for mixin generation
-		classNames.workbook.push(workbookClassName);
+		const imports = sheets
+			.map((sheet) => `import { ${sheet.className}, ${sheet.className}Util } from "../sheets/${GeneratorUtil.toKebabCase(sheet.sourceName)}/${sheet.className}";`)
+			.join("\n");
 
-		const sheetSubtypes: string[] = [];
-		const sheetImports: string[] = [];
-		const sheetMethods: string[] = [];
+		const accessors = sheets
+			.map(
+				(sheet) => `
+	static add${sheet.methodName}(workbook: ${workbookClassName}, sheet: ${sheet.className}): void {
+		WorkbookUtil.addSheet(workbook, sheet);
+	}
 
-		sheetSchemas.forEach((sheetSchema) => {
-			const sheetNameEnum = GeneratorUtil.getFirstEnum(sheetSchema, "name");
-			const sheetClassName = GeneratorUtil.sanitizeName(GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(sheetNameEnum)), "Sheet");
+	/** Gets the sheet, or null if the workbook does not have it. */
+	static get${sheet.methodName}(workbook: ${workbookClassName}): ${sheet.className} | null {
+		return WorkbookUtil.getSheet(workbook, ${GeneratorUtil.literal(sheet.name)}) as ${sheet.className} | null;
+	}`,
+			)
+			.join("\n");
 
-			sheetSubtypes.push(`{\n\t\t\t\t\tvalue: ${sheetClassName},\n\t\t\t\t\tname: '${sheetNameEnum}'\n\t\t\t\t}`);
-			sheetImports.push(`import { ${sheetClassName} } from '../sheets/${GeneratorUtil.toKebabCase(sheetNameEnum)}/${sheetClassName}';`);
+		const sheetSchemaNames = GeneratorUtil.oneOf(
+			`z.discriminatedUnion("name", `,
+			sheets.map((sheet) => sheet.className),
+		);
 
-			sheetMethods.push(`
-    add${GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(sheetNameEnum))}(sheet: ${sheetClassName}): void {
-        this.addSheet(sheet);
-    }
+		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Workbook${sheets.length ? ", WorkbookUtil" : ""} } from "@org-quicko/sheet";
+import { z } from "zod";
+${imports}
 
-    get${GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(sheetNameEnum))}(): ${sheetClassName} {
-        return this.getSheet('${sheetNameEnum}') as ${sheetClassName};
-    }`);
-		});
+export const ${workbookClassName} = Workbook.extend({
+	name: z.literal(${GeneratorUtil.literal(workbookName)}),
+	sheets: z.array(${sheetSchemaNames}),
+});
 
-		const workbookImports = `
-import { Workbook, Sheet } from '@org-quicko/sheet';
-import { Expose, Type } from 'class-transformer';
-import { ValidateNested } from 'class-validator';
-import 'reflect-metadata';
-${sheetImports.join("\n")}`.trim();
+export type ${workbookClassName} = z.infer<typeof ${workbookClassName}>;
 
-		const workbookClass = `${GeneratorUtil.AUTO_GEN_COMMENT}${workbookImports}
-
-@Reflect.metadata('name', '${workbookNameEnum}')
-export class ${workbookClassName} extends Workbook {
-    @Expose()
-    @ValidateNested({ each: true })
-    @Type(() => Sheet, {
-        keepDiscriminatorProperty: true,
-        discriminator: {
-            property: 'name',
-            subTypes: [
-                ${sheetSubtypes.join(",\n\t\t\t\t")}
-            ],
-        },
-    })
-    override sheets: Array<Sheet> = new Array<Sheet>();
-    
-    constructor() {
-        super();
-        ${sheetSchemas
-			.map((sheetSchema) => {
-				const sheetNameEnum = GeneratorUtil.getFirstEnum(sheetSchema, "name");
-				const sheetClassName = GeneratorUtil.sanitizeName(GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(sheetNameEnum)), "Sheet");
-				return `this.sheets.push(new ${sheetClassName}());`;
-			})
-			.join("\n        ")}
-    }
-    ${sheetMethods.join("\n")}
+export class ${workbookClassName}Util {
+	/** Creates the workbook with each of its sheets and blocks, and no rows or items. */
+	static create(): ${workbookClassName} {
+		return {
+			"@entity": "workbook",
+			name: ${GeneratorUtil.literal(workbookName)},
+			sheets: [${sheets.map((sheet) => `${sheet.className}Util.create()`).join(", ")}],
+		};
+	}
+${accessors}
 }
-`.trim();
+`;
 
-		FileUtil.write(path.join(workbookDir, `${workbookClassName}.ts`), workbookClass);
+		FileUtil.write(path.join(workbookDir, `${workbookClassName}.ts`), content);
 	}
 }

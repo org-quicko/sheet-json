@@ -102,7 +102,7 @@ it('computes capital gains for the happy path', () => {
 })
 ```
 
-If the code works on typed classes, build the input with `plainToInstance(Workbook, json)` (`import 'reflect-metadata'` once in the test setup), call the code, assert with the generated getters, and serialize with `instanceToPlain` to compare against the golden file. Confirm the exact class and accessor names against the generated files first, since they follow the schema.
+If the code works on generated types, build the input with `<Name>Workbook.parse(json)`, call the code and assert with the generated getters (`<Name>RowUtil.get...`, `<Name>ListUtil.valueOf...`). The workbook is a plain object, so compare it against the golden file as it is. Confirm the exact bean and accessor names against the generated files first, since they follow the schema.
 
 For rejection tests, assert the failure the code reports. If the code has no validator of its own, `workbook_validate` is the model of what to expect, but the test has to call the project's code, not the MCP server.
 

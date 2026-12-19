@@ -18,7 +18,7 @@ Workbook
 ```
 
 - A **workbook** holds sheets, a **sheet** is a tab, and a **block** is one table or list on that sheet. Block order is meaningful.
-- Every node has `@entity` (`workbook`, `sheet`, `table` or `list`), a `name`, and optional `metadata` (key-value annotations). `@entity` is the discriminator a deserializer uses to pick the class. `name` is how code finds the node.
+- Every node has `@entity` (`workbook`, `sheet`, `table` or `list`), a `name`, and optional `metadata` (key-value annotations). `@entity` is the discriminator a deserializer uses to pick the type. `name` is how code finds the node.
 
 ```json
 {
@@ -50,7 +50,7 @@ Workbook
 
 ## Lists
 
-- `items` is an array of **single-key** objects: `{"currency": "INR"}`. The key reads like a label in column A and the value like the cell beside it.
+- `items` is an array of **single-key** objects: `{"currency": "INR"}`. The key reads like a label in column A and the value like the cell beside it. The value is a string, a number, a boolean, `null`, or an array of these. It is never an object, and an array never contains an object or an array.
 - Use a list for named, one-off values: totals, report parameters, a taxpayer profile.
 - Keys are unique within a list and keep their order.
 
@@ -116,6 +116,6 @@ If the server is not connected, edit the JSON files directly and follow the shap
 
 ## Libraries
 
-- Node: `@org-quicko/sheet` (`Workbook`, `Sheet`, `Table`, `List`, `Item`; `Workbook.fromXlsx(buffer)`, `Workbook.toXlsx(workbook)`).
+- Node: `@org-quicko/sheet` (zod beans `Workbook`, `Sheet`, `Table`, `List`, `Item`, each a schema and a type with the same name; util classes `WorkbookUtil`, `SheetUtil`, `TableUtil`, `ListUtil`, `ItemUtil`; `WorkbookUtil.fromXlsx(buffer)`, `WorkbookUtil.toXlsx(workbook)`).
 - Java: `in.org.quicko.sheet:core` (Jackson `JsonMapper`, `WorkbookUtil.toExcel`).
 - Generators: `@org-quicko/sheet-generator` (CLI) and `in.org.quicko.sheet:generator` (Maven plugin). See the `sheet-json-schema-to-code` skill.

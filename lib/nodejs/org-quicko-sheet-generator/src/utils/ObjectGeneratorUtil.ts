@@ -1,47 +1,69 @@
+import { tmpdir } from "node:os";
 import fs from "fs";
 import path from "path";
 import { JsonSchema } from "../beans/JsonSchema";
 import { FileUtil } from "./FileUtil";
 import { GeneratorUtil } from "./GeneratorUtil";
-import { MixinGeneratorUtil } from "./MixinGeneratorUtil";
-import { SheetGeneratorUtil } from "./SheetGeneratorUtil";
+import { type GeneratedDefinition, SheetGeneratorUtil } from "./SheetGeneratorUtil";
 import { WorkbookGeneratorUtil } from "./WorkbookGeneratorUtil";
-import { SchemaRefResolverUtil } from "./SchemaRefResolverUtil";
 
 // --- Core Code-Generation Logic -----------------------------
 
 /**
  * Given a JSON Schema that describes a "Workbook" object,
  * parse it to find all the Sheets and Blocks definitions.
- * Then generate TypeScript files for them, and also generate
- * "mixin" classes for each type.
+ * Then generate a zod bean and a util class for each of them.
  */
 export class ObjectGeneratorUtil {
 	/**
-	 * Generate TypeScript classes and mixins from a JSON Schema.
+	 * Generate zod beans and util classes from a JSON Schema.
 	 * @param schema - The JSON Schema to generate classes from.
 	 * @param outputDir - The directory to output the generated files to.
 	 */
 	public static generate(schema: JsonSchema, outputDir: string): void {
-		// Create class name tracking objects for this generation run
-		const classNames = {
-			workbook: [] as string[],
-			sheet: [] as string[],
-			table: [] as string[],
-			list: [] as string[],
-			row: [] as string[],
-		};
+		this.stage(outputDir, (dir) => this.writeWorkbook(schema, dir, new Map()));
+	}
 
-		// Create output folders if needed
+	/** Keep input subdirectories separate and publish only a complete tree. */
+	public static generateDirectory(inputDir: string, outputDir: string): void {
+		const visit = (input: string, output: string) => {
+			const definitions = new Map<string, GeneratedDefinition>();
+			const entries = fs.readdirSync(input, { withFileTypes: true });
+			for (const entry of entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
+				const file = path.join(input, entry.name);
+				if (entry.isDirectory()) {
+					visit(file, path.join(output, entry.name));
+				} else if (entry.isFile() && entry.name.endsWith(".json")) {
+					try {
+						this.writeWorkbook(JSON.parse(fs.readFileSync(file, "utf8")), output, definitions);
+					} catch (error) {
+						throw new Error(`${file}: ${error instanceof Error ? error.message : error}`, { cause: error });
+					}
+				}
+			}
+		};
+		this.stage(outputDir, (dir) => visit(inputDir, dir));
+	}
+
+	private static stage(outputDir: string, write: (dir: string) => void): void {
+		const staging = fs.mkdtempSync(path.join(tmpdir(), "sheet-generator-"));
+		try {
+			write(staging);
+			fs.cpSync(staging, outputDir, { recursive: true });
+		} finally {
+			fs.rmSync(staging, { recursive: true, force: true });
+		}
+	}
+
+	private static writeWorkbook(schema: JsonSchema, outputDir: string, definitions: Map<string, GeneratedDefinition>): void {
 		const baseDir = outputDir;
 		const workbookDir = path.join(baseDir, "workbook");
 		const sheetsDir = path.join(baseDir, "sheets");
 		const tablesDir = path.join(baseDir, "tables");
 		const listsDir = path.join(baseDir, "lists");
-		const mixinsDir = path.join(baseDir, "mixins");
 
 		// Create all directories
-		[baseDir, workbookDir, sheetsDir, tablesDir, listsDir, mixinsDir].forEach((dir) => FileUtil.mkdir(dir));
+		[baseDir, workbookDir, sheetsDir, tablesDir, listsDir].forEach((dir) => FileUtil.mkdir(dir));
 
 		// Read the "sheets" schema definition
 		const sheetsSchema = schema.properties?.sheets;
@@ -52,51 +74,13 @@ export class ObjectGeneratorUtil {
 		// Handle multiple sheet types if items is oneOf
 		const sheetSchemas = sheetsSchema.items.oneOf || [sheetsSchema.items];
 
-		// Generate workbook class with all sheet types
-		WorkbookGeneratorUtil.generate(schema, sheetSchemas, workbookDir, classNames);
-
-		// Generate sheet classes for each sheet type
-		sheetSchemas.forEach((sheetSchema) => SheetGeneratorUtil.generate(schema, sheetSchema, sheetsDir, tablesDir, listsDir, classNames));
-
-		    const commonBlocks = new Set<string>();
-
-		    sheetSchemas.forEach(sheet => {
-		        const sheetSchema = SchemaRefResolverUtil.resolveIfRef(sheet, schema)!;
-
-		        let blocksSchema = sheetSchema.properties?.blocks;
-		        blocksSchema = SchemaRefResolverUtil.resolveIfRef(blocksSchema, schema)!;
-		        if (!blocksSchema || blocksSchema.type !== 'array') {
-		            throw new Error(`Invalid JSON Schema: "blocks" definition not found or malformed.`);
-		        }
-
-		        let blockItems = blocksSchema.items;
-		        blockItems = SchemaRefResolverUtil.resolveIfRef(blockItems, schema)!;
-		        if (!blockItems) {
-		                    throw new Error(`Invalid JSON Schema: "blocks.items" not found.`);
-		                }
-
-		                let blockOneOf = blockItems?.oneOf;
-		                blockOneOf = SchemaRefResolverUtil.resolveIfRef(blockOneOf, schema)!;
-		                if (!Array.isArray(blockOneOf)) {
-		                    throw new Error(`Invalid JSON Schema: "blocks.items.oneOf" not found or not an array.`);
-		                }
-
-		        blockOneOf.forEach((block: JsonSchema) => {
-		          if (Boolean(block.$ref)) {
-		            const blockSchema = SchemaRefResolverUtil.resolveIfRef(block, schema)!;
-		        const blockNameEnum = GeneratorUtil.getFirstEnum(blockSchema, 'name');
-		        const blockEntityEnum = GeneratorUtil.getFirstEnum(blockSchema, '@entity');
-		        const blockClassName = GeneratorUtil.sanitizeName(
-		            GeneratorUtil.capitalize(GeneratorUtil.toCamelCase(blockNameEnum)),
-		            blockEntityEnum === 'list' ? 'List' : 'Table'
-		        );
-		        commonBlocks.add(blockClassName);
-		      }
-		    });
-		  });
-
-		// Generate mixin classes (one per type)
-		MixinGeneratorUtil.generate(mixinsDir, classNames, commonBlocks);
+		const workbook = GeneratorUtil.className(GeneratorUtil.getFirstEnum(schema, "name"), "Workbook");
+		if (definitions.has(workbook)) throw new Error(`Duplicate workbook "${workbook}".`);
+		definitions.set(workbook, { schema });
+		const sheets = sheetSchemas.map((sheet: JsonSchema) =>
+			SheetGeneratorUtil.generate(schema, sheet, sheetsDir, tablesDir, listsDir, definitions),
+		);
+		WorkbookGeneratorUtil.generate(schema, sheets, workbookDir);
 
 		// Generate index file
 		this.generateIndexFile(baseDir, [
@@ -104,13 +88,12 @@ export class ObjectGeneratorUtil {
 			{ folderPath: sheetsDir, importPath: "./sheets" },
 			{ folderPath: tablesDir, importPath: "./tables" },
 			{ folderPath: listsDir, importPath: "./lists" },
-			{ folderPath: mixinsDir, importPath: "./mixins" },
 		]);
 	}
 
 	/**
-	 * Generate an index file in the base directory that re-exports all generated classes
-	 * from the subdirectories (workbook, sheets, tables, lists, rows, mixins).
+	 * Generate an index file in the base directory that re-exports all generated code
+	 * from the subdirectories (workbook, sheets, tables, lists).
 	 */
 	private static generateIndexFile(baseDir: string, subfolders: { folderPath: string; importPath: string }[]): void {
 		try {

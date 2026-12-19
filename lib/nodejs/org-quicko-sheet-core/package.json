@@ -1,7 +1,7 @@
 {
 	"name": "@org-quicko/sheet",
-	"version": "2.0.0",
-	"description": "TypeScript toolkit featuring spreadsheet-like data structure & related utilities for modern internet applications.",
+	"version": "3.0.0",
+	"description": "TypeScript toolkit with zod schemas for a spreadsheet-like data structure & related utilities for modern internet applications.",
 	"author": "Quicko <developer@quicko.org.in>",
 	"main": "dist/cjs/index.cjs",
 	"module": "dist/esm/index.js",
@@ -26,21 +26,32 @@
 			"import": "./dist/esm/index.js",
 			"types": "./dist/types/index.d.ts"
 		},
+		"./utils": {
+			"require": "./dist/cjs/utils/index.cjs",
+			"import": "./dist/esm/utils/index.js",
+			"types": "./dist/types/src/utils/index.d.ts"
+		},
+		"./converters": {
+			"require": "./dist/cjs/converters/index.cjs",
+			"import": "./dist/esm/converters/index.js",
+			"types": "./dist/types/src/converters/index.d.ts"
+		},
 		"./beans": {
 			"require": "./dist/cjs/beans/index.cjs",
 			"import": "./dist/esm/beans/index.js",
-			"types": "./dist/types/beans/index.d.ts"
-		},
-		"./beans/*": {
-			"require": "./dist/cjs/beans/*.cjs",
-			"import": "./dist/esm/beans/*.js",
-			"types": "./dist/types/beans/*.d.ts"
+			"types": "./dist/types/src/beans/index.d.ts"
 		}
 	},
 	"typesVersions": {
 		"*": {
 			".": [
 				"./dist/types/index.d.ts"
+			],
+			"./utils": [
+				"./dist/types/src/utils/index.d.ts"
+			],
+			"./converters": [
+				"./dist/types/src/converters/index.d.ts"
 			],
 			"./beans": [
 				"./dist/types/src/beans/index.d.ts"
@@ -54,10 +65,7 @@
 		"node": ">=8.0.0"
 	},
 	"dependencies": {
-		"@org-quicko/core": "^2.0.7",
-		"class-transformer": "^0.5.1",
-		"class-validator": "^0.15.1",
-		"reflect-metadata": "^0.2.2",
+		"@org-quicko/core": "3.0.0-alpha.3",
 		"tslib": "^2.9.1",
 		"xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
 	},
@@ -77,6 +85,10 @@
 		"ts-node": "^10.9.2",
 		"typescript": "^6.0.3",
 		"typescript-native": "npm:typescript@^7.0.2",
-		"vitest": "^5.1.0"
+		"vitest": "^5.1.0",
+		"zod": "^4.6.7"
+	},
+	"peerDependencies": {
+		"zod": "^4.1.0"
 	}
 }
