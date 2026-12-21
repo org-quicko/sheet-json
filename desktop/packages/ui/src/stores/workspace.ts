@@ -48,7 +48,7 @@ export interface Doc {
   def?: WorkbookDef
   error?: string
   dirty: boolean
-  /** Text last read from or written to disk; lets reloads skip our own writes. */
+  /** Text last read from or written to the workspace; lets reloads skip our own writes. */
   saved: string
   /** Text of the schema file last read or written; empty when there is none yet. */
   schemaSaved: string
@@ -115,7 +115,7 @@ interface State {
   exportSchema(file: string): Promise<void>
   /** Loads a data file on its own, without opening a tab and without looking for a schema file. */
   loadStandalone(file: string): Promise<void>
-  /** Open files from anywhere on disk and edit them in place. */
+  /** Copy a file from disk into the workspace and open it. */
   openFromDisk(): Promise<void>
   /** Save to a new location chosen by the user; the tab follows the new file. */
   saveAs(file?: string): Promise<boolean>
@@ -227,8 +227,8 @@ export function activeDoc(): Doc | undefined {
 let untitledCount = 0
 
 /**
- * Writes the schema next to its data file when it changed. Returns the text now on disk. Where the host cannot write there
- * (a file opened without folder access in a browser) the data is still saved and the schema stays an explicit export.
+ * Writes the schema next to its data file when it changed. Returns the text now saved. If that write fails, the data is
+ * still saved and the schema stays an explicit export.
  */
 async function writeSchemaFile(platform: Platform, doc: Doc): Promise<string> {
   const text = serializeSchema(doc)
@@ -397,26 +397,23 @@ export const useStore = create<State>((set, get) => {
       const suggested = doc.untitled && /^Untitled-\d+\./.test(docTitle(key)) ? `${(doc.data?.name ?? "workbook").replace(/[^A-Za-z0-9._-]+/g, "_")}${DATA_EXT}` : docTitle(key)
       let target: string | null = null
       try {
-        if (platform.saveAs) target = (await platform.saveAs(suggested, text))?.key ?? null
-        else {
-          // No file picker here (older browsers): save into the workspace under a name the user gives.
-          target = await new Promise<string | null>((resolve) =>
-            get().askPrompt({
-              title: "Save as",
-              label: "File name",
-              initial: stripExt(suggested),
-              confirmLabel: "Save",
-              onSubmit: async (v) => {
-                const base = stripExt(v.trim()).replace(/[^A-Za-z0-9._-]+/g, "_")
-                if (!base) return resolve(null)
-                const name = base + DATA_EXT
-                if (get().files.includes(name) && name !== key && !window.confirm(`${name} already exists. Overwrite it?`)) return resolve(null)
-                await platform.writeFile(name, text)
-                resolve(name)
-              },
-            }),
-          )
-        }
+        // Save into the workspace under a name the user gives.
+        target = await new Promise<string | null>((resolve) =>
+          get().askPrompt({
+            title: "Save as",
+            label: "File name",
+            initial: stripExt(suggested),
+            confirmLabel: "Save",
+            onSubmit: async (v) => {
+              const base = stripExt(v.trim()).replace(/[^A-Za-z0-9._-]+/g, "_")
+              if (!base) return resolve(null)
+              const name = base + DATA_EXT
+              if (get().files.includes(name) && name !== key && !window.confirm(`${name} already exists. Overwrite it?`)) return resolve(null)
+              await platform.writeFile(name, text)
+              resolve(name)
+            },
+          }),
+        )
       } catch (e) {
         get().toast(`Save failed: ${(e as Error).message}`, "error")
         return false
@@ -519,43 +516,20 @@ export const useStore = create<State>((set, get) => {
     async openFromDisk() {
       const { platform } = get()
       if (!platform) return
-      if (!platform.openFromDisk) {
-        // No file picker with in-place access here: copy the file into browser storage instead.
-        const picked = await platform.openFileDialog()
-        if (!picked) return
-        let file = picked.name.endsWith(".json") ? picked.name : `${picked.name}.json`
-        if (fileKind(file) === "data") file = toDataFileName(file)
-        if (get().files.includes(file) && !window.confirm(`${file} already exists in browser storage. Overwrite it?`)) return
-        await platform.writeFile(file, picked.text)
-        await get().refreshFiles()
-        set((s) => {
-          const docs = { ...s.docs }
-          delete docs[file]
-          return { docs }
-        })
-        await get().openFile(file)
-        return
-      }
-      const picked = await platform.openFromDisk()
-      if (!picked?.length) return
-      for (const { key, text } of picked) {
-        if (fileKind(key) === "schema") {
-          // A schema file starts a new data file with that structure.
-          try {
-            const n = ++untitledCount
-            get().openUntitled(`untitled://${n}/${stripExt(docTitle(key))}${DATA_EXT}`, jsonSchemaToWorkbook(JSON.parse(text)))
-          } catch (e) {
-            get().toast(`Could not read ${docTitle(key)}: ${(e as Error).message}`, "error")
-          }
-          continue
-        }
-        if (!get().docs[key]) {
-          const doc = parseDoc(key, text, await readSchemaFile(platform, key))
-          set((s) => ({ docs: { ...s.docs, [key]: doc } }))
-        }
-        set((s) => ({ tabs: s.tabs.includes(key) ? s.tabs : [...s.tabs, key], active: key }))
-      }
-      get().requestFocus()
+      // A file picked from disk is copied into the workspace storage.
+      const picked = await platform.openFileDialog()
+      if (!picked) return
+      let file = picked.name.endsWith(".json") ? picked.name : `${picked.name}.json`
+      if (fileKind(file) === "data") file = toDataFileName(file)
+      if (get().files.includes(file) && !window.confirm(`${file} already exists in the workspace. Overwrite it?`)) return
+      await platform.writeFile(file, picked.text)
+      await get().refreshFiles()
+      set((s) => {
+        const docs = { ...s.docs }
+        delete docs[file]
+        return { docs }
+      })
+      await get().openFile(file)
     },
 
     async deleteFile(file) {

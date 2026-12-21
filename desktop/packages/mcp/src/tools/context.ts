@@ -19,7 +19,7 @@ import {
 } from "@sheet-tools/core"
 
 export interface McpHost {
-  /** The workspace folder: bare file names only. A schema and a workbook are told apart by their content, not their name. */
+  /** The workspace files (a folder for stdio, IndexedDB in the desktop app): bare file names only. A schema and a workbook are told apart by their content, not their name. */
   files: { list(): Promise<string[]>; read(name: string): Promise<string>; write(name: string, text: string): Promise<void>; remove(name: string): Promise<void> }
   /** Files elsewhere on disk, by absolute path. Only used after `confirm` approves the exact path. */
   external: { read(path: string): Promise<string>; write(path: string, text: string): Promise<void> }

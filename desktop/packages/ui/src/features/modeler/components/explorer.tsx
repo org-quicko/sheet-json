@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FilePlus2, FileJson, FileSpreadsheet, FolderOpen, List, Pencil, Table2, Trash2, X } from "lucide-react"
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FilePlus2, FileJson, FileSpreadsheet, FolderOpen, List, Pencil, Table2, Trash2 } from "lucide-react"
 import { useModeler } from "#stores/modeler"
 import { docTitle, useStore } from "#stores/workspace"
 import { cn, stripExt } from "#lib/utils"
@@ -55,9 +55,6 @@ export function Explorer() {
   const dataFile = useModeler((s) => s.dataFile)
   const docs = useStore((s) => s.docs)
   const workbooks = useModeler((s) => s.workbooks)
-  const openedSchemas = useModeler((s) => s.openedSchemas)
-  const openedWorkbooks = useModeler((s) => s.openedWorkbooks)
-  const opened = [...openedSchemas, ...openedWorkbooks]
   const { menu, open, close } = useContextMenu()
   const [closed, setClosed] = useState<Set<string>>(new Set())
   const panel = usePanelWidth("modeler-tree", 260, 180, 520)
@@ -82,15 +79,11 @@ export function Explorer() {
     { label: "Rename…", icon: <Pencil />, run: () => ask("Rename block", "Name", block, "Rename", (to) => run({ t: "renameBlock", sheet, block, to })) },
     { label: "Remove", icon: <Trash2 />, danger: true, run: () => run({ t: "removeBlock", sheet, block }) },
   ]
-  // A file opened from disk is only closed here; renaming, copying and deleting are for the workspace's own files.
-  const fileOps = (f: string): MenuItem[] =>
-    opened.includes(f)
-      ? [{ label: "Close", icon: <X />, run: () => m.closeOpened(f) }]
-      : [
-          { label: "Rename", icon: <Pencil />, run: () => ask("Rename file", "Name", stem(f), "Rename", (n) => void m.rename(f, n)) },
-          { label: "Duplicate", icon: <Copy />, run: () => void m.duplicate(f) },
-          { label: "Delete", icon: <Trash2 />, danger: true, run: () => void m.remove(f) },
-        ]
+  const fileOps = (f: string): MenuItem[] => [
+    { label: "Rename", icon: <Pencil />, run: () => ask("Rename file", "Name", stem(f), "Rename", (n) => void m.rename(f, n)) },
+    { label: "Duplicate", icon: <Copy />, run: () => void m.duplicate(f) },
+    { label: "Delete", icon: <Trash2 />, danger: true, run: () => void m.remove(f) },
+  ]
   const dataMenu = (f: string): MenuItem[] => fileOps(f)
   const schemaMenu = (f: string): MenuItem[] => [{ label: "New empty workbook from this schema", icon: <FilePlus2 />, run: () => void m.dataFromSchema(f) }, "separator", ...fileOps(f)]
 

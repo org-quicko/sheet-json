@@ -2,37 +2,39 @@ import type { McpStatus } from "@sheet-tools/ui"
 
 /** Channel names shared by main, preload and renderer. */
 export const CH = {
-  location: "ws:location",
-  list: "ws:list",
-  read: "ws:read",
-  write: "ws:write",
-  remove: "ws:delete",
-  choose: "ws:choose",
   changed: "ws:changed",
+  legacyFiles: "ws:legacy-files",
+  filesRequest: "files:request",
+  filesReply: "files:reply",
   openDialog: "dialog:open",
-  openFiles: "dialog:open-files",
-  saveDialog: "dialog:save",
   exportDialog: "dialog:export",
   mcpStatus: "mcp:status",
-  reveal: "ws:reveal",
   windowTheme: "window:theme",
 } as const
 
+/** The operations the main process asks the renderer to run on the workspace files in IndexedDB. */
+export type FileOp = "list" | "read" | "write" | "remove"
+
+export interface FileRequest {
+  id: number
+  op: FileOp
+  args: string[]
+}
+
+export interface FileReply {
+  id: number
+  ok: boolean
+  value?: unknown
+  error?: string
+}
+
 export interface SheetToolsApi {
-  location(): Promise<string>
-  list(): Promise<string[]>
-  read(name: string): Promise<string>
-  write(name: string, text: string): Promise<void>
-  remove(name: string): Promise<void>
-  choose(): Promise<boolean>
   openDialog(): Promise<{ name: string; text: string } | null>
-  /** Open files anywhere on disk. Keys are accepted by read/write afterwards; workspace files come back as bare names. */
-  openFiles(): Promise<{ key: string; text: string }[] | null>
-  /** Ask where to save, write there, and return the file key. */
-  saveDialog(name: string, text: string): Promise<{ key: string } | null>
   exportDialog(name: string, text: string): Promise<string | null>
-  /** Show a file in the system file manager. */
-  reveal(name: string): Promise<void>
+  /** The .json files of the workspace folder that older versions used, to copy into IndexedDB once. */
+  legacyFiles(): Promise<{ name: string; text: string }[]>
+  /** Serve the main process's file requests (for the MCP server) from IndexedDB. */
+  serveFiles(handler: (op: FileOp, args: string[]) => Promise<unknown>): void
   onChanged(cb: () => void): () => void
   /** Colour the window buttons (minimise, maximise, close) to match the app theme. */
   setWindowTheme(dark: boolean): void

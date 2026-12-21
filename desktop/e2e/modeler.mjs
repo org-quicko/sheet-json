@@ -1,5 +1,6 @@
 // End-to-end check of the workbench (Schemas and Data, unlinked) in the real Electron window (needs a display, e.g. xvfb-run):
 //   xvfb-run -a node e2e/modeler.mjs [screenshot-dir]
+// The files are kept in IndexedDB. The test seeds an old-style workspace folder, which the app copies into IndexedDB on its first launch.
 import { _electron } from "playwright"
 import { execSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
@@ -39,10 +40,28 @@ const rail = async (name) => {
   const b = page.getByRole("button", { name, exact: true })
   if ((await b.getAttribute("aria-pressed")) !== "true") await b.click()
 }
+/** The workspace files in IndexedDB: their names, or the text of one. */
+const stored = (name) =>
+  page.evaluate(
+    (name) =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open("sheet-tools-web", 1)
+        open.onsuccess = () => {
+          const s = open.result.transaction("files").objectStore("files")
+          const req = name ? s.get(name) : s.getAllKeys()
+          req.onsuccess = () => resolve(req.result)
+          req.onerror = () => reject(req.error)
+        }
+      }),
+    name,
+  )
+const read = (f) => stored(f)
 const fieldNames = async () => (await page.locator('[role=row][data-field]').evaluateAll((rs) => rs.map((r) => r.dataset.field)))
 const headers = async () => (await page.getByRole("columnheader").allInnerTexts()).map((t) => t.split("\n")[0]).filter(Boolean)
 
 try {
+  check("the old workspace folder was copied into IndexedDB", (await stored()).filter((f) => f.startsWith("people")), ["people.data.json", "people_2.data.json"])
+
   // 1. A new schema, built in the Schema view.
   // The Welcome screen shows on a first launch, offers both ways to begin, and Esc skips it without opening anything.
   check("welcome: the screen guides with two ways to begin", [await page.getByText("you can ship.").isVisible(), await page.getByRole("button", { name: /Design your first schema/ }).isVisible(), await page.getByRole("button", { name: /Import a workbook/ }).isVisible()], [true, true, true])
@@ -149,43 +168,42 @@ try {
   await page.getByRole("button", { name: "File", exact: true }).click()
   await page.getByRole("menuitem", { name: /^Open file/ }).click()
   await page.waitForTimeout(800)
-  check("Open file… opens the workbook in place", await page.locator('[data-node$="extra.data.json"]').isVisible(), true)
+  check("Open file… copies the workbook into the workspace and opens it", await page.locator('[data-node$="extra.data.json"]').isVisible(), true)
   // The folder icon in the Explorer opens a file of the list being shown.
   fs.writeFileSync(path.join(outside, "more.data.json"), fs.readFileSync(path.join(dir, "people.data.json")))
   await app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }) }, path.join(outside, "more.data.json"))
   await rail("Workbooks")
   await page.getByRole("button", { name: "Open workbook…" }).click()
   await page.waitForTimeout(600)
-  check("the Explorer's Open workbook… opens the file in place", await page.locator('[data-node$="more.data.json"]').isVisible(), true)
+  check("the Explorer's Open workbook… opens the file", await page.locator('[data-node$="more.data.json"]').isVisible(), true)
   await rail("Schemas")
   await page.getByRole("button", { name: "Open schema…" }).click()
   await page.waitForTimeout(600)
-  check("Open schema… refuses a workbook", [fs.readdirSync(dir).some((f) => f.startsWith("more.schema")), await page.getByText(/looks like a workbook, not a schema/).count() > 0], [false, true])
+  check("Open schema… refuses a workbook", [(await stored()).some((f) => f.startsWith("more.schema")), await page.getByText(/looks like a workbook, not a schema/).count() > 0], [false, true])
   fs.writeFileSync(path.join(outside, "notes.txt"), "{}")
   await app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }) }, path.join(outside, "notes.txt"))
   await page.getByRole("button", { name: "File", exact: true }).click()
   await page.getByRole("menuitem", { name: /^Open file/ }).click()
   await page.waitForTimeout(600)
-  check("a file that is not .json is refused", [fs.readdirSync(dir).some((f) => f.startsWith("notes")), await page.getByText(/not a \.json file/).count() > 0], [false, true])
+  check("a file that is not .json is refused", [(await stored()).some((f) => f.startsWith("notes")), await page.getByText(/not a \.json file/).count() > 0], [false, true])
   check("the File menu has no Open workspace folder", (await (async () => { await page.getByRole("button", { name: "File", exact: true }).click(); const n = await page.getByRole("menuitem", { name: /workspace folder/ }).count(); await page.keyboard.press("Escape"); return n })()), 0)
 
   // 6. Nothing is written until Save: no Save button in the title bar, Save lives in the File menu and on Ctrl+S.
   check("no Save button", await page.getByRole("button", { name: "Save", exact: true }).count(), 0)
   await page.waitForTimeout(1500)
-  check("nothing saved before Save", fs.readFileSync(path.join(dir, "people.schema.json"), "utf8").includes('"years"'), false)
+  check("nothing saved before Save", (await read("people.schema.json")).includes('"years"'), false)
   check("there is no native menu bar", await app.evaluate(({ Menu }) => Menu.getApplicationMenu() === null), true)
   await page.getByRole("button", { name: "File", exact: true }).click()
   check("the app's File menu offers Save and Save all", [await page.getByRole("menuitem", { name: /^Save(?! (all|as))/ }).isVisible(), await page.getByRole("menuitem", { name: /^Save all/ }).isVisible()], [true, true])
   await page.getByRole("menuitem", { name: /^Save(?! (all|as))/ }).click()
   await page.waitForTimeout(800)
-  const read = (f) => fs.readFileSync(path.join(dir, f), "utf8")
-  const schemaText = read("people.schema.json")
+  const schemaText = await read("people.schema.json")
   check("the schema was saved with the rename", schemaText.includes('"years"'), true)
   check("and the workbook's columns did not follow it", schemaText.includes('"age"'), false)
-  const saved = JSON.parse(read("people.data.json")).sheets[0].blocks[0]
+  const saved = JSON.parse(await read("people.data.json")).sheets[0].blocks[0]
   check("the edited workbook was saved with its columns", saved.header, ["name", "age"])
   check("and its new row", saved.rows[2][0], "Zed")
-  check("the other workbook is untouched", JSON.parse(read("people_2.data.json")).sheets[0].blocks[0].header, ["name", "age"])
+  check("the other workbook is untouched", JSON.parse(await read("people_2.data.json")).sheets[0].blocks[0].header, ["name", "age"])
 
   // Menu bar: File, Edit, View and Help, with shortcuts and docs under Help.
   const menuNames = await page.getByRole("navigation", { name: "Menu" }).getByRole("button").allInnerTexts()
@@ -201,7 +219,7 @@ try {
   if (shots) await page.screenshot({ path: path.join(shots, "3-file-menu.png"), clip: { x: 0, y: 0, width: 600, height: 420 } })
   await page.keyboard.press("Escape")
 
-  // 7. A file opened from elsewhere on disk is saved where it is, and nothing is copied into the workspace.
+  // 7. A file opened from disk is a copy: Save writes the workspace copy and leaves the file on disk as it was.
   await rail("Workbooks")
   await page.locator('[data-node$="extra.data.json"]').click()
   await page.waitForTimeout(400)
@@ -212,8 +230,22 @@ try {
   await page.waitForTimeout(300)
   await page.keyboard.press("Control+s")
   await page.waitForTimeout(800)
-  check("the opened file was saved in place", fs.readFileSync(path.join(outside, "extra.data.json"), "utf8").includes("Yan"), true)
-  check("and not copied into the workspace", fs.existsSync(path.join(dir, "extra.data.json")), false)
+  check("the workspace copy was saved", (await read("extra.data.json")).includes("Yan"), true)
+  check("and the file on disk is untouched", fs.readFileSync(path.join(outside, "extra.data.json"), "utf8").includes("Yan"), false)
+
+  // 8. The MCP server reaches the files in IndexedDB through the window.
+  const status = await page.evaluate(() => window.sheetTools.mcpStatus())
+  const mcp = async (name, args) => {
+    const res = await fetch(status.url, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${status.token}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+    })
+    return (await res.json()).result.content[0].text
+  }
+  check("MCP file_list sees the workspace files", (await mcp("file_list", {})).includes("extra.data.json"), true)
+  await mcp("workbook_add_rows", { file: "people_2.data.json", sheet: "sheet_1", table: "people", rows: [["Mia", 22]] })
+  check("an MCP edit is saved in IndexedDB", (await read("people_2.data.json")).includes("Mia"), true)
 } catch (e) {
   failures++
   console.log("FAIL", e.message)

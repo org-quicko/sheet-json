@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { tinykeys } from "tinykeys"
-import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, FolderCog, Moon, PanelLeft, PanelRight, Pencil, Pin, Search, Sun, Trash2, X } from "lucide-react"
+import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, Moon, PanelLeft, PanelRight, Pencil, Pin, Search, Sun, Trash2, X } from "lucide-react"
 import { toDataFileName } from "@sheet-tools/core"
 import { docTitle, isWorkspaceKey, useStore } from "#stores/workspace"
 import { usePlatform } from "#lib/platform"
@@ -96,7 +96,6 @@ function Titlebar() {
 }
 
 function Sidebar() {
-  const platform = usePlatform()
   const files = useStore((s) => s.files)
   const docs = useStore((s) => s.docs)
   const active = useStore((s) => s.active)
@@ -194,11 +193,6 @@ function Sidebar() {
           <Button variant="ghost" size="icon" className="size-6" aria-label="Open file" title={`Open file (${formatKeys("$mod+o")})`} onClick={() => run("file.open")}>
             <FolderOpen />
           </Button>
-          {platform.chooseFolder && (
-            <Button variant="ghost" size="icon" className="size-6" aria-label="Choose workspace folder" title="Choose workspace folder" onClick={async () => (await platform.chooseFolder!()) && (await useStore.getState().init(platform))}>
-              <FolderCog />
-            </Button>
-          )}
         </span>
       </div>
       <div
@@ -219,16 +213,6 @@ function Sidebar() {
   )
 }
 
-/** The full path of a file: a workspace name joined to the workspace folder, or an opened file's own path. Null for files with no path yet. */
-function absolutePath(key: string, location: string): string | null {
-  if (key.startsWith("untitled://") || key.startsWith("fs://")) return null
-  if (/^([A-Za-z]:)?[\\/]/.test(key)) return key
-  if (!location) return null
-  return location + (location.includes("\\") ? "\\" : "/") + key
-}
-
-const fileManagerName = /Win/i.test(typeof navigator === "undefined" ? "" : navigator.platform) ? "File Explorer" : isMac ? "Finder" : "File Manager"
-
 /** Right-click menu of an editor tab, with the actions of VS Code's that apply here. */
 function useTabMenu() {
   const platform = usePlatform()
@@ -237,7 +221,6 @@ function useTabMenu() {
     const s = useStore.getState()
     const i = s.tabs.indexOf(t)
     const unpinned = (files: string[]) => files.filter((f) => !s.pinned.includes(f))
-    const full = absolutePath(t, s.location)
     const copy = async (text: string, what: string) => {
       await platform.copyText?.(text)
       s.toast(`${what} copied`)
@@ -249,10 +232,8 @@ function useTabMenu() {
       { label: "Close Saved", disabled: unpinned(s.tabs.filter((f) => !s.docs[f]?.dirty)).length === 0, run: () => s.closeMany(unpinned(s.tabs.filter((f) => !s.docs[f]?.dirty))) },
       { label: "Close All", disabled: unpinned(s.tabs).length === 0, run: () => s.closeMany(unpinned(s.tabs)) },
       "separator",
-      { label: "Copy Path", icon: <Copy />, disabled: !full, run: () => full && void copy(full, "Path") },
-      { label: "Copy Relative Path", disabled: !full || !isWorkspaceKey(t), run: () => void copy(t, "Relative path") },
+      { label: "Copy Name", icon: <Copy />, disabled: t.startsWith("untitled://"), run: () => void copy(t, "Name") },
       "separator",
-      ...(platform.revealFile ? ([{ label: `Reveal in ${fileManagerName}`, icon: <FolderOpen />, disabled: !full, run: () => void platform.revealFile!(t) }] as MenuItem[]) : []),
       {
         label: "Reveal in Explorer View",
         disabled: !isWorkspaceKey(t) || t.startsWith("untitled://"),

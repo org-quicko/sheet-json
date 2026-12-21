@@ -8,7 +8,7 @@ packages/core     pure TypeScript: schema model, JSON Schema import/export, vali
 packages/mcp      MCP server (tools), localhost HTTP transport and a stdio CLI, plus the workspace file layer
 packages/ui       React + Tailwind + shadcn-style components: workbench, data grid, field dialog, structure panel, command palette
 apps/web          Vite SPA. Files live in browser storage (IndexedDB)
-apps/desktop      Electron shell. Files live in a workspace folder (default ~/Documents/Sheet Tools)
+apps/desktop      Electron shell. Files live in the app's storage (IndexedDB), the same as on the web
 ```
 
 The existing Next.js app in `frontend/nextjs/org-quicko-sheet-tools` is untouched.
@@ -27,13 +27,13 @@ pnpm typecheck && pnpm test && pnpm build
 
 **"Electron uninstall" error?** pnpm blocks dependency install scripts by default, so Electron's binary was never downloaded. The repo now allow-lists `electron` and `esbuild` (in `package.json` and `pnpm-workspace.yaml`), but if you installed before pulling this, run `pnpm install --force` or `pnpm setup:electron` once, then `pnpm dev:desktop`.
 
-Set `SHEET_TOOLS_WORKSPACE=/some/folder` to point the desktop app at a different workspace for testing.
+Both apps keep the workspace files in IndexedDB. The first time the desktop app starts with this storage, it copies the `.json` files of the workspace folder that older versions used (`~/Documents/Sheet Tools`, the folder you chose, or `SHEET_TOOLS_WORKSPACE`) into IndexedDB. It does not change or delete that folder.
 
 ## Files
 
-Data files are named `<name>.data.json` (a plain `.json` still opens as data). Use **Open file…** (Ctrl/Cmd+O) to open one from disk and **Save** / **Save as…** (Ctrl/Cmd+Shift+S) to write it back; new files stay untitled until saved. Side panels resize by dragging their edge (double-click to reset).
+Data files are named `<name>.data.json` (a plain `.json` still opens as data). Use **Open file…** (Ctrl/Cmd+O) to copy one from disk into the workspace and open it. **Save** / **Save as…** (Ctrl/Cmd+Shift+S) write to the workspace, not back to the file on disk; use **Export** to save a copy to disk. New files stay untitled until saved. Side panels resize by dragging their edge (double-click to reset).
 
-**Each data file owns its schema.** It is saved next to the data as `<name>.schema.json` (report.data.json and report.schema.json), in the same JSON Schema shape the existing Sheet Tools site produces, so it is a normal file other tools can read. The Explorer shows one entry for the pair. Why a sidecar file: the data format stays exactly sheet-json (nothing embedded in it), the schema is a standalone artifact you can version, diff and hand to other tools, and the MCP tools find it by name with no lookup. Rename, duplicate and delete move the pair together. Where a host cannot write beside a file (a file opened in a browser without folder access) the data is saved and the schema stays an explicit **Export schema…**.
+**Each data file owns its schema.** It is saved next to the data as `<name>.schema.json` (report.data.json and report.schema.json), in the same JSON Schema shape the existing Sheet Tools site produces, so it is a normal file other tools can read. The Explorer shows one entry for the pair. Why a sidecar file: the data format stays exactly sheet-json (nothing embedded in it), the schema is a standalone artifact you can version, diff and hand to other tools, and the MCP tools find it by name with no lookup. Rename, duplicate and delete move the pair together. If the schema cannot be saved, the data is still saved and the schema stays an explicit **Export schema…**.
 
 ## Keyboard
 
@@ -43,13 +43,15 @@ Press `?` in the app for the full list. Highlights: `Cmd/Ctrl+K` command palette
 ## Security model (desktop)
 
 The renderer is sandboxed (`contextIsolation`, no Node integration, strict CSP). It reaches the disk only through a small
-typed IPC surface that accepts bare `*.json` file names inside the workspace folder; paths are validated in the main process.
+typed IPC surface: native dialogs to open a copy of a file and to export a copy. The workspace files stay in the renderer's IndexedDB.
 
 ## MCP server
 
-The desktop app runs a local MCP server over the workspace folder for as long as it is open; there is nothing to switch on. It listens on `127.0.0.1:7421` only, requires a bearer token (kept in the app's settings, never shown; the **Claude Code** and **Claude Desktop** buttons in the sidebar card copy a ready-made connect command or config that includes it), and rejects browser origins.
+The desktop app runs a local MCP server over the workspace files for as long as it is open; there is nothing to switch on. It listens on `127.0.0.1:7421` only, requires a bearer token (kept in the app's settings, never shown; the **Claude Code** and **Claude Desktop** buttons in the sidebar card copy a ready-made connect command or config that includes it), and rejects browser origins.
 
-**Safety model.** The server reaches the workspace folder, plus any `.json` file you open from disk with `file_open`. The app asks you (a native dialog) before the steps that cannot be undone: overwriting a file, any `remove_*` or `delete_*`, and the first access to a path outside the workspace (the dialog names the exact path; once approved, that file is edited in place until the app restarts). Declining changes nothing.
+The workspace files are in IndexedDB in the app window, so the server reads and writes them through the window. The window must be open for the workspace tools to work.
+
+**Safety model.** The server reaches the workspace files, plus any `.json` file you open from disk with `file_open`. The app asks you (a native dialog) before the steps that cannot be undone: overwriting a file, any `remove_*` or `delete_*`, and the first access to a path outside the workspace (the dialog names the exact path; once approved, that file is edited in place until the app restarts). Declining changes nothing.
 
 **Tools** (34), in three groups named by prefix. Rows, items and indexes are zero-based. Schemas and workbooks are separate files with no link between them; a tool only uses a schema when you name it.
 
