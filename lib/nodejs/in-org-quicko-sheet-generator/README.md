@@ -69,7 +69,9 @@ Ensure your IDE recognizes the generated directory as part of your project's sou
 
 ### Example
 
-[`examples/sales`](examples/sales/) has a sample workbook, the JSON schema made from it, the generated code and code that uses it.
+[MovieSpace](examples/moviespace/) shows how to generate a `MoviesWorkbook`, add viewer ratings, and calculate vote counts and average ratings for a film catalogue.
+
+Start with [submitMovieRating.ts](examples/moviespace/submitMovieRating.ts) and [rebuildMovieCatalogue.ts](examples/moviespace/rebuildMovieCatalogue.ts).
 
 ### Available commands
 
