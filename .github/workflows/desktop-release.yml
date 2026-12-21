@@ -1,6 +1,7 @@
 name: Desktop release
 
-# Tag desktop-vX.Y.Z to build installers for Windows, macOS and Linux and attach them to a draft GitHub Release.
+# Tag desktop-vX.Y.Z to build installers for Windows, macOS and Linux, publish them as a GitHub Release with signed
+# checksums, and update the sheet-tools cask in org-quicko/homebrew-tap, as the silo release does.
 # Run it by hand with a version (for example 0.1.0) to do the same without a tag.
 # Run it by hand with the version left empty to try the build: installers are kept as workflow artifacts only.
 on:
@@ -28,15 +29,78 @@ jobs:
     name: Create draft release
     runs-on: ubuntu-latest
     steps:
-      - name: Create the draft if it does not exist
+      - name: Checkout repository
+        if: env.RELEASE_VERSION != ''
+        uses: actions/checkout@v7
+
+      # The notes are the version's section of desktop/CHANGELOG.md, then the install and verify text.
+      # A release without a section stops here, before anything is built.
+      - name: Write the release notes
+        if: env.RELEASE_VERSION != ''
+        shell: bash
+        run: |
+          version="${RELEASE_VERSION#desktop-v}"
+          awk -v heading="## [$version]" '
+            /^## / { if (found) exit; found = index($0, heading) == 1; next }
+            found
+          ' desktop/CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error file=desktop/CHANGELOG.md::no '## [$version]' section with entries. Add one, then release again."
+            exit 1
+          fi
+          # Quoted, so that the code fences stay fences.
+          cat >> notes.md <<'EOF'
+
+          ## Install
+
+          On macOS:
+
+          ```sh
+          brew install --cask org-quicko/tap/sheet-tools
+          ```
+
+          Or download the installer for your platform below.
+
+          ## Verify
+
+          Check the installer against `SHA256SUMS`:
+
+          ```sh
+          sha256sum --ignore-missing --check SHA256SUMS
+          ```
+
+          `SHA256SUMS` itself is signed. With [cosign](https://docs.sigstore.dev/):
+
+          ```sh
+          cosign verify-blob --bundle SHA256SUMS.cosign.bundle \
+            --certificate-identity-regexp '^https://github\.com/org-quicko/sheet-json/\.github/workflows/desktop-release\.yml@' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            SHA256SUMS
+          ```
+
+          Or, with the release GPG key, `gpg --verify SHA256SUMS.asc SHA256SUMS`.
+
+          Each installer also carries build provenance:
+
+          ```sh
+          gh attestation verify Sheet-Tools-mac-arm64.zip --repo org-quicko/sheet-json
+          ```
+          EOF
+          cat notes.md
+
+      # A draft left by an earlier run gets the new notes, so a fixed changelog reaches the release.
+      - name: Create the draft, or update its notes
         if: env.RELEASE_VERSION != ''
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version="${RELEASE_VERSION#desktop-v}"
-          gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "v$version" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$version" --notes "Sheet Tools desktop $version"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "v$version" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          else
+            gh release create "v$version" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$version" --notes-file notes.md
+          fi
 
   build:
     name: Build ${{ matrix.name }}
@@ -122,3 +186,116 @@ jobs:
             desktop/apps/desktop/release/*.AppImage
             desktop/apps/desktop/release/*.deb
           if-no-files-found: error
+
+  # One checksum file over every installer, signed twice, as the silo release does. It is the single
+  # object a user or a package manager (the Homebrew cask) can be pointed at, whatever it can verify.
+  # Runs only for a release, after all three builds have uploaded into the draft, and then publishes it.
+  # The release stays a draft until here, so no user or installed app sees a release with missing files.
+  release:
+    name: Sign and publish the release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # read the draft, upload to it and publish it
+      id-token: write # Sigstore keyless signing, and the provenance attestation
+      attestations: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download the installers from the draft
+        shell: bash
+        run: |
+          version="${RELEASE_VERSION#desktop-v}"
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+          gh release download "v$version" --dir dist \
+            --pattern '*.dmg' --pattern '*.zip' --pattern '*.exe' --pattern '*.AppImage' --pattern '*.deb'
+
+      - name: Checksum every installer
+        working-directory: dist
+        run: sha256sum Sheet-Tools-* | tee SHA256SUMS
+
+      # Sigstore is keyless: the signing identity is this workflow's OIDC token, so there is no private key to leak or rotate.
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign SHA256SUMS with Sigstore
+        working-directory: dist
+        run: cosign sign-blob --yes --bundle SHA256SUMS.cosign.bundle SHA256SUMS
+
+      # Skipped, not failed, when the secret is absent, so releases can go out before the key exists.
+      - name: Sign SHA256SUMS with the release GPG key
+        working-directory: dist
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "::warning::GPG_PRIVATE_KEY is not set, publishing without SHA256SUMS.asc"
+            exit 0
+          fi
+          printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --quiet --import
+          printf '%s' "$GPG_PASSPHRASE" | gpg --batch --yes --quiet \
+            --pinentry-mode loopback --passphrase-fd 0 \
+            --detach-sign --armor --output SHA256SUMS.asc SHA256SUMS
+          gpg --verify SHA256SUMS.asc SHA256SUMS
+
+      # Which workflow, at which commit, built each installer. Verified with `gh attestation verify`.
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/Sheet-Tools-*
+
+      - name: Upload the checksums to the draft
+        working-directory: dist
+        run: |
+          assets=(SHA256SUMS SHA256SUMS.cosign.bundle)
+          if [ -f SHA256SUMS.asc ]; then assets+=(SHA256SUMS.asc); fi
+          gh release upload "$TAG" --clobber "${assets[@]}"
+
+      # Installed apps see the update from here on.
+      - name: Publish the release
+        run: gh release edit "$TAG" --draft=false --latest
+
+  homebrew:
+    name: Update the Homebrew cask
+    needs: release
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: sheet-json
+
+      # A token, not GITHUB_TOKEN: the tap is a different repository, and this run's token cannot write to it.
+      - uses: actions/checkout@v7
+        with:
+          repository: org-quicko/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+
+      # From the published release, so the checksums in the cask are the ones `brew install` checks against.
+      - name: Fetch the published checksums
+        run: gh release download "v${RELEASE_VERSION#desktop-v}" --pattern SHA256SUMS --dir sheet-json
+
+      - name: Render the cask
+        run: |
+          mkdir -p tap/Casks
+          node sheet-json/desktop/tools/render-cask.mjs \
+            --version "${RELEASE_VERSION#desktop-v}" \
+            --checksums sheet-json/SHA256SUMS \
+            --out tap/Casks/sheet-tools.rb
+
+      - name: Commit to the tap
+        working-directory: tap
+        run: |
+          version="${RELEASE_VERSION#desktop-v}"
+          if [ -z "$(git status --porcelain -- Casks/sheet-tools.rb)" ]; then
+            echo "::notice::cask already at $version"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/sheet-tools.rb
+          git commit -m "sheet-tools $version"
+          git push
