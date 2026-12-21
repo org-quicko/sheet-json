@@ -20,7 +20,7 @@ node ../../dist/commands/json-to-schema.cjs --input input --output schema
 node ../../dist/commands/schema-to-object.cjs --input schema --output generated
 ```
 
-In your project, install `@in-org-quicko/sheet-core-generator` and use the `json-to-schema` and `schema-to-objects` commands.
+In your project, install `@in-org-quicko/sheet-generator` and use the `json-to-schema` and `schema-to-objects` commands.
 
 ## What the generator writes
 

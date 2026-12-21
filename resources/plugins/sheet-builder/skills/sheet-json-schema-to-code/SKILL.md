@@ -1,6 +1,6 @@
 ---
 name: sheet-json-schema-to-code
-description: Generate typed TypeScript (zod beans and utils) or Java classes from a sheet-json schema so code calls getTotalIncome() instead of row[7]. Wraps the repo's real generators (@in-org-quicko/sheet-core-generator CLI, in.org.quicko.sheet:generator Maven plugin). Use when someone wants typed access to sheet-json in an application.
+description: Generate typed TypeScript (zod beans and utils) or Java classes from a sheet-json schema so code calls getTotalIncome() instead of row[7]. Wraps the repo's real generators (@in-org-quicko/sheet-generator CLI, in.org.quicko.sheet:generator Maven plugin). Use when someone wants typed access to sheet-json in an application.
 ---
 
 # Generate typed code from a schema
@@ -19,9 +19,9 @@ Input: a `*.schema.json` in the sheet-json shape. With the `sheet-tools` MCP ser
 
 Ask which language, and where the generated code goes, if the project does not make that obvious. Look at the target project first: `package.json` or `pom.xml`, and any existing generated folder.
 
-## TypeScript (`@in-org-quicko/sheet-core-generator`, needs Node 22.12+)
+## TypeScript (`@in-org-quicko/sheet-generator`, needs Node 22.12+)
 
-1. Install the runtime and generator: `npm install @in-org-quicko/sheet-core zod` and `npm install -D @in-org-quicko/sheet-core-generator`. The generated code needs `@in-org-quicko/sheet-core` 1.x.
+1. Install the runtime and generator: `npm install @in-org-quicko/sheet-core zod` and `npm install -D @in-org-quicko/sheet-generator`. The generated code needs `@in-org-quicko/sheet-core` 1.x.
 2. Put the schema in the project, for example `schema/<name>.schema.json`. The CLI takes a file or a directory of `.json` files.
 3. Add a script and run it:
 

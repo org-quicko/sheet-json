@@ -66,10 +66,10 @@ const block = Block.parse(blockJson); // a Table or a List
 
 ## Generated beans for one workbook
 
-The beans of this package accept all workbooks. To validate the sheets, blocks, columns and keys of one specific workbook, generate beans with `@in-org-quicko/sheet-core-generator`. Its `schema-to-objects` command reads a sheet-json schema file and writes TypeScript code.
+The beans of this package accept all workbooks. To validate the sheets, blocks, columns and keys of one specific workbook, generate beans with `@in-org-quicko/sheet-generator`. Its `schema-to-objects` command reads a sheet-json schema file and writes TypeScript code.
 
 ```bash
-npm install -D @in-org-quicko/sheet-core-generator
+npm install -D @in-org-quicko/sheet-generator
 npx schema-to-objects --input schema --output src/generated
 ```
 
@@ -110,4 +110,4 @@ Rules of the generated code:
 
 The generated beans are compatible with `WorkbookUtil`, `SheetUtil`, `TableUtil` and `ListUtil`.
 
-For a full example with the input, the schema, the generated code and a demo, see [`examples/sales`](https://github.com/org-quicko/sheet-json/tree/main/lib/nodejs/in-org-quicko-sheet-core-generator/examples/sales) in the generator.
+For a full example with the input, the schema, the generated code and a demo, see [`examples/sales`](https://github.com/org-quicko/sheet-json/tree/main/lib/nodejs/in-org-quicko-sheet-generator/examples/sales) in the generator.

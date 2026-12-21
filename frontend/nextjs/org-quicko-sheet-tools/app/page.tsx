@@ -67,7 +67,7 @@ const FAQS = [
   {
     question: "How do I generate TypeScript code from a sheet-json schema?",
     answer:
-      "Run the schema-to-objects command from the @in-org-quicko/sheet-core-generator npm package. It creates zod schemas with TypeScript types, and util classes with typed getters and setters for workbooks, sheets, tables, rows and lists. It needs Node.js 22.12 or higher.",
+      "Run the schema-to-objects command from the @in-org-quicko/sheet-generator npm package. It creates zod schemas with TypeScript types, and util classes with typed getters and setters for workbooks, sheets, tables, rows and lists. It needs Node.js 22.12 or higher.",
   },
   {
     question: "How do I generate Java classes from a sheet-json schema with Maven?",
@@ -259,12 +259,12 @@ export default function LandingPage() {
                   Generate zod schemas and typed utils from your sheet JSON schemas
                 </CardDescription>
                 <Link
-                  href="https://www.npmjs.com/package/@in-org-quicko/sheet-core-generator"
+                  href="https://www.npmjs.com/package/@in-org-quicko/sheet-generator"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-xs text-muted-foreground underline underline-offset-2"
                 >
-                  <code>@in-org-quicko/sheet-core-generator</code> on npm
+                  <code>@in-org-quicko/sheet-generator</code> on npm
                 </Link>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -283,7 +283,7 @@ export default function LandingPage() {
                   </div>
                 </div>
                 <Link
-                  href="https://github.com/org-quicko/sheet-json/tree/main/lib/nodejs/in-org-quicko-sheet-core-generator"
+                  href="https://github.com/org-quicko/sheet-json/tree/main/lib/nodejs/in-org-quicko-sheet-generator"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="block"
@@ -529,7 +529,7 @@ export default function LandingPage() {
               <ul className="mt-3 space-y-2 text-muted-foreground">
                 <li>
                   <Link
-                    href="https://www.npmjs.com/package/@in-org-quicko/sheet-core-generator"
+                    href="https://www.npmjs.com/package/@in-org-quicko/sheet-generator"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="hover:text-foreground"

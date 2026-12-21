@@ -118,4 +118,4 @@ If the server is not connected, edit the JSON files directly and follow the shap
 
 - Node: `@in-org-quicko/sheet-core` (zod beans `Workbook`, `Sheet`, `Table`, `List`, `Item`, each a schema and a type with the same name; util classes `WorkbookUtil`, `SheetUtil`, `TableUtil`, `ListUtil`, `ItemUtil`; `WorkbookUtil.fromXlsx(buffer)`, `WorkbookUtil.toXlsx(workbook)`).
 - Java: `in.org.quicko.sheet:core` (Jackson `JsonMapper`, `WorkbookUtil.toExcel`).
-- Generators: `@in-org-quicko/sheet-core-generator` (CLI) and `in.org.quicko.sheet:generator` (Maven plugin). See the `sheet-json-schema-to-code` skill.
+- Generators: `@in-org-quicko/sheet-generator` (CLI) and `in.org.quicko.sheet:generator` (Maven plugin). See the `sheet-json-schema-to-code` skill.

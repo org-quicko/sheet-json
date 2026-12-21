@@ -39,7 +39,7 @@ ItemUtil.getValue(ListUtil.getItem(list, "total_orders")!); // 2
 const xlsx = WorkbookUtil.toXlsx(workbook); // a SheetJS workbook
 ```
 
-To get beans and typed getters and setters for one workbook, use [`@in-org-quicko/sheet-core-generator`](../in-org-quicko-sheet-core-generator/).
+To get beans and typed getters and setters for one workbook, use [`@in-org-quicko/sheet-generator`](../in-org-quicko-sheet-generator/).
 
 ## Migrate from `@org-quicko/sheet` 2.x
 

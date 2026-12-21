@@ -5,17 +5,17 @@ on:
     branches:
       - main
     paths:
-      - 'lib/nodejs/in-org-quicko-sheet-core-generator/src/**'
-      - 'lib/nodejs/in-org-quicko-sheet-core-generator/package.json'
+      - 'lib/nodejs/in-org-quicko-sheet-generator/src/**'
+      - 'lib/nodejs/in-org-quicko-sheet-generator/package.json'
   workflow_dispatch:
 
 jobs:
   publish-sheet-generator:
-    name: Build & Publish @in-org-quicko/sheet-core-generator
+    name: Build & Publish @in-org-quicko/sheet-generator
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: lib/nodejs/in-org-quicko-sheet-core-generator
+        working-directory: lib/nodejs/in-org-quicko-sheet-generator
 
     steps:
       - name: Checkout repository

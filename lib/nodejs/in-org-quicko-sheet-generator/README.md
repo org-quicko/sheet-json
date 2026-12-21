@@ -9,7 +9,7 @@ A command-line tool which provides a simple workflow to generate TypeScript code
 
 ### Installation
 ```bash
-npm install -D @in-org-quicko/sheet-core-generator
+npm install -D @in-org-quicko/sheet-generator
 npm install @in-org-quicko/sheet-core zod
 ```
 
