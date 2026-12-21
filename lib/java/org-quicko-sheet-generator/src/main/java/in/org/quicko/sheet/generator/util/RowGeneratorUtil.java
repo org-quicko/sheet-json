@@ -106,6 +106,7 @@ class RowGeneratorUtil
 		return String.format("""
 		        package %s;
 
+		        import com.fasterxml.jackson.annotation.JsonCreator;
 		        import java.io.Serializable;
 		        import org.json.JSONArray;
 
@@ -118,6 +119,7 @@ class RowGeneratorUtil
 		        \t\tsuper();
 		        \t}
 
+		        \t@JsonCreator(mode = JsonCreator.Mode.DELEGATING)
 		        \tpublic %s(JSONArray jsonArray)
 		        \t{
 		        \t\tsuper(jsonArray);

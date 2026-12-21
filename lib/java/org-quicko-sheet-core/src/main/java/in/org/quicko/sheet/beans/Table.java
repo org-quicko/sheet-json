@@ -5,6 +5,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.json.JSONArray;
 
 /**
@@ -13,7 +16,7 @@ import org.json.JSONArray;
 @JsonTypeName("table")
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.EXISTING_PROPERTY, property = "name", visible = true)
-public class Table extends Block
+public class Table<R extends JSONArray> extends Block
 {
 
 	private static final long serialVersionUID = 1448946789438450220L;
@@ -22,7 +25,7 @@ public class Table extends Block
 	private JSONArray header;
 
 	@JsonProperty("rows")
-	private JSONArray rows;
+	private List<R> rows = new ArrayList<>();
 
 	/**
 	 * Default constructor.
@@ -61,89 +64,38 @@ public class Table extends Block
 
 	}
 
-	/**
-	 * Retrieves all rows in the table.
-	 *
-	 * @return JSONArray representing the rows.
-	 */
-	public JSONArray getRows()
+	public List<R> getRows()
 	{
-		if (this.rows == null)
-		{
-			this.rows = new JSONArray();
-		}
-		return this.rows;
+		return rows;
 	}
 
-	/**
-	 * Retrieves a row by index.
-	 *
-	 * @param index
-	 *            Index of the row.
-	 * @return JSONArray representing the row.
-	 */
-	public JSONArray getRow(int index)
+	public R getRow(int index)
 	{
-		if (index < this.getRows().length())
-		{
-			return this.getRows().getJSONArray(index);
-		}
-		throw new ArrayIndexOutOfBoundsException(index);
+		return rows.get(index);
 	}
 
-	/**
-	 * Adds a new row to the table.
-	 *
-	 * @param row
-	 *            JSONArray representing the row.
-	 */
-	public void addRow(JSONArray row)
+	public void addRow(R row)
 	{
-		this.getRows().put(row);
+		rows.add(row);
 	}
 
-	/**
-	 * Adds multiple rows to the table.
-	 *
-	 * @param rows
-	 *            JSONArray representing multiple rows.
-	 */
-	public void addRows(JSONArray rows)
+	public void addRows(List<? extends R> rows)
 	{
-		rows.forEach(row -> this.getRows().put(row));
+		this.rows.addAll(rows);
 	}
 
-	/**
-	 * Replaces an existing row with a new one.
-	 *
-	 * @param index
-	 *            Index of the row to replace.
-	 * @param row
-	 *            JSONArray representing the new row.
-	 */
-	public void replaceRow(int index, JSONArray row)
+	public void replaceRow(int index, R row)
 	{
-		this.getRows().put(index, row);
+		rows.set(index, row);
 	}
 
-	/**
-	 * Removes a row by its index.
-	 *
-	 * @param index
-	 *            Index of the row to remove.
-	 */
 	public void removeRow(int index)
 	{
-		this.getRows().remove(index);
+		rows.remove(index);
 	}
 
-	/**
-	 * Retrieves the number of rows in the table.
-	 *
-	 * @return Number of rows.
-	 */
 	public int size()
 	{
-		return this.getRows().length();
+		return rows.size();
 	}
 }
