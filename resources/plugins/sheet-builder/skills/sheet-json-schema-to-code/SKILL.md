@@ -45,7 +45,7 @@ What you get:
 - Table: `<Name>TableUtil.getRow(table, index)`, `addRow(table, row)`, `replaceRow(table, index, row)`.
 - Table rows: `<Name>RowUtil.getOrderId(row)` and `setOrderId(row, value)`. The method name is the column name in PascalCase.
 - Lists: `<Name>ListUtil.valueOfTotalOrders(list)` and `addTotalOrders(list, value)`. `valueOf...` returns `undefined` when the list does not have the item.
-- Validation comes from the schema: `integer` → `z.int()`, `number` → `z.number()`, `object` → `JSONObject`, `array` → `JSONArray` (the zod types of `@org-quicko/core`). A nullable field (`["number","null"]`) is `.nullable()`. `enum`, `pattern`, `minLength`, `maxLength`, `minimum` and `maximum` become zod rules. A row is a tuple, so it must have one cell for each column.
+- Validation comes from the schema: `integer` → `z.int()`, `number` → `z.number()`, table column `object` → `z.record(z.string(), z.json().optional())`, untyped array column → `z.array(z.json())`. A nullable field (`["number","null"]`) is `.nullable()`. `enum`, `pattern`, `minLength`, `maxLength`, `minimum` and `maximum` become zod rules. A row is a tuple, so it must have one cell for each column.
 
 Use it:
 

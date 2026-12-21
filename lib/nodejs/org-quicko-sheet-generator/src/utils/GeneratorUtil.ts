@@ -99,9 +99,10 @@ export class GeneratorUtil {
 	/**
 	 * Converts the JSON Schema of a table column or a list value to the source code of a zod schema.
 	 * @param field - The JSON Schema of the field
+	 * @param fallback - Schema for a field with no type
 	 * @returns The source code of the zod schema
 	 */
-	public static getZodType(field: Record<string, any> | undefined): string {
+	public static getZodType(field: Record<string, any> | undefined, fallback = "z.json()"): string {
 		const types: string[] = [field?.type].flat().filter(Boolean);
 		const nullable = types.includes("null");
 		const valueTypes = types.filter((type) => type !== "null");
@@ -110,18 +111,18 @@ export class GeneratorUtil {
 		if (field?.enum?.length) {
 			zodType = `z.literal(${this.literal(field.enum)})`;
 		} else if (valueTypes.length === 0) {
-			return nullable ? "z.null()" : "JSONValue";
+			return nullable ? "z.null()" : fallback;
 		} else if (valueTypes.length === 1) {
-			zodType = this.getZodValueType(valueTypes[0], field!);
+			zodType = this.getZodValueType(valueTypes[0], field!, fallback);
 		} else {
-			zodType = `z.union([${valueTypes.map((type) => this.getZodValueType(type, field!)).join(", ")}])`;
+			zodType = `z.union([${valueTypes.map((type) => this.getZodValueType(type, field!, fallback)).join(", ")}])`;
 		}
 
 		return nullable ? `${zodType}.nullable()` : zodType;
 	}
 
 	/**
-	 * Converts the JSON Schema of a table column or a list value to a TypeScript type.
+	 * Converts the JSON Schema of a list value to a TypeScript type.
 	 * @param field - The JSON Schema of the field
 	 * @returns The source code of the TypeScript type
 	 */
@@ -134,26 +135,14 @@ export class GeneratorUtil {
 			epoch: "number",
 			number: "number",
 			boolean: "boolean",
-			object: "JSONObject",
-			array: "JSONArray",
 			null: "null",
 		};
 
-		const names: string[] = field?.enum?.length ? field.enum.map((value: unknown) => this.literal(value)) : types.filter((type) => type !== "null").map((type) => typeMap[type] ?? "JSONValue");
+		const names: string[] = field?.enum?.length ? field.enum.map((value: unknown) => this.literal(value)) : types.filter((type) => type !== "null").map((type) => typeMap[type] ?? "ItemValue");
 		if (types.includes("null")) {
 			names.push("null");
 		}
-		return names.length ? Array.from(new Set(names)).join(" | ") : "JSONValue";
-	}
-
-	/**
-	 * Writes the import of the JSON types that the given source code uses. @org-quicko/sheet exports them again.
-	 * @param code - The source code that follows the import
-	 * @returns The import statement with a line break, or an empty string
-	 */
-	public static coreImport(code: string): string {
-		const names = ["JSONArray", "JSONObject", "JSONValue"].filter((name) => new RegExp(`\\b${name}\\b`).test(code));
-		return names.length ? `import { ${names.join(", ")} } from "@org-quicko/sheet";\n` : "";
+		return names.length ? Array.from(new Set(names)).join(" | ") : "ItemValue";
 	}
 
 	/**
@@ -168,7 +157,7 @@ export class GeneratorUtil {
 	/**
 	 * Converts one JSON Schema type, with the rules that apply to it, to the source code of a zod schema.
 	 */
-	private static getZodValueType(type: string, field: Record<string, any>): string {
+	private static getZodValueType(type: string, field: Record<string, any>, fallback: string): string {
 		const rule = (method: string, value: unknown) => (value == null ? "" : `.${method}(${this.literal(value)})`);
 
 		switch (type) {
@@ -185,13 +174,13 @@ export class GeneratorUtil {
 			case "boolean":
 				return "z.boolean()";
 			case "object":
-				return "JSONObject";
+				return "z.record(z.string(), z.json().optional())";
 			case "array":
 				return field.items && !Array.isArray(field.items) && typeof field.items === "object"
 					? `z.array(${this.getZodType(field.items)})`
-					: "JSONArray";
+					: "z.array(z.json())";
 			default:
-				return "JSONValue";
+				return fallback;
 		}
 	}
 

@@ -89,8 +89,8 @@ ${body}`;
 		}
 		if (!valueTypes.includes("array")) {
 			return {
-				zod: GeneratorUtil.getZodType(field).replace("JSONValue", "ItemValue"),
-				typeScript: GeneratorUtil.getTypeScriptType(field).replace("JSONValue", "ItemValue"),
+				zod: GeneratorUtil.getZodType(field, "ItemValue"),
+				typeScript: GeneratorUtil.getTypeScriptType(field),
 			};
 		}
 

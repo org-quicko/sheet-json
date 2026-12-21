@@ -89,7 +89,7 @@ export class ${rowName}Util {
 ${gettersSetters}
 }
 `;
-		const rowContent = `${GeneratorUtil.AUTO_GEN_COMMENT}${GeneratorUtil.coreImport(rowBody)}import { z } from "zod";
+		const rowContent = `${GeneratorUtil.AUTO_GEN_COMMENT}import { z } from "zod";
 
 ${rowBody}`;
 		FileUtil.write(path.join(tableDirectory, `${rowName}.ts`), rowContent);

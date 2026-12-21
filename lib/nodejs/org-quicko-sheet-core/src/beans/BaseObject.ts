@@ -1,6 +1,5 @@
 import { BaseObject as CoreBaseObject } from "@org-quicko/core";
 import { z } from "zod";
-import { JSONObject } from "./JSON";
 
 /**
  * Schema of the keys that each workbook, sheet and block has.
@@ -15,7 +14,7 @@ export const BaseObject = CoreBaseObject.extend({
 	/** The name of the object. The utils find a sheet or a block by this name. */
 	name: z.string(),
 	/** Data about the object that is not part of its content, for example a pagination key. */
-	metadata: JSONObject.nullish(),
+	metadata: z.record(z.string(), z.json().optional()).nullish(),
 });
 
 /** The keys that each workbook, sheet and block has. */

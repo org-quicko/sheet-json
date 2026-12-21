@@ -14,7 +14,7 @@ TypeScript toolkit with zod schemas for the sheet-json format, a spreadsheet-lik
 npm install @org-quicko/sheet zod
 ```
 
-`zod` is a peer dependency. `@org-quicko/sheet` 3 uses `@org-quicko/core` 3. The JSON types (`JSONValue`, `JSONObject`, `JSONArray`) are in `@org-quicko/sheet`, and `JSONValue` is `z.json()` from zod.
+`zod` is a peer dependency. `@org-quicko/sheet` 3 uses `@org-quicko/core` 3. Use `z.json()` to validate JSON values.
 
 ## Usage
 

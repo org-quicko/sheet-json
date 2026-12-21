@@ -26,7 +26,7 @@ A bean: a zod schema and a type with the same name. It extends `BaseObject`.
   The name of the workbook.
 </ResponseField>
 
-<ResponseField name="metadata" type="JSONObject | null">
+<ResponseField name="metadata" type="object | null">
   Optional key-value annotations.
 </ResponseField>
 
@@ -55,8 +55,8 @@ The bean that `Workbook`, `Sheet`, `Table` and `List` extend. It extends the `Ba
   The name of the object.
 </ResponseField>
 
-<ResponseField name="metadata" type="JSONObject | null">
-  Optional key-value annotations. `JSONObject` comes from `@org-quicko/sheet`.
+<ResponseField name="metadata" type="object | null">
+  Optional key-value annotations.
 </ResponseField>
 
 ---

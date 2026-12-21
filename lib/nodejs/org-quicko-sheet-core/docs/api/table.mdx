@@ -9,7 +9,7 @@ A table is a block of repeating records. It has column names in `header` and one
 ## Import
 
 ```ts
-import { JSONValue, Table, TableUtil } from '@org-quicko/sheet';
+import { Table, TableUtil } from '@org-quicko/sheet';
 ```
 
 ---
@@ -26,7 +26,7 @@ A bean: a zod schema and a type with the same name. It extends [`BaseObject`](/a
   The name of the table.
 </ResponseField>
 
-<ResponseField name="metadata" type="JSONObject | null">
+<ResponseField name="metadata" type="object | null">
   Optional key-value annotations.
 </ResponseField>
 
@@ -34,7 +34,7 @@ A bean: a zod schema and a type with the same name. It extends [`BaseObject`](/a
   The column names.
 </ResponseField>
 
-<ResponseField name="rows" type="JSONValue[][] | null">
+<ResponseField name="rows" type="JSON value[][]">
   Each row is an array of cells. The cell at an index belongs to the column at the same index. If the input omits rows or sets them to `null`, parsing returns an empty array.
 </ResponseField>
 
@@ -51,9 +51,9 @@ The generator writes such beans for you. See [Serialization](/concepts/serializa
 
 ---
 
-## `JSONValue`
+## Cell values
 
-A bean for one cell. It is `z.json()` from zod: a string, a number, a boolean, `null`, an array or an object. `@org-quicko/sheet` also exports `JSONObject` and `JSONArray`. There is no bean for a row or a column. Each of them is an array of JSON values.
+The table schema uses `z.json()` for each cell. A cell can contain a string, a number, a boolean, `null`, an array or an object.
 
 ---
 
@@ -168,12 +168,12 @@ Throws a `RangeError` if the index is out of bounds.
 ### `getColumns(table)`
 
 ```ts
-static getColumns(table: Table): JSONValue[][]
+static getColumns(table: Table): Table["rows"]
 ```
 
 Gets all columns of the table.
 
-<ResponseField name="return" type="JSONValue[][]">
+<ResponseField name="return" type="JSON value[][]">
   One array for each column. The first value is the column name. The cells of the rows follow. A row that has no cell for the column gives `null`. A table with an empty header gives an empty array.
 </ResponseField>
 

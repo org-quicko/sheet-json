@@ -6,7 +6,7 @@ description: "Attach, read and validate the optional metadata property of a work
 
 A workbook, a sheet, a table and a list can each have a `metadata` property. Use it for annotations that are not part of the data, for example a version or the time of generation.
 
-`metadata` is optional. It is a plain object. Each key is a string and each value is a JSON value. Its bean is `JSONObject` from `@org-quicko/sheet`.
+`metadata` is optional. It is a plain object. Each key is a string and each value is a JSON value. The schema uses `z.record(z.string(), z.json().optional())`.
 
 ## Set metadata
 
@@ -36,7 +36,7 @@ const version = workbook.metadata?.version; // 2
 const missing = sheet.metadata?.missing;    // undefined
 ```
 
-The value has the type `JSONValue`. Examine its type before you use it.
+A key can have a JSON value or `undefined`. Examine its type before you use it.
 
 ## Metadata in JSON
 

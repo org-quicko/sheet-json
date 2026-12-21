@@ -1,9 +1,9 @@
 import { ConverterException, DateUtil } from "@org-quicko/core";
 import * as XLSX from "xlsx";
-import { Block, Item, ItemValue, JSONValue, List, Sheet, Table, Workbook } from "../beans";
+import { Block, Item, ItemValue, List, Sheet, Table, Workbook } from "../beans";
 
 /** One line of an XLSX sheet, as an array of raw cell values. */
-type Line = JSONValue[];
+type Line = Table["rows"][number];
 
 /**
  * Converts a {@link Workbook} from and to XLSX.
@@ -159,7 +159,7 @@ export class WorkbookConverter {
 	};
 
 	/** Converts the text of a table cell to epoch milliseconds if it is a date. Other text stays as it is. */
-	private parseTableText = (columnName: string | number, text: string): JSONValue => {
+	private parseTableText = (columnName: string | number, text: string): Line[number] => {
 		const trimmed = text.trim();
 		if (typeof columnName === "string" && columnName.includes("epoch")) {
 			return this.parseEpochText(text);
@@ -171,7 +171,7 @@ export class WorkbookConverter {
 	};
 
 	/** Converts an ISO date to epoch milliseconds. Other text stays as it is. */
-	private parseEpochText = (text: string): JSONValue => {
+	private parseEpochText = (text: string): Line[number] => {
 		const trimmed = text.trim();
 		return WorkbookConverter.isoFormatRegex.test(trimmed) ? new Date(trimmed).getTime() : text;
 	};

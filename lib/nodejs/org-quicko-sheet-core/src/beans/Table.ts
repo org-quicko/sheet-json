@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { BaseObject } from "./BaseObject";
-import { JSONValue } from "./JSON";
 
 /**
  * Schema of a table: a block of records that have the same columns.
@@ -28,7 +27,7 @@ export const Table = BaseObject.extend({
 	/** The column names. */
 	header: z.array(z.union([z.string(), z.number()])),
 	/** The records. Each row is an array that has one cell for each column name. An empty cell is `null`. */
-	rows: z.array(z.array(JSONValue)).nullish().transform((rows) => rows ?? []),
+	rows: z.array(z.array(z.json())).nullish().transform((rows) => rows ?? []),
 });
 
 /** A block of records that have the same columns. */
