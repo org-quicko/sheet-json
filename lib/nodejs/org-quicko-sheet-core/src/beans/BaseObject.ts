@@ -1,4 +1,4 @@
-import { BaseObject as CoreBaseObject } from "@org-quicko/core";
+import { BaseObject as CoreBaseObject } from "@in-org-quicko/core";
 import { z } from "zod";
 
 /**

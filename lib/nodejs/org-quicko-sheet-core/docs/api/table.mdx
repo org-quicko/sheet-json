@@ -9,7 +9,7 @@ A table is a block of repeating records. It has column names in `header` and one
 ## Import
 
 ```ts
-import { Table, TableUtil } from '@org-quicko/sheet';
+import { Table, TableUtil } from '@in-org-quicko/sheet-core';
 ```
 
 ---
@@ -30,7 +30,7 @@ A bean: a zod schema and a type with the same name. It extends [`BaseObject`](/a
   Optional key-value annotations.
 </ResponseField>
 
-<ResponseField name="header" type="(string | number)[]" required>
+<ResponseField name="header" type="string[]" required>
   The column names.
 </ResponseField>
 
@@ -182,7 +182,7 @@ Gets all columns of the table.
 ## Example
 
 ```ts
-import { Table, TableUtil } from '@org-quicko/sheet';
+import { Table, TableUtil } from '@in-org-quicko/sheet-core';
 
 const table = TableUtil.create('orders_table');
 TableUtil.setHeader(table, ['id', 'name']);

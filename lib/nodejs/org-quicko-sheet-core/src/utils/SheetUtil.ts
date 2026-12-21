@@ -8,7 +8,7 @@ import { Sheet } from "../beans";
  *
  * @example
  * ```ts
- * import { SheetUtil, TableUtil } from "@org-quicko/sheet";
+ * import { SheetUtil, TableUtil } from "@in-org-quicko/sheet-core";
  *
  * const sheet = SheetUtil.create("summary_sheet");
  * SheetUtil.addBlock(sheet, TableUtil.create("orders_table"));

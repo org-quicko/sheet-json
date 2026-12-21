@@ -9,7 +9,7 @@ A list is a plain object with `items`. An item is an object with the key and the
 ## Create a list
 
 ```typescript
-import { ItemUtil, ListUtil } from '@org-quicko/sheet';
+import { ItemUtil, ListUtil } from '@in-org-quicko/sheet-core';
 
 const list = ListUtil.create('summary_list');
 ```
@@ -78,7 +78,7 @@ ItemUtil.equals(ItemUtil.create('total', 2), ItemUtil.create('total', '2')); // 
 ## Validate a list
 
 ```typescript
-import { List } from '@org-quicko/sheet';
+import { List } from '@in-org-quicko/sheet-core';
 
 const result = List.safeParse(list);
 ```
@@ -86,7 +86,7 @@ const result = List.safeParse(list);
 ## Put the list in a sheet
 
 ```typescript
-import { SheetUtil } from '@org-quicko/sheet';
+import { SheetUtil } from '@in-org-quicko/sheet-core';
 
 const sheet = SheetUtil.create('summary_sheet');
 

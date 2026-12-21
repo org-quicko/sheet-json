@@ -10,7 +10,7 @@ import { Table } from "./Table";
  *
  * @example
  * ```ts
- * import { Block } from "@org-quicko/sheet";
+ * import { Block } from "@in-org-quicko/sheet-core";
  *
  * function size(block: Block): number {
  * 	return block["@entity"] === "table" ? block.rows.length : block.items.length;

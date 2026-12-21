@@ -5,7 +5,7 @@ import { Item, ItemValue } from "../beans";
  *
  * @example
  * ```ts
- * import { ItemUtil } from "@org-quicko/sheet";
+ * import { ItemUtil } from "@in-org-quicko/sheet-core";
  *
  * const item = ItemUtil.create("total_orders", 2);
  *

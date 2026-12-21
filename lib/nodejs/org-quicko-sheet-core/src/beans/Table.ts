@@ -11,7 +11,7 @@ import { BaseObject } from "./BaseObject";
  * @example
  * Extend the schema to describe one table:
  * ```ts
- * import { Table } from "@org-quicko/sheet";
+ * import { Table } from "@in-org-quicko/sheet-core";
  * import { z } from "zod";
  *
  * const OrdersRow = z.tuple([z.string(), z.number()]);
@@ -25,7 +25,7 @@ import { BaseObject } from "./BaseObject";
 export const Table = BaseObject.extend({
 	"@entity": z.literal("table"),
 	/** The column names. */
-	header: z.array(z.union([z.string(), z.number()])),
+	header: z.array(z.string()),
 	/** The records. Each row is an array that has one cell for each column name. An empty cell is `null`. */
 	rows: z.array(z.array(z.json())).nullish().transform((rows) => rows ?? []),
 });

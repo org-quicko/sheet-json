@@ -10,7 +10,7 @@ Sheet.js data has four levels. A workbook contains sheets. A sheet contains bloc
 Workbook
 └── sheets: Sheet[]
     └── blocks: Block[]
-        ├── Table  header: (string | number)[]      rows: JSON value[][]
+        ├── Table  header: string[]      rows: JSON value[][]
         └── List   items: Item[]
 ```
 
@@ -19,7 +19,7 @@ Workbook
 Each level has a bean. A bean is a zod schema and a TypeScript type with the same name.
 
 ```typescript
-import { Workbook } from '@org-quicko/sheet';
+import { Workbook } from '@in-org-quicko/sheet-core';
 
 const workbook: Workbook = Workbook.parse(json); // Workbook is the schema and the type
 ```
@@ -36,7 +36,7 @@ The util functions take the object as the first parameter. The functions that ch
 
 ## BaseObject
 
-`Workbook`, `Sheet`, `Table` and `List` extend the `BaseObject` bean. `BaseObject` extends the `BaseObject` of `@org-quicko/core`.
+`Workbook`, `Sheet`, `Table` and `List` extend the `BaseObject` bean. `BaseObject` extends the `BaseObject` of `@in-org-quicko/core`.
 
 | Property | Required | Description |
 |---|---|---|
@@ -50,7 +50,7 @@ The util functions take the object as the first parameter. The functions that ch
 A workbook contains an ordered array of sheets.
 
 ```typescript
-import { SheetUtil, WorkbookUtil } from '@org-quicko/sheet';
+import { SheetUtil, WorkbookUtil } from '@in-org-quicko/sheet-core';
 
 const workbook = WorkbookUtil.create('sales_workbook');
 
@@ -67,7 +67,7 @@ workbook.sheets.length;                  // 1
 A sheet contains an ordered array of blocks. The order is meaningful: it is the order of the blocks in the XLSX file.
 
 ```typescript
-import { ListUtil, SheetUtil, TableUtil } from '@org-quicko/sheet';
+import { ListUtil, SheetUtil, TableUtil } from '@in-org-quicko/sheet-core';
 
 const sheet = SheetUtil.create('sales_sheet');
 

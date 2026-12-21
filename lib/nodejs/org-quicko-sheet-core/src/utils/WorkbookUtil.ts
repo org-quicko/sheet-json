@@ -10,7 +10,7 @@ import { Workbook } from "../beans";
  *
  * @example
  * ```ts
- * import { SheetUtil, WorkbookUtil } from "@org-quicko/sheet";
+ * import { SheetUtil, WorkbookUtil } from "@in-org-quicko/sheet-core";
  *
  * const workbook = WorkbookUtil.create("sales_workbook");
  * WorkbookUtil.addSheet(workbook, SheetUtil.create("summary_sheet"));
@@ -121,7 +121,7 @@ export class WorkbookUtil {
 	 * @example
 	 * ```ts
 	 * import { readFileSync } from "node:fs";
-	 * import { WorkbookUtil } from "@org-quicko/sheet";
+	 * import { WorkbookUtil } from "@in-org-quicko/sheet-core";
 	 *
 	 * const workbook = WorkbookUtil.fromXlsx(readFileSync("sales.xlsx"), "sales_workbook");
 	 * ```
@@ -137,7 +137,7 @@ export class WorkbookUtil {
 	 *
 	 * @example
 	 * ```ts
-	 * import { WorkbookUtil } from "@org-quicko/sheet";
+	 * import { WorkbookUtil } from "@in-org-quicko/sheet-core";
 	 * import * as XLSX from "xlsx";
 	 *
 	 * XLSX.writeFile(WorkbookUtil.toXlsx(workbook), "sales.xlsx");

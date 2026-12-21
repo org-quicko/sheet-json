@@ -84,8 +84,8 @@ sheet-json/
 |---|---|---|
 | `in.org.quicko.sheet:core` | [Java library](lib/java/org-quicko-sheet-core/) | Read and update workbooks, sheets, tables, and lists; convert workbook JSON into Java objects and back. |
 | `in.org.quicko.sheet:generator` | [Java generator](lib/java/org-quicko-sheet-generator/) | Generate Java classes and Jackson mixins from JSON Schema through a Maven plugin. |
-| `@org-quicko/sheet` | [Node.js library](lib/nodejs/org-quicko-sheet-core/) | Validate workbook JSON with zod beans; read and update workbook data through util classes; convert a workbook to XLSX and back. |
-| `@org-quicko/sheet-generator` | [Node.js generator](lib/nodejs/org-quicko-sheet-generator/) | Generate zod beans and util classes from JSON Schema through the `schema-to-objects` command. |
+| `@in-org-quicko/sheet-core` | [Node.js library](lib/nodejs/org-quicko-sheet-core/) | Validate workbook JSON with zod beans; read and update workbook data through util classes; convert a workbook to XLSX and back. |
+| `@in-org-quicko/sheet-core-generator` | [Node.js generator](lib/nodejs/org-quicko-sheet-generator/) | Generate zod beans and util classes from JSON Schema through the `schema-to-objects` command. |
 | Sheet Tools | [Browser application](frontend/nextjs/org-quicko-sheet-tools/) | Build workbook schemas and view or edit workbook data in a browser. |
 
 Each library has its own build configuration and published package name.

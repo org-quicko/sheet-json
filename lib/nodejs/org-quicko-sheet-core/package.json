@@ -1,6 +1,6 @@
 {
-	"name": "@org-quicko/sheet",
-	"version": "3.0.0",
+	"name": "@in-org-quicko/sheet-core",
+	"version": "1.0.0",
 	"description": "TypeScript toolkit with zod schemas for a spreadsheet-like data structure & related utilities for modern internet applications.",
 	"author": "Quicko <developer@quicko.org.in>",
 	"main": "dist/cjs/index.cjs",
@@ -65,7 +65,7 @@
 		"node": ">=8.0.0"
 	},
 	"dependencies": {
-		"@org-quicko/core": "3.0.0-alpha.3",
+		"@in-org-quicko/core": "1.0.0",
 		"tslib": "^2.9.1",
 		"xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
 	},

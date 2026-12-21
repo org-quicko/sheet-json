@@ -11,7 +11,7 @@ on:
 
 jobs:
   publish-sheet:
-    name: Build & Publish @org-quicko/sheet
+    name: Build & Publish @in-org-quicko/sheet-core
     runs-on: ubuntu-latest
     defaults:
       run:

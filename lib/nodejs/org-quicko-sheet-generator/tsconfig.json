@@ -8,7 +8,7 @@
 
 		"outDir": "./dist" /* Redirect output structure to the directory. */,
 
-		"rootDir": ".." /* The examples and tests compile against the source of @org-quicko/sheet in this repository. */,
+		"rootDir": ".." /* The examples and tests compile against the source of @in-org-quicko/sheet-core in this repository. */,
 
 		/* Strict Type-Checking Options */
 		"strict": true /* Enable all strict type-checking options. */,
@@ -18,7 +18,7 @@
 		"module": "esnext",
 		"moduleResolution": "bundler",
 		"paths": {
-			"@org-quicko/sheet": ["../org-quicko-sheet-core/index.ts"],
+			"@in-org-quicko/sheet-core": ["../org-quicko-sheet-core/index.ts"],
 			"*": ["./node_modules/*", "./environment/*"]
 		} /* A series of entries which re-map imports to lookup locations relative to this file. */,
 

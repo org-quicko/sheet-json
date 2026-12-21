@@ -46,7 +46,7 @@ A Sheet.js workbook is plain JSON. This page shows the shape of each object and 
 | `name` | string | Yes | The name of the object |
 | `metadata` | object or null | No | Key-value annotations. Each value is a JSON value |
 
-The objects also accept the optional properties of the `BaseObject` of `@org-quicko/core`: `id`, `description`, `created_at` and `updated_at`.
+The objects also accept the optional properties of the `BaseObject` of `@in-org-quicko/core`: `id`, `description`, `created_at` and `updated_at`.
 
 ## Workbook
 
@@ -66,7 +66,7 @@ The `@entity` of a block must be `table` or `list`.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `header` | array of strings or numbers | Yes | The column names |
+| `header` | array of strings | Yes | The column names |
 | `rows` | array of arrays or null | No | Missing or null rows become an empty array |
 
 Give each row one cell for each column of the header. Use `null` for an empty cell. The `Table` bean does not examine the number of cells in a row. A generated bean does. See [Serialization](/concepts/serialization#generated-beans-for-one-workbook).
@@ -88,7 +88,7 @@ Dates are epoch milliseconds. Put `epoch` in the column name or the list key, fo
 ## Validation
 
 ```typescript
-import { Workbook } from '@org-quicko/sheet';
+import { Workbook } from '@in-org-quicko/sheet-core';
 
 const result = Workbook.safeParse(json);
 

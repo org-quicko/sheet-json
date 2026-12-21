@@ -1,6 +1,6 @@
 ---
 name: sheet-json-schema-to-code
-description: Generate typed TypeScript (zod beans and utils) or Java classes from a sheet-json schema so code calls getTotalIncome() instead of row[7]. Wraps the repo's real generators (@org-quicko/sheet-generator CLI, in.org.quicko.sheet:generator Maven plugin). Use when someone wants typed access to sheet-json in an application.
+description: Generate typed TypeScript (zod beans and utils) or Java classes from a sheet-json schema so code calls getTotalIncome() instead of row[7]. Wraps the repo's real generators (@in-org-quicko/sheet-core-generator CLI, in.org.quicko.sheet:generator Maven plugin). Use when someone wants typed access to sheet-json in an application.
 ---
 
 # Generate typed code from a schema
@@ -19,9 +19,9 @@ Input: a `*.schema.json` in the sheet-json shape. With the `sheet-tools` MCP ser
 
 Ask which language, and where the generated code goes, if the project does not make that obvious. Look at the target project first: `package.json` or `pom.xml`, and any existing generated folder.
 
-## TypeScript (`@org-quicko/sheet-generator`, needs Node 22.12+)
+## TypeScript (`@in-org-quicko/sheet-core-generator`, needs Node 22.12+)
 
-1. Install the runtime and generator: `npm install @org-quicko/sheet zod` and `npm install -D @org-quicko/sheet-generator`. The generated code needs `@org-quicko/sheet` 3 or higher.
+1. Install the runtime and generator: `npm install @in-org-quicko/sheet-core zod` and `npm install -D @in-org-quicko/sheet-core-generator`. The generated code needs `@in-org-quicko/sheet-core` 1.x.
 2. Put the schema in the project, for example `schema/<name>.schema.json`. The CLI takes a file or a directory of `.json` files.
 3. Add a script and run it:
 
@@ -39,7 +39,7 @@ npm run generate
 
 What you get:
 
-- A zod bean for each node, with the name that the class had before: `<Name>Workbook`, `<Name>Sheet`, `<Name>Table`, `<Name>Row`, `<Name>List`. Each is a zod schema and a type with the same name, and it extends the bean of `@org-quicko/sheet`. The data stays plain JSON.
+- A zod bean for each node, with the name that the class had before: `<Name>Workbook`, `<Name>Sheet`, `<Name>Table`, `<Name>Row`, `<Name>List`. Each is a zod schema and a type with the same name, and it extends the bean of `@in-org-quicko/sheet-core`. The data stays plain JSON.
 - A `...Util` class for each bean, with static methods that take the object as the first parameter. `<Name>WorkbookUtil.create()` makes an empty workbook with every sheet and block.
 - Workbook and sheet: `get<Name>Sheet(workbook)`, `add<Name>Sheet(workbook, sheet)`, `get<Name>Table(sheet)`, `add<Name>Table(sheet, table)`. A getter returns `null` when the node is not there.
 - Table: `<Name>TableUtil.getRow(table, index)`, `addRow(table, row)`, `replaceRow(table, index, row)`.
@@ -58,7 +58,7 @@ const trade = TradesTableUtil.getRow(EquitySheetUtil.getTradesTable(sheet)!, 0)
 TradesRowUtil.getSellValue(trade)
 ```
 
-Use `safeParse` to get the problems as data instead of an exception. The generic utils of `@org-quicko/sheet` (`TableUtil`, `ListUtil`, `SheetUtil`, `WorkbookUtil.toXlsx`) work on the generated types too.
+Use `safeParse` to get the problems as data instead of an exception. The generic utils of `@in-org-quicko/sheet-core` (`TableUtil`, `ListUtil`, `SheetUtil`, `WorkbookUtil.toXlsx`) work on the generated types too.
 
 Confirm the exact accessors against the generated files before writing usage code, since the names follow the schema.
 

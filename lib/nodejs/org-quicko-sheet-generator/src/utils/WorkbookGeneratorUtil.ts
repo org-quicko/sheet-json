@@ -38,7 +38,7 @@ export class WorkbookGeneratorUtil {
 			sheets.map((sheet) => sheet.className),
 		);
 
-		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Workbook${sheets.length ? ", WorkbookUtil" : ""} } from "@org-quicko/sheet";
+		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Workbook${sheets.length ? ", WorkbookUtil" : ""} } from "@in-org-quicko/sheet-core";
 import { z } from "zod";
 ${imports}
 

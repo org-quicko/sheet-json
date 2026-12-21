@@ -9,7 +9,7 @@ description: "API reference for WorkbookConverter, which converts the bytes of a
 ## Import
 
 ```ts
-import { WorkbookConverter } from '@org-quicko/sheet';
+import { WorkbookConverter } from '@in-org-quicko/sheet-core';
 ```
 
 ---
@@ -44,7 +44,7 @@ Reads a workbook from the bytes of an XLSX file. The result is valid for the `Wo
   The name of the workbook. The default is the title of the XLSX file, or `workbook` if the file has no title.
 </ParamField>
 
-Throws a `ConverterException` (from `@org-quicko/core`) if the file is not a valid workbook.
+Throws a `ConverterException` (from `@in-org-quicko/core`) if the file is not a valid workbook.
 
 ---
 
@@ -86,7 +86,7 @@ Converts a workbook to a SheetJS workbook. Write the result with `XLSX.write` or
 
 ```ts
 import * as XLSX from 'xlsx';
-import { WorkbookConverter } from '@org-quicko/sheet';
+import { WorkbookConverter } from '@in-org-quicko/sheet-core';
 
 const converter = new WorkbookConverter();
 

@@ -11,7 +11,7 @@ import { Sheet } from "./Sheet";
  * @example
  * Validate JSON from an unknown source:
  * ```ts
- * import { Workbook } from "@org-quicko/sheet";
+ * import { Workbook } from "@in-org-quicko/sheet-core";
  *
  * const result = Workbook.safeParse(JSON.parse(text));
  * if (result.success) {

@@ -18,12 +18,16 @@ export class TableGeneratorUtil {
 		const rowName = tableName.replace(/Table$/, "Row");
 
 		const headerItems = blockSchema.properties?.header?.items;
-		const header: (string | number)[] = Array.isArray(headerItems) ? headerItems.map((item) => item.enum?.[0]) : [];
+		const header: string[] = Array.isArray(headerItems) ? headerItems.map((item) => {
+			const name = item.enum?.[0];
+			if (typeof name !== "string") throw new Error("Table headers must be strings.");
+			return name;
+		}) : [];
 		const columns: Record<string, any>[] = blockSchema.properties?.rows?.items?.items ?? [];
 
 		const tableDirectory = path.join(tablesDir, isCommon ? "common" : "", GeneratorUtil.toKebabCase(sourceName));
 
-		const tableContent = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Table, TableUtil } from "@org-quicko/sheet";
+		const tableContent = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Table, TableUtil } from "@in-org-quicko/sheet-core";
 import { z } from "zod";
 import { ${rowName} } from "./${rowName}";
 

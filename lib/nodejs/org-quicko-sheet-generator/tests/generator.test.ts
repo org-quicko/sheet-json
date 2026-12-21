@@ -146,11 +146,16 @@ describe("ObjectGeneratorUtil", () => {
 		expect(TradebookWorkbook.safeParse(data).success).toBe(false);
 	});
 
-	it("reads a generated table with a numeric header and omitted rows", async () => {
+	it("rejects a numeric header", () => {
 		const schema = tableSchema({ year: { type: "number" } });
 		blockSchema(schema, "rules_table").properties.header.items = [{ type: "number", enum: [2025] }];
+		expect(() => generateDirectory(schema)).toThrow(/headers must be strings/);
+	});
+
+	it("reads a generated table with omitted rows", async () => {
+		const schema = tableSchema({ year: { type: "number" } });
 		const { RulesTable } = await generate(schema);
-		const table = { "@entity": "table", name: "rules_table", header: [2025] };
+		const table = { "@entity": "table", name: "rules_table", header: ["year"] };
 		expect(RulesTable.parse(table)).toEqual({ ...table, rows: [] });
 		expect(RulesTable.parse({ ...table, rows: null })).toEqual({ ...table, rows: [] });
 	});
@@ -470,11 +475,11 @@ describe("ObjectGeneratorUtil", () => {
 		expect(fs.existsSync(path.join(workDir, "tables", "orders-table"))).toBe(false);
 	});
 
-	it("generates code with typed accessors that compiles against @org-quicko/sheet", async () => {
+	it("generates code with typed accessors that compiles against @in-org-quicko/sheet-core", async () => {
 		await generateOrders();
 		fs.writeFileSync(
 			path.join(workDir, "usage.ts"),
-			`import { TableUtil } from "@org-quicko/sheet";
+			`import { TableUtil } from "@in-org-quicko/sheet-core";
 import { OrdersRow, OrdersRowUtil, OrdersSheetUtil, OrdersTableUtil, OrdersWorkbook, OrdersWorkbookUtil, SummaryListUtil } from "./index";
 
 const workbook: OrdersWorkbook = OrdersWorkbook.parse({});
@@ -512,7 +517,7 @@ TableUtil.addRow(table, ["ORD-3", "10"]);
 					strict: true,
 					skipLibCheck: true,
 					noEmit: true,
-					paths: { "@org-quicko/sheet": [SHEET_LIBRARY.replaceAll("\\", "/")], "*": [`${nodeModules}/*`] },
+					paths: { "@in-org-quicko/sheet-core": [SHEET_LIBRARY.replaceAll("\\", "/")], "*": [`${nodeModules}/*`] },
 				},
 				include: ["**/*.ts"],
 			}),

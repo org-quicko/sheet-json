@@ -1,4 +1,4 @@
-import { ConverterException, DateUtil } from "@org-quicko/core";
+import { ConverterException, DateUtil } from "@in-org-quicko/core";
 import * as XLSX from "xlsx";
 import { Block, Item, ItemValue, List, Sheet, Table, Workbook } from "../beans";
 
@@ -29,7 +29,7 @@ type Line = Table["rows"][number];
  * @example
  * ```ts
  * import { readFileSync } from "node:fs";
- * import { WorkbookConverter } from "@org-quicko/sheet";
+ * import { WorkbookConverter } from "@in-org-quicko/sheet-core";
  * import * as XLSX from "xlsx";
  *
  * const converter = new WorkbookConverter();
@@ -42,7 +42,7 @@ export class WorkbookConverter {
 	static isoFormatRegex = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 	/**
-	 * Time zone used to read and print dates. `@org-quicko/core` 2.x defaults
+	 * Time zone used to read and print dates. `@in-org-quicko/core` 2.x defaults
 	 * `DateUtil` to UTC, so the zone used by 1.x is passed explicitly.
 	 */
 	static TIME_ZONE = "Asia/Kolkata";
@@ -143,7 +143,7 @@ export class WorkbookConverter {
 			// The header is the line after the name
 			const header = (lines[begin + 1] ?? [])
 				.filter((cell) => typeof cell === "string" || typeof cell === "number")
-				.map((cell) => typeof cell === "string" ? cell.trim() : cell);
+				.map((cell) => String(cell).trim());
 
 			const rows = lines.slice(begin + 2, end + 1).map((line) =>
 				header.map((columnName, index) => {
@@ -159,9 +159,9 @@ export class WorkbookConverter {
 	};
 
 	/** Converts the text of a table cell to epoch milliseconds if it is a date. Other text stays as it is. */
-	private parseTableText = (columnName: string | number, text: string): Line[number] => {
+	private parseTableText = (columnName: string, text: string): Line[number] => {
 		const trimmed = text.trim();
-		if (typeof columnName === "string" && columnName.includes("epoch")) {
+		if (columnName.includes("epoch")) {
 			return this.parseEpochText(text);
 		}
 		if (DateUtil.isValidDate(trimmed, "MM/dd/yyyy", WorkbookConverter.TIME_ZONE)) {
@@ -259,7 +259,7 @@ export class WorkbookConverter {
 		table.rows.forEach((data) => {
 			const convertedData = data.map((value, index) => {
 				// Epoch values are written as ISO dates
-				if (typeof table.header[index] === "string" && table.header[index].includes("epoch") && typeof value === "number") {
+				if (table.header[index].includes("epoch") && typeof value === "number") {
 					return DateUtil.printDate(DateUtil.fromMillis(value), WorkbookConverter.TIME_ZONE, "yyyy-MM-dd'T'HH:mm:ssXXX");
 				}
 				return value;

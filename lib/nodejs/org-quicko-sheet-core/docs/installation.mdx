@@ -1,7 +1,7 @@
 ---
-title: "Installing @org-quicko/sheet in your TypeScript project"
+title: "Installing @in-org-quicko/sheet-core in your TypeScript project"
 sidebarTitle: "Installation"
-description: "Install @org-quicko/sheet and zod, and import the beans and util classes in a Node.js or TypeScript project."
+description: "Install @in-org-quicko/sheet-core and zod, and import the beans and util classes in a Node.js or TypeScript project."
 ---
 
 ### Package installation
@@ -10,15 +10,15 @@ description: "Install @org-quicko/sheet and zod, and import the beans and util c
 
 <CodeGroup>
 ```bash npm
-npm install @org-quicko/sheet zod
+npm install @in-org-quicko/sheet-core zod
 ```
 
 ```bash yarn
-yarn add @org-quicko/sheet zod
+yarn add @in-org-quicko/sheet-core zod
 ```
 
 ```bash pnpm
-pnpm add @org-quicko/sheet zod
+pnpm add @in-org-quicko/sheet-core zod
 ```
 </CodeGroup>
 
@@ -27,11 +27,11 @@ pnpm add @org-quicko/sheet zod
 | Package | Kind | Purpose |
 |---|---|---|
 | `zod` (`^4.1.0`) | Peer dependency | The beans are zod schemas |
-| `@org-quicko/core` (`3.0.0-alpha.3`) | Dependency | `BaseObject`, date functions and `ConverterException` |
+| `@in-org-quicko/core` (`1.0.0`) | Dependency | `BaseObject`, date functions and `ConverterException` |
 | `xlsx` (SheetJS) | Dependency | Reads and writes XLSX files |
 
 <Note>
-  `@org-quicko/core` 3.0.0-alpha.3 comes from the Quicko registry. Make sure that your package manager can read that registry before you install.
+  For testing, install the matching `1.0.0-alpha` packages from the Quicko snapshots registry.
 </Note>
 
 ### TypeScript configuration
@@ -43,18 +43,18 @@ Sheet.js does not use decorators. Your `tsconfig.json` needs no special options.
 The package has CommonJS and ESM builds. Node.js and bundlers select the correct build automatically.
 
 ```typescript
-import { Workbook, Sheet, Block, Table, List, Item, BaseObject } from '@org-quicko/sheet';
-import { WorkbookUtil, SheetUtil, TableUtil, ListUtil, ItemUtil } from '@org-quicko/sheet';
+import { Workbook, Sheet, Block, Table, List, Item, BaseObject } from '@in-org-quicko/sheet-core';
+import { WorkbookUtil, SheetUtil, TableUtil, ListUtil, ItemUtil } from '@in-org-quicko/sheet-core';
 ```
 
 ```javascript
-const { Workbook, WorkbookUtil } = require('@org-quicko/sheet');
+const { Workbook, WorkbookUtil } = require('@in-org-quicko/sheet-core');
 ```
 
 Each bean is a value (the zod schema) and a type. One import gives you both:
 
 ```typescript
-import { Workbook } from '@org-quicko/sheet';
+import { Workbook } from '@in-org-quicko/sheet-core';
 
 const workbook: Workbook = Workbook.parse(json);
 ```
@@ -63,9 +63,9 @@ The package also has these subpaths:
 
 | Subpath | Contents |
 |---|---|
-| `@org-quicko/sheet/beans` | `BaseObject`, `Workbook`, `Sheet`, `Block`, `Table`, `List`, `Item` |
-| `@org-quicko/sheet/utils` | `WorkbookUtil`, `SheetUtil`, `TableUtil`, `ListUtil`, `ItemUtil` |
-| `@org-quicko/sheet/converters` | `WorkbookConverter` |
+| `@in-org-quicko/sheet-core/beans` | `BaseObject`, `Workbook`, `Sheet`, `Block`, `Table`, `List`, `Item` |
+| `@in-org-quicko/sheet-core/utils` | `WorkbookUtil`, `SheetUtil`, `TableUtil`, `ListUtil`, `ItemUtil` |
+| `@in-org-quicko/sheet-core/converters` | `WorkbookConverter` |
 
 <Tip>
   See the [Quickstart](/quickstart) for a full example.

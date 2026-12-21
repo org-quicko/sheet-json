@@ -1,6 +1,6 @@
 {
-	"name": "@org-quicko/sheet-generator",
-	"version": "3.0.0",
+	"name": "@in-org-quicko/sheet-core-generator",
+	"version": "1.0.0",
 	"description": "Utility to generate zod schemas, TypeScript types and JSON schemas from JSON or Excel files.",
 	"author": "Quicko <developer@quicko.org.in>",
 	"main": "dist/index.cjs",

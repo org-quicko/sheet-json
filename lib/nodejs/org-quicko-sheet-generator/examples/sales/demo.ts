@@ -1,4 +1,4 @@
-import { WorkbookUtil } from "@org-quicko/sheet";
+import { WorkbookUtil } from "@in-org-quicko/sheet-core";
 import { OrdersRowUtil, OrdersTableUtil, SalesWorkbook, SalesWorkbookUtil, SummarySheetUtil, TotalsListUtil } from "./generated";
 
 /**
@@ -37,7 +37,7 @@ export function settleOrders(json: unknown): SalesWorkbook {
 
 /**
  * Converts the workbook to the names of the tabs of an XLSX file. The generic utils of
- * `@org-quicko/sheet` work on a generated workbook too.
+ * `@in-org-quicko/sheet-core` work on a generated workbook too.
  * @param workbook - The sales workbook
  * @returns The names of the XLSX tabs
  */

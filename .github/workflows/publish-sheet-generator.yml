@@ -11,7 +11,7 @@ on:
 
 jobs:
   publish-sheet-generator:
-    name: Build & Publish @org-quicko/sheet-generator
+    name: Build & Publish @in-org-quicko/sheet-core-generator
     runs-on: ubuntu-latest
     defaults:
       run:

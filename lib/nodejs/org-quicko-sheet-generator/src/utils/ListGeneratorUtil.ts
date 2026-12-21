@@ -60,7 +60,7 @@ ${gettersSetters}
 }
 `;
 
-		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { ${/\bItemValue\b/.test(body) ? "ItemValue, " : ""}List${keys.length ? ", ListUtil" : ""} } from "@org-quicko/sheet";
+		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { ${/\bItemValue\b/.test(body) ? "ItemValue, " : ""}List${keys.length ? ", ListUtil" : ""} } from "@in-org-quicko/sheet-core";
 import { z } from "zod";
 
 ${body}`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConverterException } from "@org-quicko/core";
+import { ConverterException } from "@in-org-quicko/core";
 import * as XLSX from "xlsx";
 import { WorkbookConverter } from "../../src/converters/WorkbookConverter";
 import { List, Table, Workbook } from "../../src/beans";
@@ -56,10 +56,11 @@ describe("WorkbookConverter", () => {
         expect(() => converter.toXlsx(workbook)).toThrow(/exactly one key-value pair/);
     });
 
-    it("preserves numeric headers and their cells through JSON and XLSX", () => {
+    it("rejects numeric headers and preserves numeric text labels", () => {
         const workbook = buildWorkbook();
         const table = workbook.sheets[0].blocks[0] as Table;
-        table.header = [2024, "region", 2025];
+        expect(Table.safeParse({ ...table, header: [2024] }).success).toBe(false);
+        table.header = ["2024", "region", "2025"];
         table.rows = [[10, "West", 20]];
         const file = XLSX.write(converter.toXlsx(Workbook.parse(workbook)), { type: "buffer", bookType: "xlsx" });
         expect(converter.toWorkbook(file).sheets[0].blocks[0]).toEqual(table);

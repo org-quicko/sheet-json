@@ -9,11 +9,11 @@ A command-line tool which provides a simple workflow to generate TypeScript code
 
 ### Installation
 ```bash
-npm install -D @org-quicko/sheet-generator
-npm install @org-quicko/sheet zod
+npm install -D @in-org-quicko/sheet-core-generator
+npm install @in-org-quicko/sheet-core zod
 ```
 
-The generated code imports `@org-quicko/sheet` (version 3 or higher) and `zod`. A file for a field of type `object` or `array` imports the JSON types of `@org-quicko/core` (version 3) too.
+The generated code imports `@in-org-quicko/sheet-core` and `zod`. Each table header must be a string.
 
 ##### Prerequisites
 - Node.js: v22.12.0 or higher
@@ -61,7 +61,7 @@ SummaryListUtil.valueOfTotalOrders(list); // 2
 const empty = OrdersWorkbookUtil.create();
 ```
 
-Each generated bean (`OrdersWorkbook`, `OrdersSheet`, `OrdersTable`, `OrdersRow`, `SummaryList`) is a zod schema and a TypeScript type with the same name, and it extends the bean of `@org-quicko/sheet`. Each `...Util` class has the methods that the generated classes of version 2 had, with the object as the first parameter.
+Each generated bean (`OrdersWorkbook`, `OrdersSheet`, `OrdersTable`, `OrdersRow`, `SummaryList`) is a zod schema and a TypeScript type with the same name, and it extends the bean of `@in-org-quicko/sheet-core`. Each `...Util` class has the methods that the generated classes of version 2 had, with the object as the first parameter.
 
 The generated beans apply the field rules of the JSON schema: the type, `null` in the type, `enum`, `pattern`, `minLength`, `maxLength`, `minimum` and `maximum`. A row must have one cell for each column of the table.
 

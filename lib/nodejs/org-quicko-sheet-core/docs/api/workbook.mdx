@@ -9,7 +9,7 @@ A workbook is the root object. It contains an ordered array of sheets.
 ## Import
 
 ```ts
-import { BaseObject, Workbook, WorkbookUtil } from '@org-quicko/sheet';
+import { BaseObject, Workbook, WorkbookUtil } from '@in-org-quicko/sheet-core';
 ```
 
 ---
@@ -45,7 +45,7 @@ const result = Workbook.safeParse(json);         // does not throw
 
 ## `BaseObject`
 
-The bean that `Workbook`, `Sheet`, `Table` and `List` extend. It extends the `BaseObject` of `@org-quicko/core`, which has the optional properties `id`, `description`, `created_at` and `updated_at`.
+The bean that `Workbook`, `Sheet`, `Table` and `List` extend. It extends the `BaseObject` of `@in-org-quicko/core`, which has the optional properties `id`, `description`, `created_at` and `updated_at`.
 
 <ResponseField name="@entity" type="string" required>
   The entity of the object.
@@ -177,7 +177,7 @@ Converts a workbook to a SheetJS workbook. Write the result with `XLSX.write` or
 
 ```ts
 import * as XLSX from 'xlsx';
-import { SheetUtil, Workbook, WorkbookUtil } from '@org-quicko/sheet';
+import { SheetUtil, Workbook, WorkbookUtil } from '@in-org-quicko/sheet-core';
 
 const workbook = WorkbookUtil.create('orders_workbook');
 

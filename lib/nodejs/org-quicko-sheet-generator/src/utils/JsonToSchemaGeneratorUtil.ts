@@ -95,6 +95,7 @@ export class JsonToSchemaGeneratorUtil {
 	private static handleTableBlock(block: Block, blockName: string, blocksOneOf: Array<Record<string, any>>): void {
 		let columnTypes: Record<string, any>[] | undefined;
 		if (block.header && block.header.length > 0) {
+			if (block.header.some((name) => typeof name !== "string")) throw new Error("Table headers must be strings.");
 			columnTypes = block.header.map((_, colIndex) => {
 				// Get all unique types for this column across all rows
 				const uniqueTypes = new Set<string>();
@@ -132,7 +133,7 @@ export class JsonToSchemaGeneratorUtil {
 				"@entity": { type: "string", enum: ["table"] },
 				header: {
 					type: "array",
-					items: block.header?.map((h) => ({ type: typeof h, enum: [h] })) ?? [],
+					items: block.header?.map((h) => ({ type: "string", enum: [h] })) ?? [],
 					additionalItems: false,
 					minItems: headerSize,
 					maxItems: headerSize,

@@ -9,7 +9,7 @@ A table is a plain object with a `header` and `rows`. `TableUtil` has functions 
 ## Create a table
 
 ```typescript
-import { TableUtil } from '@org-quicko/sheet';
+import { TableUtil } from '@in-org-quicko/sheet-core';
 
 const table = TableUtil.create('employees_table');
 
@@ -74,7 +74,7 @@ TableUtil.getColumns(table);
 ## Validate a table
 
 ```typescript
-import { Table } from '@org-quicko/sheet';
+import { Table } from '@in-org-quicko/sheet-core';
 
 const result = Table.safeParse(table);
 ```
@@ -82,7 +82,7 @@ const result = Table.safeParse(table);
 ## Put the table in a sheet
 
 ```typescript
-import { SheetUtil } from '@org-quicko/sheet';
+import { SheetUtil } from '@in-org-quicko/sheet-core';
 
 const sheet = SheetUtil.create('employees_sheet');
 

@@ -1,7 +1,7 @@
 export interface Block {
     name: string;
     '@entity': string;
-    header?: (string | number)[];
+    header?: string[];
     rows?: unknown[][];
     items?: Record<string, unknown>[];
 }

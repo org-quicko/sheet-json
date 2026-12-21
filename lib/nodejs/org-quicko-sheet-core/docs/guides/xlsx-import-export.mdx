@@ -11,7 +11,7 @@ description: "Read an XLSX file into a workbook with WorkbookUtil.fromXlsx and w
 ```typescript
 import fs from 'fs';
 import * as XLSX from 'xlsx';
-import { WorkbookUtil } from '@org-quicko/sheet';
+import { WorkbookUtil } from '@in-org-quicko/sheet-core';
 
 const xlsxWorkbook = WorkbookUtil.toXlsx(workbook);
 
@@ -31,7 +31,7 @@ The converter writes each sheet as one tab:
 
 ```typescript
 import fs from 'fs';
-import { WorkbookUtil } from '@org-quicko/sheet';
+import { WorkbookUtil } from '@in-org-quicko/sheet-core';
 
 const workbook = WorkbookUtil.fromXlsx(fs.readFileSync('orders.xlsx'));
 
@@ -50,7 +50,7 @@ The converter reads each tab as one sheet:
 - In a list, each line after the name is one item: the key in the first cell and the value in the second cell. A line without a key or without a value is ignored.
 - A tab with no cells becomes a sheet with no blocks.
 
-`fromXlsx` throws a `ConverterException` (from `@org-quicko/core`) if the file is not a valid workbook. For example, it throws when the first cell of a block is not text.
+`fromXlsx` throws a `ConverterException` (from `@in-org-quicko/core`) if the file is not a valid workbook. For example, it throws when the first cell of a block is not text.
 
 <Warning>
   Always end the name of a list with `list`, and do not end the name of a table with `list`. The converter uses only the name to find the type of a block.

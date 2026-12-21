@@ -9,7 +9,7 @@ import { ItemUtil } from "./ItemUtil";
  *
  * @example
  * ```ts
- * import { ListUtil } from "@org-quicko/sheet";
+ * import { ListUtil } from "@in-org-quicko/sheet-core";
  *
  * const list = ListUtil.create("summary_list");
  * ListUtil.addItem(list, { currency: "INR" });

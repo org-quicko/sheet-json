@@ -8,7 +8,7 @@ import type { Table } from "../beans";
  *
  * @example
  * ```ts
- * import { TableUtil } from "@org-quicko/sheet";
+ * import { TableUtil } from "@in-org-quicko/sheet-core";
  *
  * const table = TableUtil.create("orders_table");
  * TableUtil.setHeader(table, ["order_id", "amount"]);

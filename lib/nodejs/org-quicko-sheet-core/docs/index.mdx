@@ -4,7 +4,7 @@ sidebarTitle: "Home"
 description: "Sheet.js is a TypeScript toolkit that validates and changes spreadsheet-like JSON data with zod beans, and converts it to and from XLSX."
 ---
 
-Sheet.js (`@org-quicko/sheet`) keeps spreadsheet data as plain JSON. A workbook contains sheets. A sheet contains blocks. A block is a table (a header and rows) or a list (named values). Each of these is a bean: a zod schema and a TypeScript type with the same name. Util classes read and change the data.
+Sheet.js (`@in-org-quicko/sheet-core`) keeps spreadsheet data as plain JSON. A workbook contains sheets. A sheet contains blocks. A block is a table (a header and rows) or a list (named values). Each of these is a bean: a zod schema and a TypeScript type with the same name. Util classes read and change the data.
 
 <CardGroup cols={2}>
   <Card title="Quickstart" icon="bolt" href="/quickstart">
@@ -43,12 +43,12 @@ Sheet.js (`@org-quicko/sheet`) keeps spreadsheet data as plain JSON. A workbook 
 <Steps>
   <Step title="Install the package">
     ```bash
-    npm install @org-quicko/sheet zod
+    npm install @in-org-quicko/sheet-core zod
     ```
   </Step>
   <Step title="Build the data">
     ```typescript
-    import { SheetUtil, TableUtil, WorkbookUtil } from '@org-quicko/sheet';
+    import { SheetUtil, TableUtil, WorkbookUtil } from '@in-org-quicko/sheet-core';
 
     const table = TableUtil.create('scores_table');
     TableUtil.setHeader(table, ['name', 'score']);
@@ -63,7 +63,7 @@ Sheet.js (`@org-quicko/sheet`) keeps spreadsheet data as plain JSON. A workbook 
   </Step>
   <Step title="Write and read JSON">
     ```typescript
-    import { Workbook } from '@org-quicko/sheet';
+    import { Workbook } from '@in-org-quicko/sheet-core';
 
     const text = JSON.stringify(workbook);
     const restored = Workbook.parse(JSON.parse(text));
@@ -73,7 +73,7 @@ Sheet.js (`@org-quicko/sheet`) keeps spreadsheet data as plain JSON. A workbook 
     ```typescript
     import fs from 'fs';
     import * as XLSX from 'xlsx';
-    import { WorkbookUtil } from '@org-quicko/sheet';
+    import { WorkbookUtil } from '@in-org-quicko/sheet-core';
 
     // Import
     const imported = WorkbookUtil.fromXlsx(fs.readFileSync('report.xlsx'));

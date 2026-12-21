@@ -99,7 +99,7 @@ export class SheetGeneratorUtil {
 			blocks.map((block) => block.className),
 		);
 
-		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Sheet${blocks.length ? ", SheetUtil" : ""} } from "@org-quicko/sheet";
+		const content = `${GeneratorUtil.AUTO_GEN_COMMENT}import { Sheet${blocks.length ? ", SheetUtil" : ""} } from "@in-org-quicko/sheet-core";
 import { z } from "zod";
 ${imports}
 

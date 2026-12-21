@@ -9,7 +9,7 @@ A workbook is a plain object. Thus serialization needs no library step. Use `JSO
 ## Write JSON
 
 ```typescript
-import { SheetUtil, TableUtil, WorkbookUtil } from '@org-quicko/sheet';
+import { SheetUtil, TableUtil, WorkbookUtil } from '@in-org-quicko/sheet-core';
 
 const table = TableUtil.create('orders_table');
 TableUtil.setHeader(table, ['id', 'name']);
@@ -27,7 +27,7 @@ const text = JSON.stringify(workbook);
 ## Read JSON
 
 ```typescript
-import { Workbook } from '@org-quicko/sheet';
+import { Workbook } from '@in-org-quicko/sheet-core';
 
 const workbook: Workbook = Workbook.parse(JSON.parse(text));
 ```
@@ -58,7 +58,7 @@ if (result.success) {
 Each level has its own bean. You can validate a sheet or a block without a workbook.
 
 ```typescript
-import { Block, List, Sheet, Table } from '@org-quicko/sheet';
+import { Block, List, Sheet, Table } from '@in-org-quicko/sheet-core';
 
 const table = Table.parse(tableJson);
 const block = Block.parse(blockJson); // a Table or a List
@@ -66,10 +66,10 @@ const block = Block.parse(blockJson); // a Table or a List
 
 ## Generated beans for one workbook
 
-The beans of this package accept all workbooks. To validate the sheets, blocks, columns and keys of one specific workbook, generate beans with `@org-quicko/sheet-generator`. Its `schema-to-objects` command reads a sheet-json schema file and writes TypeScript code.
+The beans of this package accept all workbooks. To validate the sheets, blocks, columns and keys of one specific workbook, generate beans with `@in-org-quicko/sheet-core-generator`. Its `schema-to-objects` command reads a sheet-json schema file and writes TypeScript code.
 
 ```bash
-npm install -D @org-quicko/sheet-generator
+npm install -D @in-org-quicko/sheet-core-generator
 npx schema-to-objects --input schema --output src/generated
 ```
 

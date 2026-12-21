@@ -11,17 +11,17 @@ TypeScript toolkit with zod schemas for the sheet-json format, a spreadsheet-lik
 ## 📦 Installation
 
 ```bash
-npm install @org-quicko/sheet zod
+npm install @in-org-quicko/sheet-core zod
 ```
 
-`zod` is a peer dependency. `@org-quicko/sheet` 3 uses `@org-quicko/core` 3. Use `z.json()` to validate JSON values.
+`zod` is a peer dependency. `@in-org-quicko/sheet-core` 1 uses `@in-org-quicko/core` 1. Use `z.json()` to validate JSON values.
 
 ## Usage
 
 A workbook is plain JSON. Each bean (`Workbook`, `Sheet`, `Table`, `List`, `Item`) is a zod schema and a TypeScript type with the same name. The util classes have the methods of the 2.x classes, with the object as the first parameter.
 
 ```ts
-import { ItemUtil, List, ListUtil, SheetUtil, Table, TableUtil, Workbook, WorkbookUtil } from "@org-quicko/sheet";
+import { ItemUtil, List, ListUtil, SheetUtil, Table, TableUtil, Workbook, WorkbookUtil } from "@in-org-quicko/sheet-core";
 
 // Throws a ZodError if the JSON is not a valid workbook. Use safeParse to get the problems as data.
 const workbook: Workbook = Workbook.parse(json);
@@ -39,13 +39,13 @@ ItemUtil.getValue(ListUtil.getItem(list, "total_orders")!); // 2
 const xlsx = WorkbookUtil.toXlsx(workbook); // a SheetJS workbook
 ```
 
-To get beans and typed getters and setters for one workbook, use [`@org-quicko/sheet-generator`](../org-quicko-sheet-generator/).
+To get beans and typed getters and setters for one workbook, use [`@in-org-quicko/sheet-core-generator`](../org-quicko-sheet-generator/).
 
-## Migrate from 2.x
+## Migrate from `@org-quicko/sheet` 2.x
 
-Version 3 replaces the `class-transformer` and `class-validator` classes with zod. The JSON format is the same.
+Version 1 of the new package replaces the `class-transformer` and `class-validator` classes with zod. Use strings for all table headers.
 
-| 2.x | 3.x |
+| Legacy 2.x | New 1.x |
 |---|---|
 | `plainToInstance(Workbook, json)` and `validate(...)` | `Workbook.parse(json)` |
 | `instanceToPlain(workbook)` | The workbook is plain JSON already |
