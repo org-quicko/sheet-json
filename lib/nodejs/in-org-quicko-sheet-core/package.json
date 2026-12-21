@@ -8,7 +8,7 @@
 	"types": "dist/types/index.d.ts",
 	"type": "module",
 	"scripts": {
-		"clean": "rm -rf dist && npm cache clean --force",
+		"clean": "rm -rf dist",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
 		"test": "vitest run",
