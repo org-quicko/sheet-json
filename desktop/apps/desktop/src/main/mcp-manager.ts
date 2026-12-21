@@ -22,6 +22,8 @@ export class McpManager {
   private activity: McpStatus["activity"] = []
   private requests = 0
   private error: string | undefined
+  /** Paths outside the workspace approved since the app started. Shared by the server of every request. */
+  private approved = new Set<string>()
 
   constructor(
     private files: McpHost["files"],
@@ -62,6 +64,7 @@ export class McpManager {
         createServer: () =>
           createSheetToolsServer({
             files: this.files,
+            approved: this.approved,
             external: { read: (p) => fs.readFile(p, "utf8"), write: (p, t) => fs.writeFile(p, t, "utf8") },
             confirm: async (message, detail) => {
               const win = this.getWindow()

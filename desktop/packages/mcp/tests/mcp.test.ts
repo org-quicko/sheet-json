@@ -23,6 +23,8 @@ let confirm = true
 let asked: string[] = []
 let outside: string
 const activity: string[] = []
+/** Paths approved this session, shared by every server the way the desktop app shares them. */
+let approved = new Set<string>()
 
 const makeServer = () => {
   const ws = new Workspace(dir)
@@ -30,6 +32,7 @@ const makeServer = () => {
     files: ws,
     external: { read: (p) => readFile(p, "utf8"), write: (p, t) => writeFile(p, t, "utf8") },
     confirm: async (m) => (asked.push(m), confirm),
+    approved,
     onActivity: (a) => activity.push(`${a.tool}:${a.ok}`),
   })
 }
@@ -53,6 +56,7 @@ beforeEach(async () => {
   await writeFile(join(dir, "wb.data.json"), JSON.stringify(data))
   confirm = true
   asked = []
+  approved = new Set()
   outside = await mkdtemp(join(tmpdir(), "st-out-"))
   activity.length = 0
 })
@@ -345,6 +349,19 @@ describe("http transport", () => {
     expect((await client.listTools()).tools.length).toBe(EXPECTED.length)
     const list = await call(client, "file_list")
     expect(list.isError).toBe(false)
+    await client.close()
+  })
+
+  it("keeps an approved path approved across requests, each served by a new server", async () => {
+    const src = join(outside, "in.json")
+    await writeFile(src, JSON.stringify(data))
+    const client = new Client({ name: "t", version: "0" })
+    await client.connect(new StreamableHTTPClientTransport(new URL(http.url), { requestInit: { headers: { authorization: "Bearer secret-token" } } }))
+    expect((await call(client, "file_open", { path: src })).isError).toBe(false)
+    expect((await call(client, "workbook_add_rows", { file: src, sheet: "s", table: "t", rows: [["P-7", 1]] })).isError).toBe(false)
+    expect((await call(client, "workbook_add_rows", { file: src, sheet: "s", table: "t", rows: [["P-8", 2]] })).isError).toBe(false)
+    expect(asked).toHaveLength(1)
+    expect(JSON.parse(await readFile(src, "utf8")).sheets[0].blocks[0].rows).toHaveLength(4)
     await client.close()
   })
 })
