@@ -7,6 +7,7 @@ export const CH = {
   filesRequest: "files:request",
   filesReply: "files:reply",
   openDialog: "dialog:open",
+  fetchText: "net:fetch-text",
   exportDialog: "dialog:export",
   mcpStatus: "mcp:status",
   windowTheme: "window:theme",
@@ -31,6 +32,8 @@ export interface FileReply {
 export interface SheetToolsApi {
   openDialog(): Promise<{ name: string; text: string } | null>
   exportDialog(name: string, text: string): Promise<string | null>
+  /** Download the text at an http(s) address (from the main process: the page itself may only reach its own origin). */
+  fetchText(url: string): Promise<string>
   /** The .json files of the workspace folder that older versions used, to copy into IndexedDB once. */
   legacyFiles(): Promise<{ name: string; text: string }[]>
   /** Serve the main process's file requests (for the MCP server) from IndexedDB. */

@@ -16,6 +16,7 @@ export interface Schema {
 }
 
 export type View = "schema" | "data"
+export type Kind = "schema" | "workbook"
 
 interface State {
   /** Whether the app shows this workbench instead of the older file editor. */
@@ -43,10 +44,22 @@ interface State {
   openSchema(file: string, sheet?: string, block?: string): Promise<void>
   openData(file: string, sheet?: number, block?: number): Promise<void>
   newSchema(name: string): Promise<void>
+  /** The Import dialog: open (with the kind it expects, if any) or closed. */
+  importing: { expect?: Kind } | null
+  showImport(expect?: Kind): void
+  hideImport(): void
   /**
-   * Pick a .json file from disk, work out whether it is a schema or a workbook, copy it into the workspace and open it.
+   * Work out whether `text` is a schema or a workbook, check that it can be read, copy it into the workspace and open it.
+   * `name` is a file name or the last part of a URL; when it is empty, the name comes from the content. Returns false when
+   * nothing was imported (the reason is shown as a toast).
    */
-  importFile(expect?: "schema" | "workbook"): Promise<void>
+  importText(name: string, text: string, expect?: Kind): Promise<boolean>
+  /** Pick a .json file from disk and import it. */
+  importFile(expect?: Kind): Promise<boolean>
+  /** Download a schema or workbook from an http(s) address and import it. */
+  importUrl(url: string, expect?: Kind): Promise<boolean>
+  /** Save a copy of a schema outside the workspace. The open schema is exported as shown, with its unsaved changes. */
+  exportSchema(file?: string): Promise<void>
   /** Save the open schema or workbook under a new name, and carry on with that file. */
   saveAs(): Promise<void>
   /** Throw away unsaved changes to the open file and read the saved copy again. */
@@ -187,32 +200,74 @@ export const useModeler = create<State>((set, get) => ({
     await get().openSchema(file)
   },
 
-  async importFile(expect) {
+  importing: null,
+  showImport: (expect) => set({ importing: { expect } }),
+  hideImport: () => set({ importing: null }),
+
+  async importText(name, text, expect) {
     const p = platform()!
-    const picked = await p.openFileDialog()
-    if (!picked) return
-    const { name, text } = picked
-    if (!/\.json$/i.test(name)) return toast(`${name} is not a .json file. Only .json files can be opened.`, "error")
-    // TODO: validate against the sheet-json core schema. For now the file must parse as JSON and be readable as a schema or workbook.
-    let kind: "schema" | "workbook"
+    const label = name || "the pasted text"
+    // TODO: validate against the sheet-json core schema. For now the text must parse as JSON and be readable as a schema or workbook.
+    let kind: Kind
+    let contentName: string
     try {
       const json = JSON.parse(text)
-      // A file named .schema.json or .data.json says what it is; otherwise a JSON Schema has "$schema" or "properties".
+      // A name that ends in .schema.json or .data.json says what it is; otherwise a JSON Schema has "$schema" or "properties".
       const looksLikeSchema = name.endsWith(SCHEMA_EXT) || (!name.endsWith(DATA_EXT) && json !== null && typeof json === "object" && ("$schema" in json || "properties" in json))
       kind = looksLikeSchema ? "schema" : "workbook"
-      if (expect && kind !== expect) return toast(`${name} looks like a ${kind}, not a ${expect}.`, "error")
-      if (kind === "schema") jsonSchemaToWorkbook(json)
-      else parseWorkbookDataText(text)
+      if (expect && kind !== expect) return (toast(`${label} looks like a ${kind}, not a ${expect}.`, "error"), false)
+      contentName = kind === "schema" ? jsonSchemaToWorkbook(json).name : parseWorkbookDataText(text).name
     } catch (e) {
-      return toast(`Could not read ${name}: ${(e as Error).message}`, "error")
+      return (toast(`Could not read ${label}: ${(e as Error).message}`, "error"), false)
     }
-    // The file is copied into the workspace under the name its kind asks for.
-    const key = kind === "schema" ? toSchemaFileName(name) : name.endsWith(DATA_EXT) ? name : toDataFileName(name)
-    if (useStore.getState().files.includes(key) && !window.confirm(`${key} already exists in the workspace. Overwrite it?`)) return
+    // The copy goes into the workspace under the name its kind asks for.
+    const base = clean(stem(name)) || clean(contentName) || "imported"
+    const key = (kind === "schema" ? toSchemaFileName : toDataFileName)(base)
+    if (useStore.getState().files.includes(key) && !window.confirm(`${key} already exists in the workspace. Overwrite it?`)) return false
     await p.writeFile(key, text)
     await get().refresh()
     if (kind === "schema") await get().openSchema(key)
     else await get().openData(key, 0, 0)
+    toast(`Imported ${key}`)
+    return true
+  },
+
+  async importFile(expect) {
+    const picked = await platform()!.openFileDialog()
+    if (!picked) return false
+    if (!/\.json$/i.test(picked.name)) return (toast(`${picked.name} is not a .json file. Only .json files can be opened.`, "error"), false)
+    return get().importText(picked.name, picked.text, expect)
+  },
+
+  async importUrl(url, expect) {
+    let address: URL
+    try {
+      address = new URL(url.trim())
+    } catch {
+      return (toast("Enter a full address that starts with https:// or http://", "error"), false)
+    }
+    if (address.protocol !== "https:" && address.protocol !== "http:") return (toast("Only http and https addresses can be imported.", "error"), false)
+    let text: string
+    try {
+      text = await platform()!.fetchText(address.href)
+    } catch (e) {
+      return (toast(`Could not download ${address.href}: ${(e as Error).message}`, "error"), false)
+    }
+    return get().importText(decodeURIComponent(address.pathname.split("/").pop() ?? ""), text, expect)
+  },
+
+  async exportSchema(file) {
+    const p = platform()!
+    const open = get().schema
+    const target = file ?? open?.file
+    if (!target) return
+    try {
+      const text = open?.file === target ? serialize(open.def) : await p.readFile(target)
+      const name = await p.exportFile(docTitle(target), text)
+      if (name) toast(`Exported ${name}`)
+    } catch (e) {
+      toast(`Could not export ${docTitle(target)}: ${(e as Error).message}`, "error")
+    }
   },
 
   async saveAs() {

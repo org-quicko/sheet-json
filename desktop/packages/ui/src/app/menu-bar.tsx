@@ -27,6 +27,8 @@ const buildMenus = (desktop: boolean): { name: string; items: () => MenuItem[] }
       cmd("file.new-workbook", "New empty workbook from schema"),
       "separator",
       { label: "Open file…", icon: <FolderOpen />, keys: "$mod+o", run: () => void useModeler.getState().importFile() },
+      cmd("file.import", "Import…"),
+      cmd("file.export-schema", "Export schema…"),
       "separator",
       cmd("file.save", undefined, <Save />),
       cmd("file.save-as", "Save as…"),

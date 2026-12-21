@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FilePlus2, FileJson, FileSpreadsheet, FolderOpen, List, Pencil, Table2, Trash2 } from "lucide-react"
+import { Download, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FilePlus2, FileJson, FileSpreadsheet, FolderOpen, List, Pencil, Table2, Trash2 } from "lucide-react"
 import { useModeler } from "#stores/modeler"
 import { docTitle, useStore } from "#stores/workspace"
 import { cn, stripExt } from "#lib/utils"
@@ -85,7 +85,12 @@ export function Explorer() {
     { label: "Delete", icon: <Trash2 />, danger: true, run: () => void m.remove(f) },
   ]
   const dataMenu = (f: string): MenuItem[] => fileOps(f)
-  const schemaMenu = (f: string): MenuItem[] => [{ label: "New empty workbook from this schema", icon: <FilePlus2 />, run: () => void m.dataFromSchema(f) }, "separator", ...fileOps(f)]
+  const schemaMenu = (f: string): MenuItem[] => [
+    { label: "New empty workbook from this schema", icon: <FilePlus2 />, run: () => void m.dataFromSchema(f) },
+    { label: "Export schema…", icon: <Download />, run: () => void m.exportSchema(f) },
+    "separator",
+    ...fileOps(f),
+  ]
 
   const iconBtn = (label: string, icon: React.ReactNode, onClick: (e: React.MouseEvent) => void, disabled?: boolean) => (
     <Button variant="ghost" size="icon" className="size-6" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
@@ -118,7 +123,7 @@ export function Explorer() {
       <div className="flex items-center gap-1 px-3 py-1.5">
         <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
         {nav === "schema" && iconBtn("New schema", <FilePlus2 />, promptNewSchema)}
-        {nav === "schema" ? iconBtn("Open schema…", <FolderOpen />, () => void m.importFile("schema")) : iconBtn("Open workbook…", <FolderOpen />, () => void m.importFile("workbook"))}
+        {nav === "schema" ? iconBtn("Import schema…", <FolderOpen />, () => m.showImport("schema")) : iconBtn("Import workbook…", <FolderOpen />, () => m.showImport("workbook"))}
         {allFolded ? iconBtn("Expand all", <ChevronsUpDown />, toggleAll) : iconBtn("Collapse all", <ChevronsDownUp />, toggleAll)}
       </div>
       <div role="tree" aria-label="Explorer" className="flex-1 overflow-auto px-2 pb-2 pt-1">

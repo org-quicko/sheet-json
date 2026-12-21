@@ -26,7 +26,7 @@ export function Welcome() {
     dismiss()
     promptNewSchema()
   }
-  const importWorkbook = () => void useModeler.getState().importFile("workbook")
+  const importWorkbook = () => useModeler.getState().showImport("workbook")
 
   return (
     <div

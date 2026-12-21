@@ -14,6 +14,7 @@ import { MenuBar } from "./menu-bar"
 import { initZoom } from "#lib/zoom"
 import { ShortcutsDialog } from "./shortcuts-dialog"
 import { PromptDialog } from "#components/prompt-dialog"
+import { ImportDialog } from "#features/modeler"
 import { StructurePanel } from "#features/structure"
 import { DataEditor } from "#features/data-editor"
 import { ProblemsPanel } from "#features/problems"
@@ -422,6 +423,7 @@ export function Workbench() {
       <CommandPalette />
       <ShortcutsDialog />
       <PromptDialog />
+      <ImportDialog />
       <Toasts />
     </div>
   )

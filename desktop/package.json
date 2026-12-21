@@ -15,6 +15,8 @@
     "e2e:desktop": "node e2e/grid-drag.mjs desktop",
     "build:plugin-mcp": "pnpm --filter @sheet-tools/mcp bundle",
     "e2e:modeler": "node e2e/modeler.mjs",
+    "e2e:import:web": "node e2e/import-export.mjs web",
+    "e2e:import:desktop": "node e2e/import-export.mjs desktop",
     "lint": "eslint packages apps --max-warnings 0"
   },
   "pnpm": {

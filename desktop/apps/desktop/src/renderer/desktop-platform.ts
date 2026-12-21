@@ -44,6 +44,14 @@ export function createDesktopPlatform(): Platform {
     deleteFile: (n) => idbFiles.remove(n),
     openFileDialog: () => api.openDialog(),
     exportFile: (n, t) => api.exportDialog(n, t),
+    async fetchText(url) {
+      try {
+        return await api.fetchText(url)
+      } catch (e) {
+        // Electron puts "Error invoking remote method '…': Error: " before the message of an error thrown in the main process.
+        throw new Error((e as Error).message.replace(/^Error invoking remote method '[^']*': (\w*Error: )?/, ""), { cause: e })
+      }
+    },
     onWorkspaceChanged: (cb) => api.onChanged(cb),
     setWindowTheme: (dark) => api.setWindowTheme(dark),
     mcp: { status: () => api.mcpStatus() },

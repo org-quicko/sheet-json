@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstructorOptions } from "electron"
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, shell, type MenuItemConstructorOptions } from "electron"
 import { promises as fs } from "node:fs"
 import { basename, join } from "node:path"
 import { CH } from "../shared"
@@ -57,6 +57,21 @@ function registerIpc() {
     if (res.canceled || !file) return null
     if ((await fs.stat(file)).size > MAX_FILE) throw new Error(`${basename(file)} is too large`)
     return { name: basename(file), text: await fs.readFile(file, "utf8") }
+  })
+  ipcMain.handle(CH.fetchText, async (_e, url: string) => {
+    const address = new URL(String(url))
+    if (address.protocol !== "https:" && address.protocol !== "http:") throw new Error("Only http and https addresses can be imported.")
+    let res: Response
+    try {
+      res = await net.fetch(address.href, { signal: AbortSignal.timeout(30_000) })
+    } catch (e) {
+      throw new Error(`the server cannot be reached (${(e as Error).message})`, { cause: e })
+    }
+    if (!res.ok) throw new Error(`the server answered ${res.status} ${res.statusText}`.trim())
+    if (Number(res.headers.get("content-length") ?? 0) > MAX_FILE) throw new Error("the file is too large")
+    const text = await res.text()
+    if (text.length > MAX_FILE) throw new Error("the file is too large")
+    return text
   })
   ipcMain.handle(CH.exportDialog, async (_e, name: string, text: string) => {
     const res = await dialog.showSaveDialog(win!, { title: "Export a copy", defaultPath: join(app.getPath("documents"), basename(String(name))), filters: [{ name: "JSON", extensions: ["json"] }] })

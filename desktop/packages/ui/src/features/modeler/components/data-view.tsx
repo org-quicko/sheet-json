@@ -10,12 +10,12 @@ import { EmptyState } from "./empty-state"
 export function DataView({ renderGrid }: { renderGrid: RenderGrid }) {
   const dataFile = useModeler((s) => s.dataFile)
   const doc = useStore((s) => (dataFile ? s.docs[dataFile] : undefined))
-  const importFile = useModeler((s) => s.importFile)
+  const showImport = useModeler((s) => s.showImport)
   if (!doc?.data)
     return (
       <EmptyState icon={<FileSpreadsheet />} title="No workbook open" hint="Pick one in the Explorer, or open a file. New workbooks are made from a schema: right-click it in the Schemas list.">
-        <Button onClick={() => void importFile("workbook")}>
-          <FolderOpen /> Open workbook…
+        <Button onClick={() => showImport("workbook")}>
+          <FolderOpen /> Import workbook…
         </Button>
         <Button variant="ghost" onClick={() => useWelcome.getState().show()}>
           Welcome

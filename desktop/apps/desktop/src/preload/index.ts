@@ -4,6 +4,7 @@ import { CH, type FileReply, type FileRequest, type SheetToolsApi } from "../sha
 const api: SheetToolsApi = {
   openDialog: () => ipcRenderer.invoke(CH.openDialog),
   exportDialog: (name, text) => ipcRenderer.invoke(CH.exportDialog, name, text),
+  fetchText: (url) => ipcRenderer.invoke(CH.fetchText, url),
   legacyFiles: () => ipcRenderer.invoke(CH.legacyFiles),
   serveFiles(handler) {
     ipcRenderer.removeAllListeners(CH.filesRequest)

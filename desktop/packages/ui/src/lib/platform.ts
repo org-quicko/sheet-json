@@ -13,6 +13,8 @@ export interface Platform {
   deleteFile(name: string): Promise<void>
   /** Pick a file from the user's disk and return its contents (a copy, not kept linked). */
   openFileDialog(): Promise<{ name: string; text: string } | null>
+  /** Download the text at an http(s) address. Throws with a reason the person can act on. */
+  fetchText(url: string): Promise<string>
   /** Save a copy outside the workspace. Returns the chosen name or null if cancelled. */
   exportFile(suggestedName: string, text: string): Promise<string | null>
   /** Desktop: subscribe to changes that MCP tools make in the workspace. Returns unsubscribe. */

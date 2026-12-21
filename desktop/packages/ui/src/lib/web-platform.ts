@@ -38,6 +38,16 @@ export function createWebPlatform(): Platform {
     writeFile: (name, text) => idbFiles.write(name, text),
     deleteFile: (name) => idbFiles.remove(name),
     openFileDialog: pickFile,
+    async fetchText(url) {
+      let res: Response
+      try {
+        res = await fetch(url)
+      } catch (e) {
+        throw new Error("the server cannot be reached, or it does not let browsers read the file (CORS). Download the file and import it from disk, or paste its text.", { cause: e })
+      }
+      if (!res.ok) throw new Error(`the server answered ${res.status} ${res.statusText}`.trim())
+      return res.text()
+    },
     async exportFile(name, text) {
       const w = window as any
       if (w.showSaveFilePicker) {
