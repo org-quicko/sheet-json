@@ -6,7 +6,7 @@ export default defineConfig({
 		// The generated code imports @in-org-quicko/sheet-core. The tests run it against the library source
 		// in this repository, with the dependencies that this package installs.
 		alias: {
-			"@in-org-quicko/sheet-core": path.resolve(import.meta.dirname, "../org-quicko-sheet-core/index.ts"),
+			"@in-org-quicko/sheet-core": path.resolve(import.meta.dirname, "../in-org-quicko-sheet-core/index.ts"),
 		},
 		dedupe: ["zod", "xlsx", "@in-org-quicko/core"],
 	},

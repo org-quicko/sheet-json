@@ -5,8 +5,8 @@ on:
     branches:
       - main
     paths:
-      - 'lib/nodejs/org-quicko-sheet-core/src/**'
-      - 'lib/nodejs/org-quicko-sheet-core/package.json'
+      - 'lib/nodejs/in-org-quicko-sheet-core/src/**'
+      - 'lib/nodejs/in-org-quicko-sheet-core/package.json'
   workflow_dispatch:
 
 jobs:
@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: lib/nodejs/org-quicko-sheet-core
+        working-directory: lib/nodejs/in-org-quicko-sheet-core
 
     steps:
       - name: Checkout repository

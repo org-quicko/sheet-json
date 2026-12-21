@@ -5,7 +5,7 @@ description: Export a sheet-json workbook (*.data.json) to an .xlsx file, one ta
 
 # sheet-json to xlsx
 
-Load `sheet-json-format` first. This skill follows the layout of the real converter, `WorkbookConverter` in `lib/nodejs/org-quicko-sheet-core/src/converters/WorkbookConverter.ts` (Java: `WorkbookUtil.toExcel`). Matching it is what makes the round trip lossless, so do not improvise a different layout.
+Load `sheet-json-format` first. This skill follows the layout of the real converter, `WorkbookConverter` in `lib/nodejs/in-org-quicko-sheet-core/src/converters/WorkbookConverter.ts` (Java: `WorkbookUtil.toExcel`). Matching it is what makes the round trip lossless, so do not improvise a different layout.
 
 ## Layout
 

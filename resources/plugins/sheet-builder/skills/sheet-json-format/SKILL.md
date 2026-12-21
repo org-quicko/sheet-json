@@ -5,7 +5,7 @@ description: Reference for the sheet-json format (Workbook > Sheet > Block, tabl
 
 # sheet-json format
 
-Sheet JSON is plain, typed JSON that keeps the shape of a spreadsheet. Source of truth: the repo `README.md`, `desktop/packages/core/src` (`data.ts`, `schema.ts`, `validate.ts`) and `lib/nodejs/org-quicko-sheet-core`.
+Sheet JSON is plain, typed JSON that keeps the shape of a spreadsheet. Source of truth: the repo `README.md`, `desktop/packages/core/src` (`data.ts`, `schema.ts`, `validate.ts`) and `lib/nodejs/in-org-quicko-sheet-core`.
 
 ## Hierarchy
 

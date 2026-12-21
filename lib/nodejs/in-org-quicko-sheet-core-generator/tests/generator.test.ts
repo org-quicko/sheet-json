@@ -6,7 +6,7 @@ import * as XLSX from "xlsx";
 import { ExcelToSchemaGeneratorUtil, JsonToSchemaGeneratorUtil, ObjectGeneratorUtil } from "../src/utils";
 
 const PACKAGE_DIR = path.resolve(__dirname, "..");
-const SHEET_LIBRARY = path.resolve(PACKAGE_DIR, "..", "org-quicko-sheet-core", "index.ts");
+const SHEET_LIBRARY = path.resolve(PACKAGE_DIR, "..", "in-org-quicko-sheet-core", "index.ts");
 
 // A sheet-json workbook, as json-to-schema reads it
 const ORDERS_JSON = {

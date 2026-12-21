@@ -283,7 +283,7 @@ export default function LandingPage() {
                   </div>
                 </div>
                 <Link
-                  href="https://github.com/org-quicko/sheet-json/tree/main/lib/nodejs/org-quicko-sheet-generator"
+                  href="https://github.com/org-quicko/sheet-json/tree/main/lib/nodejs/in-org-quicko-sheet-core-generator"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="block"

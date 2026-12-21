@@ -18,7 +18,7 @@
 		"module": "esnext",
 		"moduleResolution": "bundler",
 		"paths": {
-			"@in-org-quicko/sheet-core": ["../org-quicko-sheet-core/index.ts"],
+			"@in-org-quicko/sheet-core": ["../in-org-quicko-sheet-core/index.ts"],
 			"*": ["./node_modules/*", "./environment/*"]
 		} /* A series of entries which re-map imports to lookup locations relative to this file. */,
 
