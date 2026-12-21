@@ -1,11 +1,18 @@
 package in.org.quicko.sheet.generator.util;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import in.org.quicko.sheet.beans.Table;
+import in.org.quicko.sheet.mapper.JsonMapper;
+import java.net.URL;
+import java.net.URLClassLoader;
+import javax.tools.ToolProvider;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -23,7 +30,7 @@ class TableGeneratorUtilTest
 	Path tempDir;
 
 	@Test
-	void generate_shouldEmitIterableAndStreamHelpers() throws IOException
+	void generate_shouldEmitIterableAndStreamHelpers() throws Exception
 	{
 		JsonNode schema = OBJECT_MAPPER.readTree("""
 				{
@@ -59,6 +66,29 @@ class TableGeneratorUtilTest
 
 		Path generatedFile = tempDir.resolve("asset_wise_tax_pnl_summary").resolve("beans")
 		        .resolve(blockClassName + ".java");
+		String rowName = "AssetWiseTaxPnlSummaryRow";
+		Path rowFile = generatedFile.resolveSibling(rowName + ".java");
+		assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null,
+		        "-d", tempDir.toString(), generatedFile.toString(), rowFile.toString()));
+		try (var loader = new URLClassLoader(new URL[]{tempDir.toUri().toURL()}, getClass().getClassLoader()))
+		{
+			String prefix = packageName + ".tables.asset_wise_tax_pnl_summary.beans.";
+			var tableType = loader.loadClass(prefix + blockClassName).asSubclass(Table.class);
+			var rowType = loader.loadClass(prefix + rowName);
+			var mapper = new JsonMapper();
+			String json = """
+			        {"name":"asset_wise_tax_pnl_summary","rows":[["ABC","100"]]}
+			        """;
+			Table<?> table = mapper.readValue(json, tableType);
+			var stored = table.getRows().get(0);
+			assertTrue(rowType.isInstance(stored));
+			assertSame(stored, table.getRow(0));
+			stored.put(1, "200");
+			Table<?> restored = mapper.readValue(mapper.writeValueAsString(table), tableType);
+			assertTrue(rowType.isInstance(restored.getRows().get(0)));
+			assertEquals("200", restored.getRow(0).getString(1));
+		}
+
 		String generatedSource = Files.readString(generatedFile);
 		String normalizedSource = GeneratedSourceTestSupport.normalizeSource(generatedSource);
 

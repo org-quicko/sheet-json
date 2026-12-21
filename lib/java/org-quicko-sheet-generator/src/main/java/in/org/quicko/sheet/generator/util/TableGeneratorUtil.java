@@ -87,7 +87,7 @@ class TableGeneratorUtil
 		                        @JsonTypeName(\"%s\")
 		                        @JsonIgnoreProperties(ignoreUnknown = true)
 		                        @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.EXISTING_PROPERTY, property = \"name\", visible = true)
-		                        public class %s extends Table implements Iterable<%s>
+		                        public class %s extends Table<%s> implements Iterable<%s>
 		                        {
 		                private static JSONArray header = new JSONArray(
 		                	Arrays.asList(
@@ -100,22 +100,6 @@ class TableGeneratorUtil
 		                public %s()
 		                {
 		                	super.setHeader(header);
-		                }
-
-		                @Override
-		                public %s getRow(int index)
-		                {
-		                	JSONArray row = super.getRow(index);
-		                	if (row instanceof %s tableRow)
-		                	{
-		                		return tableRow;
-		                	}
-		                	else
-		                	{
-		                		%s tableRow = new %s(row);
-		                		this.replaceRow(index, tableRow);
-		                		return tableRow;
-		                	}
 		                }
 
 		                public void add%s(%s row)
@@ -167,8 +151,8 @@ class TableGeneratorUtil
 		        }
 		        """,
 		        tablePackage, GeneratorUtil.AUTO_GEN_COMMENT, String.join("\n", tableImports), blockName,
-		        blockClassName, rowClassName, headerArray, GeneratorUtil.generateSerialVersionUID(),
-		        blockClassName, rowClassName, rowClassName, rowClassName, rowClassName,
+		        blockClassName, rowClassName, rowClassName, headerArray, GeneratorUtil.generateSerialVersionUID(),
+		        blockClassName,
 		        rowClassName.replace("Row", ""), rowClassName, rowClassName, rowClassName, rowClassName, rowClassName,
 		        rowClassName)
 		        .trim();

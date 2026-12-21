@@ -81,7 +81,7 @@ public class WorkbookUtil
 					}
 
 					// Create data rows
-					for (int l = 0; l < table.getRows().length(); l++)
+					for (int l = 0; l < table.size(); l++)
 					{
 						XSSFRow spreadSheetRow = spreadSheet.createRow(rowNum++);
 						JSONArray row = table.getRow(l);

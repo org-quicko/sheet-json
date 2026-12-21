@@ -140,7 +140,7 @@ public class JsonToSchemaGeneratorUtil
 				Set<String> uniqueTypes = new HashSet<>();
 				if (block.getRows() != null)
 				{
-					for (int i = 0; i < block.getRows().length(); i++)
+					for (int i = 0; i < block.size(); i++)
 					{
 
 						JSONArray row = block.getRow(i);

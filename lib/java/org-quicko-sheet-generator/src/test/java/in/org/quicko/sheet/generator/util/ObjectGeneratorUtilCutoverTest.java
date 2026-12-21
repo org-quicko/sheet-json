@@ -140,7 +140,6 @@ class ObjectGeneratorUtilCutoverTest
 		        () -> assertTrue(tableSource.contains("\"instrument_id\"")),
 		        () -> assertTrue(tableSource.contains("\"pnl\"")),
 		        () -> assertTrue(tableSource.contains("private static final long serialVersionUID = <SERIAL>;")),
-		        () -> assertTrue(tableSource.contains("public AssetSummaryRow getRow(int index)")),
 		        () -> assertTrue(tableSource.contains("public void addAssetSummary(AssetSummaryRow row)")),
 		        () -> assertTrue(tableSource.contains("public Stream<AssetSummaryRow> parallelStream()")));
 
