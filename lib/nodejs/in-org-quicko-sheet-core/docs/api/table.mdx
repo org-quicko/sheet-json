@@ -1,0 +1,204 @@
+---
+title: "Table — bean and TableUtil"
+sidebarTitle: "Table"
+description: "API reference for the Table bean and for TableUtil in Sheet.js."
+---
+
+A table is a block of repeating records. It has column names in `header` and one array of cells for each row in `rows`.
+
+## Import
+
+```ts
+import { Table, TableUtil } from '@in-org-quicko/sheet-core';
+```
+
+---
+
+## `Table`
+
+A bean: a zod schema and a type with the same name. It extends [`BaseObject`](/api/workbook#baseobject).
+
+<ResponseField name="@entity" type='"table"' required>
+  The entity of the object.
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  The name of the table.
+</ResponseField>
+
+<ResponseField name="metadata" type="object | null">
+  Optional key-value annotations.
+</ResponseField>
+
+<ResponseField name="header" type="string[]" required>
+  The column names.
+</ResponseField>
+
+<ResponseField name="rows" type="JSON value[][]">
+  Each row is an array of cells. The cell at an index belongs to the column at the same index. If the input omits rows or sets them to `null`, parsing returns an empty array.
+</ResponseField>
+
+The bean does not examine the number of cells in a row. To validate the columns of one table, extend the bean:
+
+```ts
+import { z } from 'zod';
+
+const OrdersRow = z.tuple([z.string(), z.number()]);
+const OrdersTable = Table.extend({ name: z.literal('orders_table'), rows: z.array(OrdersRow) });
+```
+
+The generator writes such beans for you. See [Serialization](/concepts/serialization#generated-beans-for-one-workbook).
+
+---
+
+## Cell values
+
+The table schema uses `z.json()` for each cell. A cell can contain a string, a number, a boolean, `null`, an array or an object.
+
+---
+
+## `TableUtil`
+
+All functions are static. The functions that change a table change the object that you give them. `TableUtil` does not validate rows. Use the `Table` bean for validation.
+
+### `create(name)`
+
+```ts
+static create(name: string): Table
+```
+
+Creates a table with an empty header and no rows.
+
+---
+
+### `getHeader(table)`
+
+```ts
+static getHeader<T extends Table>(table: T): T['header']
+```
+
+Gets the column names.
+
+---
+
+### `setHeader(table, header)`
+
+```ts
+static setHeader<T extends Table>(table: T, header: T['header']): void
+```
+
+Sets the column names.
+
+---
+
+### `getRows(table)`
+
+```ts
+static getRows<T extends Table>(table: T): T['rows']
+```
+
+Gets all rows of the table.
+
+---
+
+### `getRow(table, index)`
+
+```ts
+static getRow<T extends Table>(table: T, index: number): T['rows'][number]
+```
+
+Gets a copy of a row. A change to the copy does not change the table.
+
+Throws a `RangeError` if the index is out of bounds.
+
+---
+
+### `addRow(table, row)`
+
+```ts
+static addRow<T extends Table>(table: T, row: T['rows'][number]): void
+```
+
+Adds a row to the end of the table.
+
+---
+
+### `addRows(table, rows)`
+
+```ts
+static addRows<T extends Table>(table: T, rows: T['rows']): void
+```
+
+Adds rows to the end of the table.
+
+---
+
+### `popRow(table)`
+
+```ts
+static popRow(table: Table): void
+```
+
+Removes the last row of the table.
+
+---
+
+### `replaceRow(table, index, row)`
+
+```ts
+static replaceRow<T extends Table>(table: T, index: number, row: T['rows'][number]): void
+```
+
+Replaces the row at an index.
+
+---
+
+### `removeRow(table, index)`
+
+```ts
+static removeRow(table: Table, index: number): void
+```
+
+Removes the row at an index.
+
+Throws a `RangeError` if the index is out of bounds.
+
+---
+
+### `getColumns(table)`
+
+```ts
+static getColumns(table: Table): Table["rows"]
+```
+
+Gets all columns of the table.
+
+<ResponseField name="return" type="JSON value[][]">
+  One array for each column. The first value is the column name. The cells of the rows follow. A row that has no cell for the column gives `null`. A table with an empty header gives an empty array.
+</ResponseField>
+
+---
+
+## Example
+
+```ts
+import { Table, TableUtil } from '@in-org-quicko/sheet-core';
+
+const table = TableUtil.create('orders_table');
+TableUtil.setHeader(table, ['id', 'name']);
+
+TableUtil.addRows(table, [
+  [1, 'first'],
+  [2, 'second'],
+]);
+TableUtil.addRow(table, [3, 'third']);
+TableUtil.replaceRow(table, 0, [10, 'tenth']);
+TableUtil.removeRow(table, 1);
+
+TableUtil.getRows(table);    // [[10, 'tenth'], [3, 'third']]
+TableUtil.getRow(table, 0);  // [10, 'tenth'], a copy
+TableUtil.getColumns(table); // [['id', 10, 3], ['name', 'tenth', 'third']]
+table.rows.length;     // 2
+
+Table.parse(table);
+```

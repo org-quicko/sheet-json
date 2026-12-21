@@ -1,0 +1,97 @@
+---
+title: "Working with lists in Sheet.js"
+sidebarTitle: "Working with Lists"
+description: "Create a list, and add, read, replace and remove its items with ListUtil and ItemUtil."
+---
+
+A list is a plain object with `items`. An item is an object with the key and the value, for example `{ "currency": "INR" }`. `ListUtil` reads and changes the items of a list. `ItemUtil` creates and reads one item.
+
+## Create a list
+
+```typescript
+import { ItemUtil, ListUtil } from '@in-org-quicko/sheet-core';
+
+const list = ListUtil.create('summary_list');
+```
+
+`create` gives a list with no items.
+
+## Add items
+
+```typescript
+ListUtil.addItem(list, ItemUtil.create('total', 2));
+
+ListUtil.addItems(list, [
+  ItemUtil.create('currency', 'INR'),
+  { owner: null }, // an item is a plain object
+]);
+```
+
+## Read items
+
+```typescript
+const item = ListUtil.getItem(list, 'currency');  // { currency: 'INR' }
+ListUtil.getItem(list, 'CURRENCY');               // the same item: case is ignored
+ListUtil.getItem(list, 'missing');                // null
+
+ListUtil.getItems(list); // all items
+list.items.length;   // 3
+```
+
+Use `ItemUtil` to read the key and the value of an item:
+
+```typescript
+const total = ListUtil.getItem(list, 'total')!;
+
+ItemUtil.getKey(total);          // 'total'
+ItemUtil.getValue(total);        // 2
+ItemUtil.getNumberValue(total);  // 2
+ItemUtil.getStringValue(total);  // '2'
+ItemUtil.getBooleanValue(total); // true
+```
+
+`getNumberValue` gives `NaN` if the value is not a number. `getBooleanValue` gives `false` for an empty, zero or `null` value.
+
+## Replace items
+
+```typescript
+ListUtil.replaceItem(list, ItemUtil.create('total', 3));
+```
+
+`replaceItem` replaces the item that has the same key. The item keeps its position. The function does nothing if the list does not have the key. It compares the keys exactly, with regard to case.
+
+## Remove items
+
+```typescript
+ListUtil.removeItem(list, 'Owner');   // by key: case is ignored
+ListUtil.removeItem(list, 0);         // by index
+ListUtil.removeItem(list, 'missing'); // does nothing
+```
+
+## Compare items
+
+```typescript
+ItemUtil.equals(ItemUtil.create('Total', 2), ItemUtil.create('total', 2));   // true
+ItemUtil.equals(ItemUtil.create('total', 2), ItemUtil.create('total', '2')); // false
+```
+
+## Validate a list
+
+```typescript
+import { List } from '@in-org-quicko/sheet-core';
+
+const result = List.safeParse(list);
+```
+
+## Put the list in a sheet
+
+```typescript
+import { SheetUtil } from '@in-org-quicko/sheet-core';
+
+const sheet = SheetUtil.create('summary_sheet');
+
+SheetUtil.addBlock(sheet, list);
+SheetUtil.getBlock(sheet, 'summary_list'); // the list
+```
+
+See the [List](/api/list) and [Item](/api/item) API references for each function.

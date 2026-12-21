@@ -1,0 +1,119 @@
+---
+title: "Item — bean and ItemUtil"
+sidebarTitle: "Item"
+description: "API reference for the Item bean and for ItemUtil in Sheet.js."
+---
+
+An item is one named value of a [list](/api/list). It is an object with the key and the value: `{ "currency": "INR" }`.
+
+## Import
+
+```ts
+import { Item, ItemUtil, ItemValue } from '@in-org-quicko/sheet-core';
+```
+
+---
+
+## `Item`
+
+A bean: a zod schema and a type with the same name. It is a record of item values: `z.record(z.string(), ItemValue)`.
+
+`ItemValue` is also a bean. It accepts a string, a number, a boolean, `null`, or an array of strings, numbers, booleans and `null`. `undefined` is not a valid value, because JSON drops a key that has it. Use `null` for an item with no value. An object is not a valid value, and an array cannot contain an object or an array.
+
+Write each item with one key. `ItemUtil` reads the first key of an item.
+
+---
+
+## `ItemUtil`
+
+All functions are static.
+
+### `create(key, value)`
+
+```ts
+static create(key: string, value: ItemValue): Item
+```
+
+Creates an item.
+
+---
+
+### `getKey(item)`
+
+```ts
+static getKey(item: Item): string
+```
+
+Gets the key of an item.
+
+---
+
+### `getValue(item)`
+
+```ts
+static getValue(item: Item): ItemValue
+```
+
+Gets the value of an item.
+
+---
+
+### `getBooleanValue(item)`
+
+```ts
+static getBooleanValue(item: Item): boolean
+```
+
+Gets the value as a boolean. The result is `false` for an empty, zero or `null` value. The result is `true` for all other values.
+
+---
+
+### `getNumberValue(item)`
+
+```ts
+static getNumberValue(item: Item): number
+```
+
+Gets the value as a number. The result is `NaN` if the value is not a number.
+
+---
+
+### `getStringValue(item)`
+
+```ts
+static getStringValue(item: Item): string
+```
+
+Gets the value as a string.
+
+---
+
+### `equals(first, second)`
+
+```ts
+static equals(first: Item, second: Item): boolean
+```
+
+Tells if two items are equal. The keys are compared without regard to case. The values must be identical.
+
+---
+
+## Example
+
+```ts
+import { ItemUtil } from '@in-org-quicko/sheet-core';
+
+const item = ItemUtil.create('count', '42');
+
+ItemUtil.getKey(item);          // 'count'
+ItemUtil.getValue(item);        // '42'
+ItemUtil.getNumberValue(item);  // 42
+ItemUtil.getStringValue(item);  // '42'
+ItemUtil.getBooleanValue(item); // true
+
+ItemUtil.getNumberValue(ItemUtil.create('name', 'first')); // NaN
+ItemUtil.getBooleanValue(ItemUtil.create('empty', ''));    // false
+
+ItemUtil.equals(ItemUtil.create('Total', 2), ItemUtil.create('total', 2));   // true
+ItemUtil.equals(ItemUtil.create('total', 2), ItemUtil.create('total', '2')); // false
+```

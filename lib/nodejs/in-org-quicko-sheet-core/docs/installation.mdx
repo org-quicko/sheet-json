@@ -1,0 +1,72 @@
+---
+title: "Installing @in-org-quicko/sheet-core in your TypeScript project"
+sidebarTitle: "Installation"
+description: "Install @in-org-quicko/sheet-core and zod, and import the beans and util classes in a Node.js or TypeScript project."
+---
+
+### Package installation
+
+`zod` is a peer dependency. Install it together with the package.
+
+<CodeGroup>
+```bash npm
+npm install @in-org-quicko/sheet-core zod
+```
+
+```bash yarn
+yarn add @in-org-quicko/sheet-core zod
+```
+
+```bash pnpm
+pnpm add @in-org-quicko/sheet-core zod
+```
+</CodeGroup>
+
+### Dependencies
+
+| Package | Kind | Purpose |
+|---|---|---|
+| `zod` (`^4.1.0`) | Peer dependency | The beans are zod schemas |
+| `@in-org-quicko/core` (`1.0.0`) | Dependency | `BaseObject`, date functions and `ConverterException` |
+| `xlsx` (SheetJS) | Dependency | Reads and writes XLSX files |
+
+<Note>
+  For testing, install the matching `1.0.0-alpha` packages from the Quicko snapshots registry.
+</Note>
+
+### TypeScript configuration
+
+Sheet.js does not use decorators. Your `tsconfig.json` needs no special options. You do not need a setup import at the start of your application.
+
+### Imports
+
+The package has CommonJS and ESM builds. Node.js and bundlers select the correct build automatically.
+
+```typescript
+import { Workbook, Sheet, Block, Table, List, Item, BaseObject } from '@in-org-quicko/sheet-core';
+import { WorkbookUtil, SheetUtil, TableUtil, ListUtil, ItemUtil } from '@in-org-quicko/sheet-core';
+```
+
+```javascript
+const { Workbook, WorkbookUtil } = require('@in-org-quicko/sheet-core');
+```
+
+Each bean is a value (the zod schema) and a type. One import gives you both:
+
+```typescript
+import { Workbook } from '@in-org-quicko/sheet-core';
+
+const workbook: Workbook = Workbook.parse(json);
+```
+
+The package also has these subpaths:
+
+| Subpath | Contents |
+|---|---|
+| `@in-org-quicko/sheet-core/beans` | `BaseObject`, `Workbook`, `Sheet`, `Block`, `Table`, `List`, `Item` |
+| `@in-org-quicko/sheet-core/utils` | `WorkbookUtil`, `SheetUtil`, `TableUtil`, `ListUtil`, `ItemUtil` |
+| `@in-org-quicko/sheet-core/converters` | `WorkbookConverter` |
+
+<Tip>
+  See the [Quickstart](/quickstart) for a full example.
+</Tip>

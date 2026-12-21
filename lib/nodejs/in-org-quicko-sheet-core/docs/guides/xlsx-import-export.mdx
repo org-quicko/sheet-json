@@ -1,0 +1,81 @@
+---
+title: "XLSX import and export with Sheet.js"
+sidebarTitle: "XLSX Import & Export"
+description: "Read an XLSX file into a workbook with WorkbookUtil.fromXlsx and write a workbook as XLSX with WorkbookUtil.toXlsx."
+---
+
+`WorkbookUtil.fromXlsx` reads the bytes of an XLSX file and gives a workbook. `WorkbookUtil.toXlsx` converts a workbook to a SheetJS workbook, which you write with the `xlsx` package.
+
+## Export to XLSX
+
+```typescript
+import fs from 'fs';
+import * as XLSX from 'xlsx';
+import { WorkbookUtil } from '@in-org-quicko/sheet-core';
+
+const xlsxWorkbook = WorkbookUtil.toXlsx(workbook);
+
+const buffer = XLSX.write(xlsxWorkbook, { type: 'buffer', bookType: 'xlsx' });
+fs.writeFileSync('orders.xlsx', buffer);
+```
+
+The converter writes each sheet as one tab:
+
+- A table is the block name, then the header line, then one line for each row.
+- A list is the block name, then one `key`, `value` line for each item.
+- Two blank lines separate the blocks.
+- The title of the XLSX file is the name of the workbook.
+- The tab name is the part of the sheet name after the last period, cut to its last 31 characters. For example, `com.example.reports.orders_sheet` becomes `orders_sheet`.
+
+## Import from XLSX
+
+```typescript
+import fs from 'fs';
+import { WorkbookUtil } from '@in-org-quicko/sheet-core';
+
+const workbook = WorkbookUtil.fromXlsx(fs.readFileSync('orders.xlsx'));
+
+// Give the workbook a name
+const named = WorkbookUtil.fromXlsx(fs.readFileSync('orders.xlsx'), 'orders_workbook');
+```
+
+If you do not give a name, the name is the title of the XLSX file. If the file has no title, the name is `workbook`.
+
+The converter reads each tab as one sheet:
+
+- A blank line separates two blocks.
+- The first cell of a block is the block name.
+- A block whose name ends with `list` is a list. Case is ignored. All other blocks are tables.
+- In a table, the line after the name is the header. Each subsequent line is a row. A missing cell becomes `null`.
+- In a list, each line after the name is one item: the key in the first cell and the value in the second cell. A line without a key or without a value is ignored.
+- A tab with no cells becomes a sheet with no blocks.
+
+`fromXlsx` throws a `ConverterException` (from `@in-org-quicko/core`) if the file is not a valid workbook. For example, it throws when the first cell of a block is not text.
+
+<Warning>
+  Always end the name of a list with `list`, and do not end the name of a table with `list`. The converter uses only the name to find the type of a block.
+</Warning>
+
+## Dates
+
+The converter uses the time zone `Asia/Kolkata`.
+
+| Direction | Condition | Result |
+|---|---|---|
+| Export | A number in a table column whose name contains `epoch` | ISO date text, for example `2026-11-04T01:45:00+05:30` |
+| Export | A number in a list item whose key contains `epoch` | ISO date text with milliseconds, for example `2026-11-04T01:45:00.000+05:30` |
+| Import | ISO date text in an `epoch` column or key | Epoch milliseconds |
+| Import | Other text in an `epoch` column or key | The text, not changed |
+| Import | Text in the format `MM/dd/yyyy` in other table columns | Epoch milliseconds of midnight in `Asia/Kolkata` |
+| Import | Text that is not a valid date | The text, not changed |
+
+## Round trip
+
+```typescript
+const buffer = XLSX.write(WorkbookUtil.toXlsx(workbook), { type: 'buffer', bookType: 'xlsx' });
+const restored = WorkbookUtil.fromXlsx(buffer);
+```
+
+The round trip keeps the workbook name, the rows and the items. It does not keep `metadata`. The sheet name becomes the tab name, which can be shorter than the original name.
+
+See the [WorkbookConverter API reference](/api/workbook-converter).

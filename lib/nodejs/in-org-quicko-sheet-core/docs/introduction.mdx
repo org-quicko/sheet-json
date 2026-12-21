@@ -1,0 +1,62 @@
+---
+title: "Sheet.js: Spreadsheet-Like Data Structures for TypeScript"
+sidebarTitle: "Introduction"
+description: "Sheet.js is a TypeScript library for spreadsheet-like JSON data, with zod beans for validation, util classes for changes, and XLSX import and export."
+---
+
+Sheet.js (`@in-org-quicko/sheet-core`) is a TypeScript toolkit for spreadsheet-like data. The data is plain JSON. Beans validate it and give you the TypeScript types. Util classes read and change it. A converter reads and writes XLSX.
+
+A bean is a zod schema and a TypeScript type with the same name. For example, `Workbook.parse(json)` validates JSON, and `Workbook` is also the type of the result.
+
+## The workbook, sheet and block hierarchy
+
+- **Workbook**: the root object. It contains an ordered array of sheets. It becomes one `.xlsx` file.
+- **Sheet**: a named tab. It contains an ordered array of blocks.
+- **Block**: a table or a list. One sheet can contain many blocks.
+
+Each object has an `@entity` property (`workbook`, `sheet`, `table` or `list`), a `name`, and an optional `metadata` object.
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Plain JSON data" icon="brackets-curly">
+    A workbook is a plain object. `JSON.stringify` and `JSON.parse` are sufficient to write and read it.
+  </Card>
+  <Card title="Zod beans" icon="shield-check">
+    `Workbook`, `Sheet`, `Block`, `Table` and `List` validate the data and are the types of the data.
+  </Card>
+  <Card title="Util classes" icon="wrench">
+    `WorkbookUtil`, `SheetUtil`, `TableUtil`, `ListUtil` and `ItemUtil` read and change sheets, blocks, rows and items.
+  </Card>
+  <Card title="XLSX round trip" icon="file-spreadsheet">
+    `WorkbookUtil.fromXlsx(buffer)` reads an XLSX file. `WorkbookUtil.toXlsx(workbook)` gives a SheetJS workbook that you can write.
+  </Card>
+</CardGroup>
+
+## When to use Sheet.js
+
+- You make reports in code and export them as XLSX.
+- You read uploaded spreadsheets and process the rows in your code.
+- You send tabular data through an API as JSON and validate it on receipt.
+
+## The two block types
+
+| | Table | List |
+|---|---|---|
+| **Structure** | `header` (column names) and `rows` (arrays of cells) | `items` (objects with a key and a value) |
+| **Use** | Repeating records, for example transactions | Named values, for example totals and report parameters |
+| **XLSX layout** | Block name, then the header line, then one line for each row | Block name, then one `key`, `value` line for each item |
+| **Util class** | `TableUtil` | `ListUtil` and `ItemUtil` |
+
+When the converter reads XLSX, a block whose name ends with `list` is a list. Case is ignored. All other blocks are tables.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="quickstart">
+    Install the package and build your first workbook.
+  </Card>
+  <Card title="Data model" icon="layer-group" href="concepts/data-model">
+    Learn the beans and the util classes.
+  </Card>
+</CardGroup>

@@ -1,11 +1,11 @@
 ---
 name: sheet-json-schema-to-code
-description: Generate typed TypeScript or Java classes from a sheet-json schema so code calls getTotalIncome() instead of row[7]. Wraps the repo's real generators (@org-quicko/sheet-generator CLI, in.org.quicko.sheet:generator Maven plugin). Use when someone wants typed access to sheet-json in an application.
+description: Generate typed TypeScript (zod beans and utils) or Java classes from a sheet-json schema so code calls getTotalIncome() instead of row[7]. Wraps the repo's real generators (@in-org-quicko/sheet-generator CLI, in.org.quicko.sheet:generator Maven plugin). Use when someone wants typed access to sheet-json in an application.
 ---
 
-# Generate typed classes from a schema
+# Generate typed code from a schema
 
-Load `sheet-json-format` first. This skill runs the repo's real generators. It does not generate code by hand, because hand-written classes drift from the schema and from the library's decorators.
+Load `sheet-json-format` first. This skill runs the repo's real generators. It does not generate code by hand, because hand-written code drifts from the schema and from the library.
 
 Input: a `*.schema.json` in the sheet-json shape. With the `sheet-tools` MCP server (`mcp__sheet-tools__<tool>`):
 
@@ -13,15 +13,15 @@ Input: a `*.schema.json` in the sheet-json shape. With the `sheet-tools` MCP ser
 2. `schema_get` with format `outline` to check names and types, and with `json_schema` for the exact text the generators read.
 3. Fix anything that makes poor code in the schema with `schema_update_field` (type, `format`, rename) before generating. See "Make the types good" below.
 4. `file_save_as` with `to` set to the project's schema folder (for example `src/main/resources/schema/<name>.schema.json` or `schema/<name>.schema.json`) so the generator reads the same file the person edits. Without the server, read the file.
-5. After generating, `workbook_create` with `schema_file` makes an empty sample workbook, and `workbook_validate` checks a real data file against the schema, which is a quick test that the typed classes will read it.
+5. After generating, `workbook_create` with `schema_file` makes an empty sample workbook, and `workbook_validate` checks a real data file against the schema, which is a quick test that the generated code will read it.
 
  If the person only has data, build a schema with `sheet-json-schema-author` or `sheet-json-from-xlsx`.
 
 Ask which language, and where the generated code goes, if the project does not make that obvious. Look at the target project first: `package.json` or `pom.xml`, and any existing generated folder.
 
-## TypeScript (`@org-quicko/sheet-generator`, needs Node 22.12+)
+## TypeScript (`@in-org-quicko/sheet-generator`, needs Node 22.12+)
 
-1. Install the runtime and generator: `npm install @org-quicko/sheet reflect-metadata class-transformer` and `npm install -D @org-quicko/sheet-generator`.
+1. Install the runtime and generator: `npm install @in-org-quicko/sheet-core zod` and `npm install -D @in-org-quicko/sheet-generator`. The generated code needs `@in-org-quicko/sheet-core` 1.x.
 2. Put the schema in the project, for example `schema/<name>.schema.json`. The CLI takes a file or a directory of `.json` files.
 3. Add a script and run it:
 
@@ -33,27 +33,32 @@ Ask which language, and where the generated code goes, if the project does not m
 npm run generate
 ```
 
-4. Check the output. One class per node, in folders:
-   `workbook/<Name>Workbook.ts`, `sheets/<name-sheet>/<Name>Sheet.ts`, `tables/<name-table>/<Name>Table.ts` and `<Name>Row.ts`, `lists/<name-list>/<Name>List.ts`, plus `index.ts`.
-5. The TypeScript project needs `experimentalDecorators`, `emitDecoratorMetadata` and `import 'reflect-metadata'` once at startup. Run `tsc --noEmit` to prove the generated code compiles.
+4. Check the output. In folders:
+   `workbook/<Name>Workbook.ts`, `sheets/<name-sheet>/<Name>Sheet.ts`, `tables/<name-table>/<Name>Table.ts` and `<Name>Row.ts`, `lists/<name-list>/<Name>List.ts`, plus `index.ts`. A block that more than one sheet uses goes in `tables/common/` or `lists/common/`.
+5. The generated code needs no decorators and no `reflect-metadata`. Run `tsc --noEmit` to prove that it compiles.
 
 What you get:
 
-- Table rows: `getOrderId(): string`, `getAmount(): number`, with matching setters. The method name is the column name in PascalCase.
-- Lists: `valueOfTotalOrders(): number` and `addGeneratedBy(value)`.
-- Types come from the schema: `integer` and `number` → `number`, `object` → `JSONObject`, `array` → `JSONArray`. A nullable field (`["number","null"]`) is typed as a union with `null`.
+- A zod bean for each node, with the name that the class had before: `<Name>Workbook`, `<Name>Sheet`, `<Name>Table`, `<Name>Row`, `<Name>List`. Each is a zod schema and a type with the same name, and it extends the bean of `@in-org-quicko/sheet-core`. The data stays plain JSON.
+- A `...Util` class for each bean, with static methods that take the object as the first parameter. `<Name>WorkbookUtil.create()` makes an empty workbook with every sheet and block.
+- Workbook and sheet: `get<Name>Sheet(workbook)`, `add<Name>Sheet(workbook, sheet)`, `get<Name>Table(sheet)`, `add<Name>Table(sheet, table)`. A getter returns `null` when the node is not there.
+- Table: `<Name>TableUtil.getRow(table, index)`, `addRow(table, row)`, `replaceRow(table, index, row)`.
+- Table rows: `<Name>RowUtil.getOrderId(row)` and `setOrderId(row, value)`. The method name is the column name in PascalCase.
+- Lists: `<Name>ListUtil.valueOfTotalOrders(list)` and `addTotalOrders(list, value)`. `valueOf...` returns `undefined` when the list does not have the item.
+- Validation comes from the schema: `integer` → `z.int()`, `number` → `z.number()`, table column `object` → `z.record(z.string(), z.json().optional())`, untyped array column → `z.array(z.json())`. A nullable field (`["number","null"]`) is `.nullable()`. `enum`, `pattern`, `minLength`, `maxLength`, `minimum` and `maximum` become zod rules. A row is a tuple, so it must have one cell for each column.
 
 Use it:
 
 ```ts
-import 'reflect-metadata'
-import { plainToInstance } from 'class-transformer'
-import { CapitalGainsWorkbook } from './generated'
+import { CapitalGainsWorkbook, CapitalGainsWorkbookUtil, EquitySheetUtil, TradesRowUtil, TradesTableUtil } from './generated'
 
-const workbook = plainToInstance(CapitalGainsWorkbook, json)
-const trade = (workbook.getSheet(0).getBlock('trades_table') as TradesTable).getRow(0)
-trade.getSellValue()
+const workbook = CapitalGainsWorkbook.parse(json) // throws a ZodError for invalid data
+const sheet = CapitalGainsWorkbookUtil.getEquitySheet(workbook)!
+const trade = TradesTableUtil.getRow(EquitySheetUtil.getTradesTable(sheet)!, 0)
+TradesRowUtil.getSellValue(trade)
 ```
+
+Use `safeParse` to get the problems as data instead of an exception. The generic utils of `@in-org-quicko/sheet-core` (`TableUtil`, `ListUtil`, `SheetUtil`, `WorkbookUtil.toXlsx`) work on the generated types too.
 
 Confirm the exact accessors against the generated files before writing usage code, since the names follow the schema.
 

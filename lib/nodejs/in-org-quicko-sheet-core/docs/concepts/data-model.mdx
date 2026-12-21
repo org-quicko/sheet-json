@@ -1,0 +1,125 @@
+---
+title: "Sheet.js data model: Workbook, Sheet, Table, and List"
+sidebarTitle: "Data Model"
+description: "Learn the Sheet.js hierarchy of workbook, sheet, table and list, the bean of each level, and the util class that changes it."
+---
+
+Sheet.js data has four levels. A workbook contains sheets. A sheet contains blocks. A block is a table or a list.
+
+```
+Workbook
+└── sheets: Sheet[]
+    └── blocks: Block[]
+        ├── Table  header: string[]      rows: JSON value[][]
+        └── List   items: Item[]
+```
+
+## Beans
+
+Each level has a bean. A bean is a zod schema and a TypeScript type with the same name.
+
+```typescript
+import { Workbook } from '@in-org-quicko/sheet-core';
+
+const workbook: Workbook = Workbook.parse(json); // Workbook is the schema and the type
+```
+
+| Level | Bean | Util class |
+|---|---|---|
+| Workbook | `Workbook` | `WorkbookUtil` |
+| Sheet | `Sheet` | `SheetUtil` |
+| Block | `Block` | `SheetUtil` |
+| Table | `Table` | `TableUtil` |
+| List | `List`, `Item` | `ListUtil`, `ItemUtil` |
+
+The util functions take the object as the first parameter. The functions that change data change that object.
+
+## BaseObject
+
+`Workbook`, `Sheet`, `Table` and `List` extend the `BaseObject` bean. `BaseObject` extends the `BaseObject` of `@in-org-quicko/core`.
+
+| Property | Required | Description |
+|---|---|---|
+| `@entity` | Yes | `workbook`, `sheet`, `table` or `list` |
+| `name` | Yes | The name that your code uses to find the object |
+| `metadata` | No | Key-value annotations. See [Metadata](/guides/metadata) |
+| `id`, `description`, `created_at`, `updated_at` | No | The optional properties of the core `BaseObject` |
+
+## Workbook
+
+A workbook contains an ordered array of sheets.
+
+```typescript
+import { SheetUtil, WorkbookUtil } from '@in-org-quicko/sheet-core';
+
+const workbook = WorkbookUtil.create('sales_workbook');
+
+WorkbookUtil.addSheet(workbook, SheetUtil.create('sales_sheet'));
+
+WorkbookUtil.getSheet(workbook, 0);             // the sheet, by index
+WorkbookUtil.getSheet(workbook, 'SALES_SHEET'); // the sheet, by name: case is ignored
+WorkbookUtil.getSheet(workbook, 'missing');     // null
+workbook.sheets.length;                  // 1
+```
+
+## Sheet
+
+A sheet contains an ordered array of blocks. The order is meaningful: it is the order of the blocks in the XLSX file.
+
+```typescript
+import { ListUtil, SheetUtil, TableUtil } from '@in-org-quicko/sheet-core';
+
+const sheet = SheetUtil.create('sales_sheet');
+
+SheetUtil.addBlock(sheet, TableUtil.create('sales_table'));
+SheetUtil.addBlock(sheet, ListUtil.create('summary_list'));
+
+SheetUtil.getBlock(sheet, 'sales_table'); // Block | null
+```
+
+`Block` is a discriminated union of `Table` and `List` on `@entity`. Thus TypeScript knows the type of a block after you examine `@entity`:
+
+```typescript
+for (const block of SheetUtil.getBlocks(sheet)) {
+  if (block['@entity'] === 'table') {
+    block.rows;   // block is a Table
+  } else {
+    block.items;  // block is a List
+  }
+}
+```
+
+## Table
+
+A table contains repeating records. `header` is an array of column names. `rows` is an array of rows. A row is an array of cells. The cell at an index belongs to the column at the same index.
+
+```json
+{
+  "@entity": "table",
+  "name": "sales_table",
+  "header": ["region", "revenue"],
+  "rows": [["North", 12000], ["South", null]]
+}
+```
+
+A cell is a JSON value: a string, a number, a boolean, `null`, an array or an object.
+
+## List
+
+A list contains named values. `items` is an array of items. An item is an object with the key and the value. The value is a string, a number, a boolean, `null`, or an array of these. It cannot be an object, and an array cannot contain an object or an array.
+
+```json
+{
+  "@entity": "list",
+  "name": "summary_list",
+  "items": [{ "currency": "INR" }, { "total_revenue": 12000 }]
+}
+```
+
+## Names
+
+The util classes find sheets, blocks and list items by name or key without regard to case. `SheetUtil.getBlock(sheet, 'SALES_TABLE')` finds `sales_table`.
+
+## Beans for one workbook
+
+The beans accept all workbooks. To get beans for the sheets, blocks, columns and keys of one specific workbook, generate them. See [Serialization](/concepts/serialization#generated-beans-for-one-workbook).

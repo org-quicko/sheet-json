@@ -1,0 +1,93 @@
+---
+title: "Working with tables in Sheet.js"
+sidebarTitle: "Working with Tables"
+description: "Create a table, set its header, add, read, replace and remove rows, and read its columns with TableUtil."
+---
+
+A table is a plain object with a `header` and `rows`. `TableUtil` has functions that read and change them.
+
+## Create a table
+
+```typescript
+import { TableUtil } from '@in-org-quicko/sheet-core';
+
+const table = TableUtil.create('employees_table');
+
+TableUtil.setHeader(table, ['id', 'name', 'joined_at_epoch']);
+TableUtil.getHeader(table); // ['id', 'name', 'joined_at_epoch']
+```
+
+`create` gives a table with an empty header and no rows.
+
+## Add rows
+
+```typescript
+TableUtil.addRow(table, [1, 'Asha', 1717200000000]);
+
+TableUtil.addRows(table, [
+  [2, 'Ravi', 1719792000000],
+  [3, 'Meera', null],
+]);
+```
+
+Give each row one cell for each column. Use `null` for an empty cell.
+
+## Read rows
+
+```typescript
+const row = TableUtil.getRow(table, 0); // [1, 'Asha', 1717200000000]
+```
+
+`getRow` gives a copy of the row. A change to the copy does not change the table. To change a row in the table, use `replaceRow`.
+
+```typescript
+for (const [id, name] of TableUtil.getRows(table)) {
+  console.log(id, name);
+}
+
+table.rows.length; // 3
+```
+
+## Replace and remove rows
+
+```typescript
+TableUtil.replaceRow(table, 0, [1, 'Asha K', 1717200000000]);
+TableUtil.removeRow(table, 1); // removes the row at index 1
+TableUtil.popRow(table);       // removes the last row
+```
+
+`getRow` and `removeRow` throw a `RangeError` if the index is out of bounds.
+
+## Read columns
+
+```typescript
+TableUtil.getColumns(table);
+// [
+//   ['id', 1],
+//   ['name', 'Asha K'],
+//   ['joined_at_epoch', 1717200000000],
+// ]
+```
+
+`getColumns` gives one array for each column. The first value is the column name. The cells of the rows follow. A row that has no cell for the column gives `null`.
+
+## Validate a table
+
+```typescript
+import { Table } from '@in-org-quicko/sheet-core';
+
+const result = Table.safeParse(table);
+```
+
+## Put the table in a sheet
+
+```typescript
+import { SheetUtil } from '@in-org-quicko/sheet-core';
+
+const sheet = SheetUtil.create('employees_sheet');
+
+SheetUtil.addBlock(sheet, table);
+SheetUtil.getBlock(sheet, 'employees_table'); // the table
+```
+
+See the [Table API reference](/api/table) for each function.

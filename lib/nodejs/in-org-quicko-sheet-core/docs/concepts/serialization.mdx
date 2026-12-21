@@ -1,0 +1,113 @@
+---
+title: "Serialization and validation in Sheet.js"
+sidebarTitle: "Serialization"
+description: "Write a Sheet.js workbook as JSON, read it with Workbook.parse, and use generated beans for typed access to one workbook."
+---
+
+A workbook is a plain object. Thus serialization needs no library step. Use `JSON.stringify` to write a workbook. Use `JSON.parse` and `Workbook.parse` to read one.
+
+## Write JSON
+
+```typescript
+import { SheetUtil, TableUtil, WorkbookUtil } from '@in-org-quicko/sheet-core';
+
+const table = TableUtil.create('orders_table');
+TableUtil.setHeader(table, ['id', 'name']);
+TableUtil.addRow(table, [1, 'first']);
+
+const sheet = SheetUtil.create('orders_sheet');
+SheetUtil.addBlock(sheet, table);
+
+const workbook = WorkbookUtil.create('orders_workbook');
+WorkbookUtil.addSheet(workbook, sheet);
+
+const text = JSON.stringify(workbook);
+```
+
+## Read JSON
+
+```typescript
+import { Workbook } from '@in-org-quicko/sheet-core';
+
+const workbook: Workbook = Workbook.parse(JSON.parse(text));
+```
+
+`Workbook` is a zod schema and a type. `parse` throws a `ZodError` if the JSON is not a valid workbook. `safeParse` gives a result object and does not throw:
+
+```typescript
+const result = Workbook.safeParse(JSON.parse(text));
+
+if (result.success) {
+  result.data; // Workbook
+} else {
+  result.error.issues; // each issue has a path and a message
+}
+```
+
+## What the beans check
+
+- `@entity` has the value that the position needs: `workbook`, `sheet`, and `table` or `list` for a block.
+- `name`, `sheets`, `blocks`, `header`, `rows` and `items` are present.
+- Each column name is a string.
+- Each cell and each value is a JSON value.
+
+`parse` gives a new object. It keeps the properties of the core `BaseObject` (`id`, `description`, `created_at`, `updated_at`). It removes properties that the bean does not know.
+
+## Validate one part
+
+Each level has its own bean. You can validate a sheet or a block without a workbook.
+
+```typescript
+import { Block, List, Sheet, Table } from '@in-org-quicko/sheet-core';
+
+const table = Table.parse(tableJson);
+const block = Block.parse(blockJson); // a Table or a List
+```
+
+## Generated beans for one workbook
+
+The beans of this package accept all workbooks. To validate the sheets, blocks, columns and keys of one specific workbook, generate beans with `@in-org-quicko/sheet-generator`. Its `schema-to-objects` command reads a sheet-json schema file and writes TypeScript code.
+
+```bash
+npm install -D @in-org-quicko/sheet-generator
+npx schema-to-objects --input schema --output src/generated
+```
+
+The generated beans extend the beans of this package. For a workbook named `orders_workbook`, the command writes these beans and util classes:
+
+| Bean | Util class | Functions of the util class |
+|---|---|---|
+| `OrdersWorkbook` | `OrdersWorkbookUtil` | `create`, and `addOrdersSheet` and `getOrdersSheet` for each sheet |
+| `OrdersSheet` | `OrdersSheetUtil` | `create`, and `addOrdersTable` and `getOrdersTable` for each block |
+| `OrdersTable` | `OrdersTableUtil` | `create`, `getRow`, `addRow`, `replaceRow` |
+| `OrdersRow` | `OrdersRowUtil` | `getAmount` and `setAmount` for each column |
+| `SummaryList` | `SummaryListUtil` | `create`, and `addTotalOrders` and `valueOfTotalOrders` for each key |
+
+```typescript
+import { OrdersRowUtil, OrdersSheetUtil, OrdersTableUtil, OrdersWorkbook, OrdersWorkbookUtil, SummaryListUtil } from './generated';
+
+const workbook = OrdersWorkbook.parse(json);
+
+const sheet = OrdersWorkbookUtil.getOrdersSheet(workbook)!;
+const table = OrdersSheetUtil.getOrdersTable(sheet)!;
+const list = OrdersSheetUtil.getSummaryList(sheet)!;
+
+const row = OrdersTableUtil.getRow(table, 0);
+OrdersRowUtil.getAmount(row);                 // number
+OrdersRowUtil.setAmount(row, 300);
+OrdersTableUtil.replaceRow(table, 0, row);
+
+SummaryListUtil.valueOfTotalOrders(list);     // number | undefined
+```
+
+Rules of the generated code:
+
+- `create` gives an object with each sheet and each block, the table headers, and no rows or items.
+- A getter for a sheet or a block gives `null` if the object is not there.
+- A `valueOf` function gives `undefined` if the list does not have the item.
+- A generated row is a tuple. Thus a row must have one cell of the correct type for each column.
+- A generated list accepts only the keys of the schema, with a value of the correct type.
+
+The generated beans are compatible with `WorkbookUtil`, `SheetUtil`, `TableUtil` and `ListUtil`.
+
+For a full example with the input, the schema, the generated code and the rating workflow, see [`examples/moviespace`](https://github.com/org-quicko/sheet-json/tree/main/lib/nodejs/in-org-quicko-sheet-generator/examples/moviespace) in the generator.

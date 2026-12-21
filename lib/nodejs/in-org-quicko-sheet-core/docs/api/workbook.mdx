@@ -1,0 +1,199 @@
+---
+title: "Workbook — bean and WorkbookUtil"
+sidebarTitle: "Workbook"
+description: "API reference for the Workbook and BaseObject beans and for WorkbookUtil in Sheet.js."
+---
+
+A workbook is the root object. It contains an ordered array of sheets.
+
+## Import
+
+```ts
+import { BaseObject, Workbook, WorkbookUtil } from '@in-org-quicko/sheet-core';
+```
+
+---
+
+## `Workbook`
+
+A bean: a zod schema and a type with the same name. It extends `BaseObject`.
+
+<ResponseField name="@entity" type='"workbook"' required>
+  The entity of the object.
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  The name of the workbook.
+</ResponseField>
+
+<ResponseField name="metadata" type="object | null">
+  Optional key-value annotations.
+</ResponseField>
+
+<ResponseField name="sheets" type="Sheet[]" required>
+  The sheets of the workbook. See [Sheet](/api/sheet).
+</ResponseField>
+
+```ts
+const workbook: Workbook = Workbook.parse(json); // throws a ZodError for JSON that is not valid
+const result = Workbook.safeParse(json);         // does not throw
+```
+
+`parse` removes properties that the bean does not know.
+
+---
+
+## `BaseObject`
+
+The bean that `Workbook`, `Sheet`, `Table` and `List` extend. It extends the `BaseObject` of `@in-org-quicko/core`, which has the optional properties `id`, `description`, `created_at` and `updated_at`.
+
+<ResponseField name="@entity" type="string" required>
+  The entity of the object.
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  The name of the object.
+</ResponseField>
+
+<ResponseField name="metadata" type="object | null">
+  Optional key-value annotations.
+</ResponseField>
+
+---
+
+## `WorkbookUtil`
+
+All functions are static. The functions that change a workbook change the object that you give them.
+
+### `create(name)`
+
+```ts
+static create(name: string): Workbook
+```
+
+Creates a workbook with no sheets.
+
+---
+
+### `getSheets(workbook)`
+
+```ts
+static getSheets<W extends Workbook>(workbook: W): W['sheets']
+```
+
+Gets all sheets of the workbook.
+
+---
+
+### `getSheet(workbook, index)`
+
+```ts
+static getSheet<W extends Workbook>(workbook: W, index: number): W['sheets'][number]
+```
+
+Gets a sheet by its index.
+
+Throws a `RangeError` if the index is out of bounds.
+
+---
+
+### `getSheet(workbook, name)`
+
+```ts
+static getSheet<W extends Workbook>(workbook: W, name: string): W['sheets'][number] | null
+```
+
+Gets a sheet by its name. Case is ignored.
+
+<ResponseField name="return" type="Sheet | null">
+  The sheet, or `null` if the workbook does not have it.
+</ResponseField>
+
+---
+
+### `addSheet(workbook, sheet)`
+
+```ts
+static addSheet<W extends Workbook>(workbook: W, sheet: W['sheets'][number]): void
+```
+
+Adds a sheet to the end of the workbook.
+
+---
+
+### `replaceSheet(workbook, sheet)`
+
+```ts
+static replaceSheet<W extends Workbook>(workbook: W, sheet: W['sheets'][number]): void
+```
+
+Replaces the sheet that has the same name. Case is ignored. The function does nothing if the workbook does not have the sheet.
+
+---
+
+### `removeSheet(workbook, name)`
+
+```ts
+static removeSheet(workbook: Workbook, name: string): void
+```
+
+Removes the sheet with the given name. Case is ignored.
+
+Throws a `RangeError` if the workbook does not have the sheet.
+
+---
+
+### `fromXlsx(buffer, name?)`
+
+```ts
+static fromXlsx(buffer: Buffer, name?: string): Workbook
+```
+
+Reads a workbook from the bytes of an XLSX file.
+
+<ParamField path="buffer" type="Buffer" required>
+  The bytes of the XLSX file.
+</ParamField>
+
+<ParamField path="name" type="string">
+  The name of the workbook. The default is the title of the XLSX file, or `workbook` if the file has no title.
+</ParamField>
+
+Throws a `ConverterException` if the file is not a valid workbook.
+
+---
+
+### `toXlsx(workbook)`
+
+```ts
+static toXlsx(workbook: Workbook): XLSX.WorkBook
+```
+
+Converts a workbook to a SheetJS workbook. Write the result with `XLSX.write` or `XLSX.writeFile`.
+
+---
+
+## Example
+
+```ts
+import * as XLSX from 'xlsx';
+import { SheetUtil, Workbook, WorkbookUtil } from '@in-org-quicko/sheet-core';
+
+const workbook = WorkbookUtil.create('orders_workbook');
+
+WorkbookUtil.addSheet(workbook, SheetUtil.create('orders_sheet'));
+WorkbookUtil.addSheet(workbook, SheetUtil.create('summary_sheet'));
+
+WorkbookUtil.getSheet(workbook, 0);               // the orders sheet
+WorkbookUtil.getSheet(workbook, 'Summary_Sheet'); // the summary sheet
+WorkbookUtil.getSheet(workbook, 'missing');       // null
+
+WorkbookUtil.removeSheet(workbook, 'orders_sheet');
+workbook.sheets.length; // 1
+
+Workbook.parse(workbook);
+
+const buffer = XLSX.write(WorkbookUtil.toXlsx(workbook), { type: 'buffer', bookType: 'xlsx' });
+```
+
+See [XLSX import and export](/guides/xlsx-import-export) for the rules of the conversion.

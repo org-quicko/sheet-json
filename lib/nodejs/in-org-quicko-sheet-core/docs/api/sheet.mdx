@@ -1,0 +1,154 @@
+---
+title: "Sheet — bean and SheetUtil"
+sidebarTitle: "Sheet"
+description: "API reference for the Sheet and Block beans and for SheetUtil in Sheet.js."
+---
+
+A sheet is one tab of a workbook. It contains an ordered array of blocks. A block is a table or a list.
+
+## Import
+
+```ts
+import { Block, Sheet, SheetUtil } from '@in-org-quicko/sheet-core';
+```
+
+---
+
+## `Sheet`
+
+A bean: a zod schema and a type with the same name. It extends [`BaseObject`](/api/workbook#baseobject).
+
+<ResponseField name="@entity" type='"sheet"' required>
+  The entity of the object.
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  The name of the sheet.
+</ResponseField>
+
+<ResponseField name="metadata" type="object | null">
+  Optional key-value annotations.
+</ResponseField>
+
+<ResponseField name="blocks" type="Block[]" required>
+  The blocks of the sheet, in order.
+</ResponseField>
+
+---
+
+## `Block`
+
+A bean that is a discriminated union of [`Table`](/api/table) and [`List`](/api/list) on the `@entity` property.
+
+```ts
+const block = Block.parse(json);
+
+if (block['@entity'] === 'table') {
+  block.rows;   // Table
+} else {
+  block.items;  // List
+}
+```
+
+The bean rejects a block whose `@entity` is not `table` or `list`.
+
+---
+
+## `SheetUtil`
+
+All functions are static. The functions that change a sheet change the object that you give them.
+
+### `create(name)`
+
+```ts
+static create(name: string): Sheet
+```
+
+Creates a sheet with no blocks.
+
+---
+
+### `getBlocks(sheet)`
+
+```ts
+static getBlocks<S extends Sheet>(sheet: S): S['blocks']
+```
+
+Gets all blocks of the sheet.
+
+---
+
+### `getBlock(sheet, index)`
+
+```ts
+static getBlock<S extends Sheet>(sheet: S, index: number): S['blocks'][number]
+```
+
+Gets a block by its index.
+
+Throws a `RangeError` if the index is out of bounds.
+
+---
+
+### `getBlock(sheet, name)`
+
+```ts
+static getBlock<S extends Sheet>(sheet: S, name: string): S['blocks'][number] | null
+```
+
+Gets a block by its name. Case is ignored.
+
+<ResponseField name="return" type="Block | null">
+  The block, or `null` if the sheet does not have it.
+</ResponseField>
+
+---
+
+### `addBlock(sheet, block)`
+
+```ts
+static addBlock<S extends Sheet>(sheet: S, block: S['blocks'][number]): void
+```
+
+Adds a block to the end of the sheet.
+
+---
+
+### `replaceBlock(sheet, block)`
+
+```ts
+static replaceBlock<S extends Sheet>(sheet: S, block: S['blocks'][number]): void
+```
+
+Replaces the block that has the same name. Case is ignored. The function does nothing if the sheet does not have the block.
+
+---
+
+### `removeBlock(sheet, name)`
+
+```ts
+static removeBlock(sheet: Sheet, name: string): void
+```
+
+Removes the block with the given name. Case is ignored. The function does nothing if the sheet does not have the block.
+
+---
+
+## Example
+
+```ts
+import { ListUtil, SheetUtil, TableUtil } from '@in-org-quicko/sheet-core';
+import type { Table } from '@in-org-quicko/sheet-core';
+
+const sheet = SheetUtil.create('orders_sheet');
+
+SheetUtil.addBlock(sheet, TableUtil.create('orders_table'));
+SheetUtil.addBlock(sheet, ListUtil.create('summary_list'));
+
+SheetUtil.getBlock(sheet, 1);                // the list
+SheetUtil.getBlock(sheet, 'missing');        // null
+const table = SheetUtil.getBlock(sheet, 'ORDERS_TABLE') as Table;
+
+SheetUtil.removeBlock(sheet, 'summary_list');
+sheet.blocks.length; // 1
+```

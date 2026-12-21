@@ -1,0 +1,58 @@
+---
+title: "Storing metadata on Sheet.js objects"
+sidebarTitle: "Metadata"
+description: "Attach, read and validate the optional metadata property of a workbook, sheet, table or list."
+---
+
+A workbook, a sheet, a table and a list can each have a `metadata` property. Use it for annotations that are not part of the data, for example a version or the time of generation.
+
+`metadata` is optional. It is a plain object. Each key is a string and each value is a JSON value. The schema uses `z.record(z.string(), z.json().optional())`.
+
+## Set metadata
+
+```typescript
+import { SheetUtil, TableUtil, WorkbookUtil } from '@in-org-quicko/sheet-core';
+
+const table = TableUtil.create('orders_table');
+table.metadata = { source: 'erp-export' };
+
+const sheet = SheetUtil.create('orders_sheet');
+sheet.metadata = { owner: 'finance-team' };
+
+const workbook = WorkbookUtil.create('orders_workbook');
+workbook.metadata = { generated_at_epoch: 1717200000000, version: 2 };
+```
+
+To add one key to metadata that can be absent:
+
+```typescript
+workbook.metadata = { ...workbook.metadata, environment: 'production' };
+```
+
+## Read metadata
+
+```typescript
+const version = workbook.metadata?.version; // 2
+const missing = sheet.metadata?.missing;    // undefined
+```
+
+A key can have a JSON value or `undefined`. Examine its type before you use it.
+
+## Metadata in JSON
+
+Metadata is part of the object, so `JSON.stringify` writes it and `Workbook.parse` reads it.
+
+```json
+{
+  "@entity": "workbook",
+  "name": "orders_workbook",
+  "metadata": { "generated_at_epoch": 1717200000000, "version": 2 },
+  "sheets": []
+}
+```
+
+An object without `metadata` is valid.
+
+<Note>
+  The XLSX converter does not write or read metadata. Metadata is lost in an XLSX round trip.
+</Note>

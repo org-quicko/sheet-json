@@ -1,0 +1,103 @@
+---
+title: "Sheet.js JSON structure"
+sidebarTitle: "JSON Structure"
+description: "The JSON shape of a Sheet.js workbook, sheet, table and list, and the rules that the beans apply."
+---
+
+A Sheet.js workbook is plain JSON. This page shows the shape of each object and the rules that the beans apply.
+
+## Full example
+
+```json
+{
+  "@entity": "workbook",
+  "name": "capital_gains_workbook",
+  "metadata": { "version": 2 },
+  "sheets": [
+    {
+      "@entity": "sheet",
+      "name": "equity_sheet",
+      "blocks": [
+        {
+          "@entity": "table",
+          "name": "trades_table",
+          "header": ["symbol", "quantity", "sell_value", "sell_date_epoch"],
+          "rows": [
+            ["INFY", 50, 81250.0, 1717200000000],
+            ["TCS", 10, null, 1719792000000]
+          ]
+        },
+        {
+          "@entity": "list",
+          "name": "summary_list",
+          "items": [{ "assessment_year": "2025-26" }, { "short_term_gain": 11050.0 }]
+        }
+      ]
+    }
+  ]
+}
+```
+
+## Common properties
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `@entity` | string | Yes | `workbook`, `sheet`, `table` or `list` |
+| `name` | string | Yes | The name of the object |
+| `metadata` | object or null | No | Key-value annotations. Each value is a JSON value |
+
+The objects also accept the optional properties of the `BaseObject` of `@in-org-quicko/core`: `id`, `description`, `created_at` and `updated_at`.
+
+## Workbook
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `sheets` | array | Yes | The sheets. An empty array is permitted |
+
+## Sheet
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `blocks` | array | Yes | Tables and lists, in order. An empty array is permitted |
+
+The `@entity` of a block must be `table` or `list`.
+
+## Table
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `header` | array of strings | Yes | The column names |
+| `rows` | array of arrays or null | No | Missing or null rows become an empty array |
+
+Give each row one cell for each column of the header. Use `null` for an empty cell. The `Table` bean does not examine the number of cells in a row. A generated bean does. See [Serialization](/concepts/serialization#generated-beans-for-one-workbook).
+
+## List
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `items` | array of objects | Yes | One object for each named value |
+
+Write each item as an object with one key: `{ "currency": "INR" }`. The value is a string, a number, a boolean, `null`, or an array of these. An object is not valid, and an array cannot contain an object or an array. The util classes read the first key of an item.
+
+## Values
+
+A cell, an item value and a metadata value can be any JSON value: a string, a number, a boolean, `null`, an array or an object. A value that is not JSON, for example a `Date`, is rejected.
+
+Dates are epoch milliseconds. Put `epoch` in the column name or the list key, for example `sell_date_epoch`. The XLSX converter converts these values to ISO dates and back.
+
+## Validation
+
+```typescript
+import { Workbook } from '@in-org-quicko/sheet-core';
+
+const result = Workbook.safeParse(json);
+
+if (!result.success) {
+  for (const issue of result.error.issues) {
+    console.log(issue.path.join('.'), issue.message);
+    // for example, the path of a table without a header: sheets.0.blocks.0.header
+  }
+}
+```
+
+`parse` removes properties that the bean does not know.

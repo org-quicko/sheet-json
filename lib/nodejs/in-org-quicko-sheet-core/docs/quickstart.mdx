@@ -1,0 +1,181 @@
+---
+title: "Get started with Sheet.js in minutes"
+sidebarTitle: "Quickstart"
+description: "Install @in-org-quicko/sheet-core, build a workbook with a table and a list, validate it, write it as JSON and export it to XLSX."
+---
+
+This guide builds a workbook with one table and one list. Then it validates the workbook, writes it as JSON and exports it to XLSX.
+
+<Steps>
+
+<Step title="Install the package">
+
+<CodeGroup>
+```bash npm
+npm install @in-org-quicko/sheet-core zod
+```
+
+```bash yarn
+yarn add @in-org-quicko/sheet-core zod
+```
+
+```bash pnpm
+pnpm add @in-org-quicko/sheet-core zod
+```
+</CodeGroup>
+
+</Step>
+
+<Step title="Create a table">
+
+A table has a header and rows. Give each row one cell for each column of the header.
+
+```typescript
+import { TableUtil } from '@in-org-quicko/sheet-core';
+
+const table = TableUtil.create('orders_table');
+TableUtil.setHeader(table, ['order_id', 'amount', 'created_at_epoch']);
+
+TableUtil.addRow(table, ['ORD-1', 250.5, 1717200000000]);
+TableUtil.addRows(table, [
+  ['ORD-2', 100, 1719792000000],
+  ['ORD-3', null, 1719792000000],
+]);
+```
+
+</Step>
+
+<Step title="Create a list">
+
+A list has items. An item is an object with a key and a value.
+
+```typescript
+import { ItemUtil, ListUtil } from '@in-org-quicko/sheet-core';
+
+const list = ListUtil.create('summary_list');
+
+ListUtil.addItem(list, ItemUtil.create('total_orders', 3));
+ListUtil.addItem(list, ItemUtil.create('currency', 'INR'));
+```
+
+</Step>
+
+<Step title="Create the sheet and the workbook">
+
+```typescript
+import { SheetUtil, WorkbookUtil } from '@in-org-quicko/sheet-core';
+
+const sheet = SheetUtil.create('orders_sheet');
+SheetUtil.addBlock(sheet, table);
+SheetUtil.addBlock(sheet, list);
+
+const workbook = WorkbookUtil.create('orders_workbook');
+WorkbookUtil.addSheet(workbook, sheet);
+```
+
+The workbook is a plain object:
+
+```json
+{
+  "@entity": "workbook",
+  "name": "orders_workbook",
+  "sheets": [
+    {
+      "@entity": "sheet",
+      "name": "orders_sheet",
+      "blocks": [
+        {
+          "@entity": "table",
+          "name": "orders_table",
+          "header": ["order_id", "amount", "created_at_epoch"],
+          "rows": [
+            ["ORD-1", 250.5, 1717200000000],
+            ["ORD-2", 100, 1719792000000],
+            ["ORD-3", null, 1719792000000]
+          ]
+        },
+        {
+          "@entity": "list",
+          "name": "summary_list",
+          "items": [{ "total_orders": 3 }, { "currency": "INR" }]
+        }
+      ]
+    }
+  ]
+}
+```
+
+</Step>
+
+<Step title="Validate, write and read JSON">
+
+```typescript
+import { Workbook } from '@in-org-quicko/sheet-core';
+
+const text = JSON.stringify(workbook);
+
+// parse throws a ZodError if the JSON is not a valid workbook
+const restored = Workbook.parse(JSON.parse(text));
+
+// safeParse does not throw
+const result = Workbook.safeParse(JSON.parse(text));
+if (!result.success) {
+  console.log(result.error.issues);
+}
+```
+
+</Step>
+
+<Step title="Read the data">
+
+```typescript
+import type { List, Table } from '@in-org-quicko/sheet-core';
+
+const ordersSheet = WorkbookUtil.getSheet(restored, 'orders_sheet')!;
+const ordersTable = SheetUtil.getBlock(ordersSheet, 'orders_table') as Table;
+const summaryList = SheetUtil.getBlock(ordersSheet, 'summary_list') as List;
+
+TableUtil.getRow(ordersTable, 0);   // ['ORD-1', 250.5, 1717200000000]
+ordersTable.rows.length;      // 3
+
+const currency = ListUtil.getItem(summaryList, 'currency')!;
+ItemUtil.getValue(currency);        // 'INR'
+```
+
+</Step>
+
+<Step title="Export to XLSX">
+
+`WorkbookUtil.toXlsx` gives a SheetJS workbook. Write it with `XLSX.write`.
+
+```typescript
+import fs from 'fs';
+import * as XLSX from 'xlsx';
+
+const buffer = XLSX.write(WorkbookUtil.toXlsx(workbook), { type: 'buffer', bookType: 'xlsx' });
+fs.writeFileSync('orders.xlsx', buffer);
+
+// Read it again
+const imported = WorkbookUtil.fromXlsx(fs.readFileSync('orders.xlsx'));
+```
+
+</Step>
+
+</Steps>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Working with tables" icon="table" href="/guides/working-with-tables">
+    Add, replace and remove rows.
+  </Card>
+  <Card title="Working with lists" icon="list" href="/guides/working-with-lists">
+    Read and change named values.
+  </Card>
+  <Card title="XLSX import and export" icon="file-excel" href="/guides/xlsx-import-export">
+    Learn the rules of the converter.
+  </Card>
+  <Card title="Serialization" icon="brackets-curly" href="/concepts/serialization">
+    Validate JSON and use generated beans for one workbook.
+  </Card>
+</CardGroup>

@@ -1,0 +1,95 @@
+---
+title: "WorkbookConverter — XLSX to workbook and back"
+sidebarTitle: "WorkbookConverter"
+description: "API reference for WorkbookConverter, which converts the bytes of an XLSX file to a Sheet.js workbook and a workbook to a SheetJS workbook."
+---
+
+`WorkbookConverter` converts between XLSX and a workbook. `WorkbookUtil.fromXlsx` and `WorkbookUtil.toXlsx` call it, so most code does not use the class directly.
+
+## Import
+
+```ts
+import { WorkbookConverter } from '@in-org-quicko/sheet-core';
+```
+
+---
+
+## Static properties
+
+<ResponseField name="TIME_ZONE" type="string">
+  The time zone that the converter uses to read and print dates. The value is `Asia/Kolkata`.
+</ResponseField>
+
+<ResponseField name="isoFormatRegex" type="RegExp">
+  The pattern of the ISO date text that the converter reads as epoch milliseconds, for example `2026-11-04T01:45:00+05:30`.
+</ResponseField>
+
+---
+
+## Methods
+
+### `toWorkbook(fileBuffer, name?)`
+
+```ts
+toWorkbook(fileBuffer: Buffer, name?: string): Workbook
+```
+
+Reads a workbook from the bytes of an XLSX file. The result is valid for the `Workbook` bean.
+
+<ParamField path="fileBuffer" type="Buffer" required>
+  The bytes of the XLSX file.
+</ParamField>
+
+<ParamField path="name" type="string">
+  The name of the workbook. The default is the title of the XLSX file, or `workbook` if the file has no title.
+</ParamField>
+
+Throws a `ConverterException` (from `@in-org-quicko/core`) if the file is not a valid workbook.
+
+---
+
+### `toXlsx(workbook)`
+
+```ts
+toXlsx(workbook: Workbook): XLSX.WorkBook
+```
+
+Converts a workbook to a SheetJS workbook. Write the result with `XLSX.write` or `XLSX.writeFile`.
+
+---
+
+## Rules to read XLSX
+
+- Each tab becomes one sheet. The sheet name is the tab name.
+- A blank line separates two blocks. The first cell of a block is the block name.
+- A block whose name ends with `list` is a list. Case is ignored. All other blocks are tables.
+- Table: the line after the name is the header. Only text cells become column names. Each subsequent line is a row with one cell for each column. A missing cell becomes `null`.
+- List: each line after the name is one item, with the key in the first cell and the value in the second cell. A line without a key or without a value is ignored.
+- ISO date text in a column or key whose name contains `epoch` becomes epoch milliseconds.
+- Text in the format `MM/dd/yyyy` in other table columns becomes the epoch milliseconds of midnight in `Asia/Kolkata`.
+- Other text does not change.
+
+## Rules to write XLSX
+
+- The title of the file is the workbook name.
+- The tab name is the part of the sheet name after the last period, cut to its last 31 characters.
+- Table: the block name, the header line, then one line for each row.
+- List: the block name, then one `key`, `value` line for each item.
+- Two blank lines separate the blocks.
+- A number in a table column whose name contains `epoch` becomes ISO date text, for example `2026-11-04T01:45:00+05:30`.
+- A number in a list item whose key contains `epoch` becomes ISO date text with milliseconds, for example `2026-11-04T01:45:00.000+05:30`.
+- `metadata` is not written.
+
+---
+
+## Example
+
+```ts
+import * as XLSX from 'xlsx';
+import { WorkbookConverter } from '@in-org-quicko/sheet-core';
+
+const converter = new WorkbookConverter();
+
+const buffer = XLSX.write(converter.toXlsx(workbook), { type: 'buffer', bookType: 'xlsx' });
+const restored = converter.toWorkbook(buffer, 'orders_workbook');
+```
