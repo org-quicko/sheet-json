@@ -4,15 +4,16 @@ import { Block } from "./Block";
 
 /**
  * Schema of a sheet: one tab of a workbook.
+ * A workbook has one or more sheets, and a sheet has one or more blocks (tables or lists).
  *
  * @remarks
  * Use {@link SheetUtil} to read and change a sheet.
  */
 export const Sheet = BaseObject.extend({
 	"@entity": z.literal("sheet"),
-	/** The tables and lists of the sheet. The XLSX converter writes them from top to bottom in this order. */
+	/** The blocks of the sheet. */
 	blocks: z.array(Block),
 });
 
-/** One tab of a workbook. It has tables and lists. */
+/** One tab of a workbook. It has blocks. */
 export type Sheet = z.infer<typeof Sheet>;

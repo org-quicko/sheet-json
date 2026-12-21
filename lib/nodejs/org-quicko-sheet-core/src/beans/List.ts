@@ -3,7 +3,7 @@ import { BaseObject } from "./BaseObject";
 import { Item } from "./Item";
 
 /**
- * Schema of a list: a block of named values that occur one time each.
+ * Schema of a list: key value pairs.
  *
  * @remarks
  * Use {@link ListUtil} to read and change a list.
@@ -11,7 +11,7 @@ import { Item } from "./Item";
  * @example
  * Extend the schema to describe one list:
  * ```ts
- * import { List } from "@org-quicko/sheet";
+ * import { List } from "@in-org-quicko/sheet-core";
  * import { z } from "zod";
  *
  * const SummaryList = List.extend({
@@ -22,7 +22,7 @@ import { Item } from "./Item";
  */
 export const List = BaseObject.extend({
 	"@entity": z.literal("list"),
-	/** The items of the list, in their order. */
+	/** The items of the list. */
 	items: z.array(Item),
 });
 
