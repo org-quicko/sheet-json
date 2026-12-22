@@ -103,6 +103,37 @@ describe("validation", () => {
   })
 })
 
+describe("object fields", () => {
+  const address = {
+    name: "address",
+    type: "object" as const,
+    properties: [
+      { name: "city", type: "string" as const, required: true },
+      { name: "pin", type: "integer" as const },
+    ],
+  }
+  const def: WorkbookDef = { name: "w", sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [address] }] }] }
+
+  it("keeps the properties of an object field through the JSON Schema", () => {
+    expect(jsonSchemaToWorkbook(workbookToJsonSchema(def))).toEqual(def)
+  })
+
+  it("checks an object value against its properties", () => {
+    expect(checkValue({ city: "Pune", pin: 411001 }, address)).toBeNull()
+    expect(checkValue('{"city":"Pune"}', address)).toBeNull()
+    expect(checkValue({ pin: 411001 }, address)).toBe("city: Value is required")
+    expect(checkValue({ city: "Pune", pin: "x" }, address)).toMatch(/^pin: Expected integer/)
+    expect(checkValue({ city: "Pune", zone: 1 }, address)).toBe('Unknown key "zone"')
+    expect(checkValue({ zone: 1 }, { name: "any", type: "object" })).toBeNull()
+  })
+
+  it("drops the properties when the field stops being an object", async () => {
+    const { applyOp } = await import("../src")
+    const r = applyOp(def, [], { t: "updateField", sheet: "s", block: "t", field: "address", patch: { type: "string" } })
+    expect((r.def.sheets[0]!.blocks[0] as any).columns[0].properties).toBeUndefined()
+  })
+})
+
 describe("data parsing", () => {
   it("explains structural errors", () => {
     expect(() => parseWorkbookDataText("{")).toThrow(/Not valid JSON/)

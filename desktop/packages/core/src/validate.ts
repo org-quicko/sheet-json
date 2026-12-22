@@ -14,7 +14,7 @@ export interface CellIssue {
   severity: "error" | "warning"
 }
 
-type Rule = Pick<FieldDef, "type" | "required" | "minLength" | "maxLength" | "minimum" | "maximum" | "enum" | "pattern">
+type Rule = Pick<FieldDef, "type" | "required" | "minLength" | "maxLength" | "minimum" | "maximum" | "enum" | "pattern" | "properties">
 
 /** Returns an error message for a single value, or null when it is valid. */
 export function checkValue(value: unknown, rule: Rule): string | null {
@@ -44,6 +44,7 @@ export function checkValue(value: unknown, rule: Rule): string | null {
       break
   }
   if (!ok) return `Expected ${rule.type}, got ${typeof value}`
+  if (rule.type === "object" && rule.properties) return checkProperties(typeof value === "object" ? value : JSON.parse(s), rule.properties)
   if (rule.type === "string") {
     if (rule.minLength !== undefined && s.length < rule.minLength) return `Minimum length is ${rule.minLength}`
     if (rule.maxLength !== undefined && s.length > rule.maxLength) return `Maximum length is ${rule.maxLength}`
@@ -60,6 +61,19 @@ export function checkValue(value: unknown, rule: Rule): string | null {
     } catch {
       /* invalid pattern in schema: ignore */
     }
+  }
+  return null
+}
+
+/** Checks the keys of an object value against the properties of its field. Returns the first problem, with the key path. */
+function checkProperties(value: object, properties: FieldDef[]): string | null {
+  const record = value as Record<string, unknown>
+  for (const key of Object.keys(record)) {
+    if (!properties.some((p) => p.name === key)) return `Unknown key "${key}"`
+  }
+  for (const p of properties) {
+    const message = checkValue(record[p.name], p)
+    if (message) return `${p.name}: ${message}`
   }
   return null
 }

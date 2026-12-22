@@ -18,6 +18,13 @@ function fieldSchema(field: FieldDef, nullable = false): Record<string, unknown>
   if (field.maxLength !== undefined) s.maxLength = field.maxLength
   if (field.minimum !== undefined) s.minimum = field.minimum
   if (field.maximum !== undefined) s.maximum = field.maximum
+  if (field.type === "object" && field.properties) {
+    const named = field.properties.filter((p) => p.name)
+    s.properties = Object.fromEntries(named.map((p) => [p.name, fieldSchema(p)]))
+    const required = named.filter((p) => p.required).map((p) => p.name)
+    if (required.length) s.required = required
+    s.additionalProperties = false
+  }
   return s
 }
 
@@ -122,6 +129,9 @@ function fieldFromSchema(name: string, s: any, nullable = false): FieldDef {
   if (typeof s?.pattern === "string") field.pattern = s.pattern
   for (const k of ["minLength", "maxLength", "minimum", "maximum"] as const) {
     if (typeof s?.[k] === "number") field[k] = s[k]
+  }
+  if (type === "object" && s?.properties && typeof s.properties === "object") {
+    field.properties = Object.entries(s.properties as Record<string, unknown>).map(([k, v]) => fieldFromSchema(k, v))
   }
   return field
 }

@@ -17,6 +17,8 @@ export interface FieldDef {
   enum?: string[]
   /** Not nullable: the value must be filled in. Off by default, so every field is optional (null allowed) unless marked required. */
   required?: boolean
+  /** For an `object` field: its keys and their rules. Not set means any object is allowed. */
+  properties?: FieldDef[]
 }
 
 export interface TableDef {
