@@ -1,4 +1,4 @@
-// End-to-end check of object fields: when a field's type is object, the Schema view lets you define its keys.
+// End-to-end check of object fields: when a field's type is object, a dialog lets you allow any object or define its keys, as a tree.
 //   node e2e/object-fields.mjs web       starts the Vite dev server and drives it in Chromium (set CHROMIUM_PATH to use an installed one)
 //   node e2e/object-fields.mjs desktop   builds the Electron app and drives the real window (needs a display, e.g. xvfb-run)
 import { chromium, _electron } from "playwright"
@@ -48,7 +48,7 @@ const rail = async (name) => {
   const b = page.getByRole("button", { name, exact: true })
   if ((await b.getAttribute("aria-pressed")) !== "true") await b.click()
 }
-const dialog = () => page.getByRole("dialog")
+const dialog = () => page.getByRole("dialog").last()
 const fieldNames = async () => page.locator("[role=row][data-field]").evaluateAll((rs) => rs.map((r) => r.dataset.field))
 const exportedPath = path.join(tmp, "exported.schema.json")
 /** The open schema, as Export schema… writes it (unsaved changes included). */
@@ -79,41 +79,69 @@ try {
   await page.locator('[data-node="block:sheet_1/people"]').click()
   check("the Schema view lists the fields", await fieldNames(), ["name", "age"])
 
-  // A new field set to object: any object is allowed until it has keys.
+  const keysButton = () => page.getByRole("button", { name: "Keys of address", exact: true })
+  const option = (name) => dialog().getByRole("radio", { name: new RegExp(name) })
+  const addKey = async (object, key) => {
+    await page.getByLabel(`New key of ${object}`).fill(key)
+    await page.getByLabel(`New key of ${object}`).press("Enter")
+  }
+
+  // A field set to object asks at once: any object (no schema) or its keys.
   await page.getByLabel("New field name").fill("address")
   await page.getByLabel("New field name").press("Enter")
   await page.getByLabel("Type of address").selectOption("object")
-  check("an object field offers a row to add its keys", await page.getByLabel("New key of address").isVisible(), true)
-  check("with no keys, the schema allows any object", (await addressSchema()).properties, undefined)
+  check("choosing object opens the keys dialog, on Any object", [await dialog().getByRole("heading").innerText(), await option("Any object").isChecked()], ["Keys of address", true])
+  await dialog().getByRole("button", { name: "Save" }).click()
+  check("Any object: the field shows it, and the schema has no keys", [await keysButton().innerText(), (await addressSchema()).properties], ["Any object", undefined])
 
-  // Keys of the object: a required string and an optional integer.
-  for (const key of ["city", "pin"]) {
-    await page.getByLabel("New key of address").fill(key)
-    await page.getByLabel("New key of address").press("Enter")
-  }
+  // Define its keys: a required string and an optional integer.
+  await keysButton().click()
+  await option("Define its keys").check()
+  await addKey("address", "city")
+  await addKey("address", "pin")
   await page.getByLabel("Required: city").check()
   await page.getByLabel("Type of pin").selectOption("integer")
-  check("the keys show below the object field", await fieldNames(), ["name", "age", "address", "city", "pin"])
-  const s = await addressSchema()
+  await addKey("address", "city")
+  check("a key name can be used once", (await page.getByText(/already has a key named "city"/).count()) > 0, true)
+  await dialog().getByRole("button", { name: "Save" }).click()
+  check("Save closes the dialog, and the field lists its keys", [await page.getByRole("dialog").count(), await keysButton().innerText()], [0, "city, pin"])
+  check("the keys are not rows of the table", await fieldNames(), ["name", "age", "address"])
+  let s = await addressSchema()
   check("the schema writes the keys of the object", [s.properties.city.type, s.properties.pin.type, s.required, s.additionalProperties], ["string", ["integer", "null"], ["city"], false])
 
-  // A key name can be used once in an object.
-  await page.getByLabel("New key of address").fill("city")
-  await page.getByLabel("New key of address").press("Enter")
-  await page.waitForTimeout(300)
-  check("a second key with the same name is refused", [(await page.getByText(/already has a key named "city"/).count()) > 0, await fieldNames()], [true, ["name", "age", "address", "city", "pin"]])
+  // A key that is an object shows its keys as rows below it, in the same dialog.
+  await keysButton().click()
+  check("the dialog opens on the keys it has", await option("Define its keys").isChecked(), true)
+  await addKey("address", "geo")
+  await page.getByLabel("Type of geo").selectOption("object")
+  check("an object key adds rows for its keys below it, in the same dialog", [await page.getByRole("dialog").count(), await page.getByLabel("New key of geo").isVisible()], [1, true])
+  await addKey("geo", "lat")
+  await page.getByLabel("Type of lat").selectOption("number")
+  const rowsInDialog = () => dialog().locator("[role=row][data-field]").evaluateAll((rs) => rs.map((r) => r.dataset.field))
+  check("the keys of geo are below it", await rowsInDialog(), ["city", "pin", "geo", "lat"])
+  await page.getByLabel("Hide keys of geo").click()
+  check("the keys of geo can be hidden", [await rowsInDialog(), await page.getByRole("button", { name: "Keys of geo", exact: true }).innerText()], [["city", "pin", "geo"], "lat"])
+  await dialog().getByRole("button", { name: "Save" }).click()
+  s = await addressSchema()
+  check("the schema writes keys inside keys", s.properties.geo.properties.lat.type, ["number", "null"])
 
-  // Keys can be hidden, and a removed key is gone from the schema.
-  await page.getByLabel("Hide keys of address").click()
-  check("the keys can be hidden", await fieldNames(), ["name", "age", "address"])
-  await page.getByLabel("Show keys of address").click()
-  await page.locator('[role=row][data-field="pin"]').hover()
-  await page.getByLabel("Delete field pin").click()
-  check("a removed key is gone from the schema", Object.keys((await addressSchema()).properties), ["city"])
+  // Cancel keeps the keys as they were.
+  await keysButton().click()
+  await addKey("address", "zone")
+  await dialog().getByRole("button", { name: "Cancel" }).click()
+  check("Cancel discards the changes", await keysButton().innerText(), "city, pin, geo")
 
-  // Another type drops the keys.
+  // Back to any object, then another type.
+  await keysButton().click()
+  await option("Any object").check()
+  await dialog().getByRole("button", { name: "Save" }).click()
+  check("Any object removes the keys", [await keysButton().innerText(), (await addressSchema()).properties], ["Any object", undefined])
+  await keysButton().click()
+  await option("Define its keys").check()
+  await addKey("address", "a")
+  await dialog().getByRole("button", { name: "Save" }).click()
   await page.getByLabel("Type of address").selectOption("string")
-  check("another type drops the keys", [await fieldNames(), (await addressSchema()).properties], [["name", "age", "address"], undefined])
+  check("another type drops the keys", [await keysButton().count(), (await addressSchema()).properties], [0, undefined])
 } catch (e) {
   failures++
   console.log("FAIL", e.message)

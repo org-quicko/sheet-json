@@ -47,7 +47,7 @@ Use the `sheet-tools` MCP server tools (`mcp__sheet-tools__<tool>`) so the file 
 
 1. `file_list` to see what already exists, so you extend instead of duplicating. `file_open` brings in a schema from elsewhere on disk.
 2. `schema_create` with `file` (`<name>.schema.json`), `name` and the sheet names. Add sheets later with `schema_add_sheet`.
-3. `schema_add_table` and `schema_add_list` per sheet. Each takes `fields` (name, type, required, description, format, pattern, enum, minimum, maximum, min_length, max_length, examples).
+3. `schema_add_table` and `schema_add_list` per sheet. Each takes `fields` (name, type, required, description, format, pattern, enum, minimum, maximum, min_length, max_length, examples, keys). For an `object` field, `keys` lists the keys of the object, each with the same rules as a field. Leave `keys` out to allow any object.
 4. `schema_get` with format `outline` to review it, or `json_schema` for the raw draft-07 text.
 5. Corrections: `schema_update_field`, `schema_add_fields`, `schema_remove_fields`, `schema_update_table`, `schema_update_list`, `schema_update_sheet`, `schema_update_workbook` (renames and descriptions), and `schema_remove_table`, `schema_remove_list`, `schema_remove_sheet`.
 6. `workbook_create` with `schema_file` to produce an empty `*.data.json` so the person can see the layout.

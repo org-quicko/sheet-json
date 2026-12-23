@@ -22,7 +22,7 @@ export function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, wr
       blocks: s.blocks.map((b) => ({ name: b.name, kind: b.kind, fields: (b.kind === "table" ? b.columns : b.items).map(fieldOut) })),
     })),
   })
-  const fieldOut = (f: FieldDef) => ({
+  const fieldOut = (f: FieldDef): Record<string, unknown> => ({
     name: f.name,
     type: f.type,
     ...(f.required ? { required: true } : {}),
@@ -35,6 +35,7 @@ export function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, wr
     ...(f.maximum !== undefined ? { maximum: f.maximum } : {}),
     ...(f.enum ? { enum: f.enum } : {}),
     ...(f.examples ? { examples: f.examples } : {}),
+    ...(f.properties ? { keys: f.properties.map(fieldOut) } : {}),
   })
   const getSDef = (def: WorkbookDef, sheet: string) => {
     const s = def.sheets.find((x) => x.name === sheet)
@@ -49,7 +50,7 @@ export function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, wr
   }
   const fieldsOf = (b: BlockDef) => (b.kind === "table" ? b.columns : b.items)
 
-  const fieldShape = z.object({
+  const fieldRules = {
     name: strictName,
     type: z.enum(["string", "number", "integer", "boolean", "object", "array"]).default("string"),
     required: z.boolean().optional().describe("The value must be filled in (not null). Fields are optional by default."),
@@ -62,6 +63,17 @@ export function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, wr
     maximum: z.number().optional(),
     enum: z.array(z.string()).optional().describe("Allowed values"),
     examples: z.array(z.string()).optional(),
+  }
+  // A key can have keys of its own. TypeScript cannot infer a recursive type, so it is written out here.
+  const flatField = z.object(fieldRules)
+  type KeyOutput = z.output<typeof flatField> & { keys?: KeyOutput[] }
+  type KeyInput = z.input<typeof flatField> & { keys?: KeyInput[] }
+  const keyShape: z.ZodType<KeyOutput, z.ZodTypeDef, KeyInput> = z.lazy(() => fieldShape)
+  const fieldShape = flatField.extend({
+    keys: z
+      .array(keyShape)
+      .optional()
+      .describe('Only for type "object": the keys of the object, each with the same rules as a field. Leave out to allow any object. In schema_update_field, an empty array removes the keys.'),
   })
   type FieldInput = Partial<z.infer<typeof fieldShape>>
   const toField = (f: FieldInput, base?: FieldDef): FieldDef => {
@@ -83,6 +95,16 @@ export function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, wr
     set("maximum", f.maximum)
     set("enum", f.enum)
     set("examples", f.examples)
+    if (f.keys !== undefined) {
+      if (!f.keys.length) delete out.properties
+      else {
+        if (out.type !== "object") throw new ToolError(`"${out.name}" has keys, so its type must be object.`)
+        dupKey(out.name, f.keys)
+        out.properties = f.keys.map((k) => toField(k))
+      }
+    }
+    // Only an object has keys.
+    if (out.type !== "object") delete out.properties
     if (out.pattern) {
       try {
         new RegExp(out.pattern)
@@ -96,6 +118,10 @@ export function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, wr
   }
   const schemaFileArg = z.string().describe("Schema file: a name in the workspace (report.schema.json) or an absolute path to a file opened from disk. Edits are saved in place.")
   const loadDefChecked = (file: string) => loadSchemaFile(file)
+  const dupKey = (object: string, keys: { name?: string }[]) => {
+    const d = keys.find((k, i) => keys.findIndex((x) => x.name === k.name) !== i)
+    if (d) throw new ToolError(`Key "${d.name}" is given twice in "${object}".`)
+  }
   const dupField = (fields: { name: string }[]) => {
     const d = fields.find((f, i) => fields.findIndex((g) => g.name === f.name) !== i)
     if (d) throw new ToolError(`Field "${d.name}" is given twice.`)

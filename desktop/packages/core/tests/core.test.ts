@@ -124,7 +124,7 @@ describe("object fields", () => {
     expect(checkValue({ pin: 411001 }, address)).toBe("city: Value is required")
     expect(checkValue({ city: "Pune", pin: "x" }, address)).toMatch(/^pin: Expected integer/)
     expect(checkValue({ city: "Pune", zone: 1 }, address)).toBe('Unknown key "zone"')
-    expect(checkValue({ zone: 1 }, { name: "any", type: "object" })).toBeNull()
+    expect(checkValue({ zone: 1 }, { type: "object" })).toBeNull()
   })
 
   it("drops the properties when the field stops being an object", async () => {
