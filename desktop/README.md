@@ -35,6 +35,21 @@ Data files are named `<name>.data.json` (a plain `.json` still opens as data). U
 
 **Each data file owns its schema.** It is saved next to the data as `<name>.schema.json` (report.data.json and report.schema.json), in the same JSON Schema shape the existing Sheet Tools site produces, so it is a normal file other tools can read. The Explorer shows one entry for the pair. Why a sidecar file: the data format stays exactly sheet-json (nothing embedded in it), the schema is a standalone artifact you can version, diff and hand to other tools, and the MCP tools find it by name with no lookup. Rename, duplicate and delete move the pair together. If the schema cannot be saved, the data is still saved and the schema stays an explicit **Export schema…**.
 
+### Open a file from a link (web)
+
+The web app opens files from its address:
+
+| Parameter | Opens |
+| --- | --- |
+| `schema_url` | A sheet-json schema, in the Schema view |
+| `data_url` | A sheet-json workbook, in the Data view |
+
+```
+https://<web app>/?data_url=https%3A%2F%2Fexample.com%2Freport.data.json
+```
+
+The value is a full http(s) address. Encode it (`encodeURIComponent`), or an `&` or `#` in it cuts it off. Its server must let browsers read the file (CORS). With both parameters, both files are imported and the workbook is on screen. The file is copied into the workspace, as with **Import…**. If a different file with that name is there, the app asks before it overwrites it; Cancel opens the copy you have.
+
 ## Keyboard
 
 Press `?` in the app for the full list. Highlights: `Cmd/Ctrl+K` command palette, `Cmd/Ctrl+P` go to file or block,
@@ -105,6 +120,8 @@ A list opens pre-filled with its schema's keys, ready for values.
 ## End-to-end checks
 
 `pnpm e2e:web` drives the web app in Chromium and `pnpm e2e:desktop` drives the real Electron window (use `xvfb-run -a` on a machine without a display; set `CHROMIUM_PATH` to reuse an installed Chromium). Both run the same row and column drag-and-drop checks.
+
+`pnpm e2e:links` checks the `schema_url` and `data_url` parameters of the web app.
 
 `pnpm e2e:modeler` drives the Schemas and Data workbench in the real Electron window: make a schema from a workbook, edit the schema and the workbook independently, make an empty workbook from a schema, save.
 

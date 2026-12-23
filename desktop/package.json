@@ -17,6 +17,7 @@
     "e2e:modeler": "node e2e/modeler.mjs",
     "e2e:import:web": "node e2e/import-export.mjs web",
     "e2e:import:desktop": "node e2e/import-export.mjs desktop",
+    "e2e:links": "node e2e/links.mjs",
     "e2e:object:web": "node e2e/object-fields.mjs web",
     "e2e:object:desktop": "node e2e/object-fields.mjs desktop",
     "lint": "eslint packages apps --max-warnings 0"

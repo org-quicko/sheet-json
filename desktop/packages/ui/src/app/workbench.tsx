@@ -20,7 +20,7 @@ import { DataEditor } from "#features/data-editor"
 import { ProblemsPanel } from "#features/problems"
 import { McpCard } from "#features/mcp"
 import { ModelerView, ModelerStatus } from "#features/modeler"
-import { useModeler } from "#stores/modeler"
+import { useModeler, type Links } from "#stores/modeler"
 import { useWelcome } from "#stores/welcome"
 import { Welcome as WelcomeScreen } from "#features/welcome"
 import { ResizeHandle, usePanelWidth } from "#components/resizable"
@@ -376,7 +376,15 @@ function Toasts() {
   )
 }
 
-export function Workbench() {
+/** The start-up work, done once per page load even when React runs the effect twice (StrictMode). */
+let boot: Promise<void> | undefined
+async function start(links: Links) {
+  await useModeler.getState().refresh()
+  await useModeler.getState().openLinks(links)
+  useWelcome.getState().showAtStart()
+}
+
+export function Workbench({ links = {} }: { links?: Links }) {
   useGlobalShortcuts()
   useEffect(initZoom, [])
   const active = useStore((s) => s.active)
@@ -387,9 +395,14 @@ export function Workbench() {
   // Load the workspace first, so the Welcome screen only opens when there is nothing to show.
   const [booted, setBooted] = useState(!modeler)
   useEffect(() => {
-    if (modeler) void useModeler.getState().refresh().then(() => (useWelcome.getState().showAtStart(), setBooted(true)))
-  }, [modeler])
-  if (!booted) return <div className="h-full bg-background" />
+    if (modeler) void (boot ??= start(links)).then(() => setBooted(true))
+  }, [modeler, links])
+  if (!booted)
+    return (
+      <div className="flex h-full items-center justify-center bg-background text-sm text-muted-foreground" role="status">
+        {(links.schema || links.data) && "Opening the linked file…"}
+      </div>
+    )
   return (
     <div className="flex h-full flex-col bg-background text-foreground">
       {welcome && modeler ? (

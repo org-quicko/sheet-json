@@ -17,6 +17,11 @@ export interface Schema {
 
 export type View = "schema" | "data"
 export type Kind = "schema" | "workbook"
+/** Addresses of files to import and open when the app starts. */
+export interface Links {
+  schema?: string
+  data?: string
+}
 
 interface State {
   /** Whether the app shows this workbench instead of the older file editor. */
@@ -51,13 +56,16 @@ interface State {
   /**
    * Work out whether `text` is a schema or a workbook, check that it can be read, copy it into the workspace and open it.
    * `name` is a file name or the last part of a URL; when it is empty, the name comes from the content. Returns false when
-   * nothing was imported (the reason is shown as a toast).
+   * nothing was imported (the reason is shown as a toast). When a different file with that name is in the workspace, it asks
+   * before it overwrites; with `openKept`, a "no" opens the file that is there.
    */
-  importText(name: string, text: string, expect?: Kind): Promise<boolean>
+  importText(name: string, text: string, expect?: Kind, openKept?: boolean): Promise<boolean>
   /** Pick a .json file from disk and import it. */
   importFile(expect?: Kind): Promise<boolean>
   /** Download a schema or workbook from an http(s) address and import it. */
-  importUrl(url: string, expect?: Kind): Promise<boolean>
+  importUrl(url: string, expect?: Kind, openKept?: boolean): Promise<boolean>
+  /** Import and open the files the app was started with. With both, the workbook is the one on screen. */
+  openLinks(links: Links): Promise<void>
   /** Save a copy of a schema outside the workspace. The open schema is exported as shown, with its unsaved changes. */
   exportSchema(file?: string): Promise<void>
   /** Save the open schema or workbook under a new name, and carry on with that file. */
@@ -204,7 +212,7 @@ export const useModeler = create<State>((set, get) => ({
   showImport: (expect) => set({ importing: { expect } }),
   hideImport: () => set({ importing: null }),
 
-  async importText(name, text, expect) {
+  async importText(name, text, expect, openKept = false) {
     const p = platform()!
     const label = name || "the pasted text"
     // TODO: validate against the sheet-json core schema. For now the text must parse as JSON and be readable as a schema or workbook.
@@ -223,12 +231,20 @@ export const useModeler = create<State>((set, get) => ({
     // The copy goes into the workspace under the name its kind asks for.
     const base = clean(stem(name)) || clean(contentName) || "imported"
     const key = (kind === "schema" ? toSchemaFileName : toDataFileName)(base)
-    if (useStore.getState().files.includes(key) && !window.confirm(`${key} already exists in the workspace. Overwrite it?`)) return false
-    await p.writeFile(key, text)
+    const exists = useStore.getState().files.includes(key)
+    const same = exists && (await p.readFile(key)) === text
+    const write = !same && (!exists || window.confirm(`${key} already exists in the workspace. Overwrite it?${openKept ? " Cancel opens the copy you have." : ""}`))
+    if (!same && !write && !openKept) return false
+    if (write) {
+      await p.writeFile(key, text)
+      // An open copy shows the old content, so it is read again.
+      if (get().schema?.file === key) set({ schema: null, sel: null })
+      useStore.setState((s) => ({ docs: Object.fromEntries(Object.entries(s.docs).filter(([k]) => k !== key)) }))
+    }
     await get().refresh()
     if (kind === "schema") await get().openSchema(key)
     else await get().openData(key, 0, 0)
-    toast(`Imported ${key}`)
+    if (write) toast(`Imported ${key}`)
     return true
   },
 
@@ -239,7 +255,7 @@ export const useModeler = create<State>((set, get) => ({
     return get().importText(picked.name, picked.text, expect)
   },
 
-  async importUrl(url, expect) {
+  async importUrl(url, expect, openKept) {
     let address: URL
     try {
       address = new URL(url.trim())
@@ -253,7 +269,22 @@ export const useModeler = create<State>((set, get) => ({
     } catch (e) {
       return (toast(`Could not download ${address.href}: ${(e as Error).message}`, "error"), false)
     }
-    return get().importText(decodeURIComponent(address.pathname.split("/").pop() ?? ""), text, expect)
+    let name = address.pathname.split("/").pop() ?? ""
+    try {
+      name = decodeURIComponent(name)
+    } catch {
+      /* a stray % in the address: keep the name as it is */
+    }
+    return get().importText(name, text, expect, openKept)
+  },
+
+  async openLinks({ schema, data }) {
+    try {
+      if (schema) await get().importUrl(schema, "schema", true)
+      if (data) await get().importUrl(data, "workbook", true)
+    } catch (e) {
+      toast(`Could not open the linked file: ${(e as Error).message}`, "error")
+    }
   },
 
   async exportSchema(file) {

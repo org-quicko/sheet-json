@@ -41,8 +41,9 @@ export function createWebPlatform(): Platform {
     async fetchText(url) {
       let res: Response
       try {
-        res = await fetch(url)
+        res = await fetch(url, { signal: AbortSignal.timeout(30_000) })
       } catch (e) {
+        if ((e as Error).name === "TimeoutError") throw new Error("the server did not answer in 30 seconds.", { cause: e })
         throw new Error("the server cannot be reached, or it does not let browsers read the file (CORS). Download the file and import it from disk, or paste its text.", { cause: e })
       }
       if (!res.ok) throw new Error(`the server answered ${res.status} ${res.statusText}`.trim())
