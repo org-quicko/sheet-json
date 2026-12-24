@@ -131,6 +131,8 @@ A list opens pre-filled with its schema's keys, ready for values.
 
 `pnpm e2e:links` checks the `schema_url` and `data_url` parameters of the web app.
 
+`pnpm e2e:welcome` checks that the demo on the Welcome screen moves, and that it does not move behind a dialog.
+
 `pnpm e2e:modeler` drives the Schemas and Data workbench in the real Electron window: make a schema from a workbook, edit the schema and the workbook independently, make an empty workbook from a schema, save.
 
 ## Schemas and Data (experiment)

@@ -18,6 +18,7 @@
     "e2e:import:web": "node e2e/import-export.mjs web",
     "e2e:import:desktop": "node e2e/import-export.mjs desktop",
     "e2e:links": "node e2e/links.mjs",
+    "e2e:welcome": "node e2e/welcome.mjs",
     "e2e:check:web": "node e2e/check-schema.mjs web",
     "e2e:check:desktop": "node e2e/check-schema.mjs desktop",
     "e2e:object:web": "node e2e/object-fields.mjs web",
