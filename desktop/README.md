@@ -8,7 +8,7 @@ packages/core     pure TypeScript: schema model, JSON Schema import/export, vali
 packages/mcp      MCP server (tools), localhost HTTP transport and a stdio CLI, plus the workspace file layer
 packages/ui       React + Tailwind + shadcn-style components: workbench, data grid, field dialog, structure panel, command palette
 apps/web          Vite SPA. Files live in browser storage (IndexedDB)
-apps/desktop      Electron shell. Files live in a workspace folder (default ~/Documents/Sheet Tools)
+apps/desktop      Electron shell. Files live in the app's storage (IndexedDB), the same as on the web
 ```
 
 The existing Next.js app in `frontend/nextjs/org-quicko-sheet-tools` is untouched.
@@ -27,13 +27,36 @@ pnpm typecheck && pnpm test && pnpm build
 
 **"Electron uninstall" error?** pnpm blocks dependency install scripts by default, so Electron's binary was never downloaded. The repo now allow-lists `electron` and `esbuild` (in `package.json` and `pnpm-workspace.yaml`), but if you installed before pulling this, run `pnpm install --force` or `pnpm setup:electron` once, then `pnpm dev:desktop`.
 
-Set `SHEET_TOOLS_WORKSPACE=/some/folder` to point the desktop app at a different workspace for testing.
+Both apps keep the workspace files in IndexedDB. The first time the desktop app starts with this storage, it copies the `.json` files of the workspace folder that older versions used (`~/Documents/Sheet Tools`, the folder you chose, or `SHEET_TOOLS_WORKSPACE`) into IndexedDB. It does not change or delete that folder.
 
 ## Files
 
-Data files are named `<name>.data.json` (a plain `.json` still opens as data). Use **Open file…** (Ctrl/Cmd+O) to open one from disk and **Save** / **Save as…** (Ctrl/Cmd+Shift+S) to write it back; new files stay untitled until saved. Side panels resize by dragging their edge (double-click to reset).
+Data files are named `<name>.data.json` (a plain `.json` still opens as data). Use **Open file…** (Ctrl/Cmd+O) to copy one from disk into the workspace and open it. **Import…** (File menu, or the import buttons in the Explorer and the empty views) reads a schema or workbook from a file, from pasted text, or from an http(s) address, and copies it into the workspace. A schema that you import to check a workbook is not copied. Pasted text without a file name takes the name in its JSON. On the web, an address can be imported only if its server lets browsers read it (CORS); the desktop app downloads it in the main process, so that limit does not apply. **Export schema…** (File menu, or right-click a schema in the Explorer) saves a copy of a schema to disk, with any unsaved changes. **Save** / **Save as…** (Ctrl/Cmd+Shift+S) write to the workspace, not back to the file on disk; use **Export** to save a copy to disk. New files stay untitled until saved. Side panels resize by dragging their edge (double-click to reset).
 
-**Each data file owns its schema.** It is saved next to the data as `<name>.schema.json` (report.data.json and report.schema.json), in the same JSON Schema shape the existing Sheet Tools site produces, so it is a normal file other tools can read. The Explorer shows one entry for the pair. Why a sidecar file: the data format stays exactly sheet-json (nothing embedded in it), the schema is a standalone artifact you can version, diff and hand to other tools, and the MCP tools find it by name with no lookup. Rename, duplicate and delete move the pair together. Where a host cannot write beside a file (a file opened in a browser without folder access) the data is saved and the schema stays an explicit **Export schema…**.
+**Each data file owns its schema.** It is saved next to the data as `<name>.schema.json` (report.data.json and report.schema.json), in the same JSON Schema shape the existing Sheet Tools site produces, so it is a normal file other tools can read. The Explorer shows one entry for the pair. Why a sidecar file: the data format stays exactly sheet-json (nothing embedded in it), the schema is a standalone artifact you can version, diff and hand to other tools, and the MCP tools find it by name with no lookup. Rename, duplicate and delete move the pair together. If the schema cannot be saved, the data is still saved and the schema stays an explicit **Export schema…**.
+
+### Open a file from a link (web)
+
+The web app opens files from its address:
+
+| Parameter | Opens |
+| --- | --- |
+| `schema_url` | A sheet-json schema, in the Schema view |
+| `data_url` | A sheet-json workbook, in the Data view |
+
+```
+https://<web app>/?data_url=https%3A%2F%2Fexample.com%2Freport.data.json
+```
+
+The value is a full http(s) address. Encode it (`encodeURIComponent`), or an `&` or `#` in it cuts it off. Its server must let browsers read the file (CORS). A file that is opened alone is copied into the workspace, as with **Import…**. If a different file with that name is there, the app asks before it overwrites it; Cancel opens the copy you have.
+
+With both parameters, only the workbook is copied into the workspace. The schema checks that workbook, as below, and does not go into the Schemas list. If the schema cannot be opened, the app says why and shows the workbook unchecked. If the workbook cannot be opened, the app says why and does not use the schema.
+
+## Check a workbook against a schema
+
+The check uses a schema that you import for it. It does not use the schemas of the Schemas list. With a workbook on screen, use **Import schema…** (beside **Import workbook…** at the top of the Workbooks list) or **Check against schema…** (File menu or command palette) and give the schema as a file, as pasted text or as a URL. **Import…** and **Open file…** (`Cmd/Ctrl+O`) do the same with a schema while **Workbooks** is selected in the left bar. While **Schemas** is selected, they import the schema into the Schemas list.
+
+The names do not have to agree. Cells that break the schema are marked, with the reason when you point at a cell, and the Problems panel lists them all (`F8` goes to the next one). The workbook does not change. The schema is not saved and does not go into the Schemas list. Import another schema to replace the first one, and use **Stop checking** to end the check. **Import schema…** is not available until a workbook is open. The check lasts until you close the workbook or reload.
 
 ## Keyboard
 
@@ -43,13 +66,15 @@ Press `?` in the app for the full list. Highlights: `Cmd/Ctrl+K` command palette
 ## Security model (desktop)
 
 The renderer is sandboxed (`contextIsolation`, no Node integration, strict CSP). It reaches the disk only through a small
-typed IPC surface that accepts bare `*.json` file names inside the workspace folder; paths are validated in the main process.
+typed IPC surface: native dialogs to open a copy of a file and to export a copy. The workspace files stay in the renderer's IndexedDB.
 
 ## MCP server
 
-The desktop app runs a local MCP server over the workspace folder for as long as it is open; there is nothing to switch on. It listens on `127.0.0.1:7421` only, requires a bearer token (kept in the app's settings, never shown; the **Claude Code** and **Claude Desktop** buttons in the sidebar card copy a ready-made connect command or config that includes it), and rejects browser origins.
+The desktop app runs a local MCP server over the workspace files for as long as it is open; there is nothing to switch on. It listens on `127.0.0.1:7421` only, requires a bearer token (kept in the app's settings, never shown; the **Claude Code** and **Claude Desktop** buttons in the sidebar card copy a ready-made connect command or config that includes it), and rejects browser origins.
 
-**Safety model.** The server reaches the workspace folder, plus any `.json` file you open from disk with `file_open`. The app asks you (a native dialog) before the steps that cannot be undone: overwriting a file, any `remove_*` or `delete_*`, and the first access to a path outside the workspace (the dialog names the exact path; once approved, that file is edited in place until the app restarts). Declining changes nothing.
+The workspace files are in IndexedDB in the app window, so the server reads and writes them through the window. The window must be open for the workspace tools to work.
+
+**Safety model.** The server reaches the workspace files, plus any `.json` file you open from disk with `file_open`. The app asks you (a native dialog) before the steps that cannot be undone: overwriting a file, any `remove_*` or `delete_*`, and the first access to a path outside the workspace (the dialog names the exact path; once approved, that file is edited in place until the app restarts). Declining changes nothing.
 
 **Tools** (34), in three groups named by prefix. Rows, items and indexes are zero-based. Schemas and workbooks are separate files with no link between them; a tool only uses a schema when you name it.
 
@@ -103,6 +128,10 @@ A list opens pre-filled with its schema's keys, ready for values.
 ## End-to-end checks
 
 `pnpm e2e:web` drives the web app in Chromium and `pnpm e2e:desktop` drives the real Electron window (use `xvfb-run -a` on a machine without a display; set `CHROMIUM_PATH` to reuse an installed Chromium). Both run the same row and column drag-and-drop checks.
+
+`pnpm e2e:links` checks the `schema_url` and `data_url` parameters of the web app.
+
+`pnpm e2e:welcome` checks that the demo on the Welcome screen moves, and that it does not move behind a dialog.
 
 `pnpm e2e:modeler` drives the Schemas and Data workbench in the real Electron window: make a schema from a workbook, edit the schema and the workbook independently, make an empty workbook from a schema, save.
 

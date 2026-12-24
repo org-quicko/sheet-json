@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { tinykeys } from "tinykeys"
-import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, FolderCog, Moon, PanelLeft, PanelRight, Pencil, Pin, Search, Sun, Trash2, X } from "lucide-react"
-import { toDataFileName } from "@sheet-tools/core"
-import { docTitle, isWorkspaceKey, useStore } from "#stores/workspace"
+import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, Moon, PanelLeft, PanelRight, Pencil, Pin, Search, Sun, Trash2, X } from "lucide-react"
+import { toDataFileName, type CellIssue } from "@sheet-tools/core"
+import { docTitle, isWorkspaceKey, useStore, type Doc } from "#stores/workspace"
 import { usePlatform } from "#lib/platform"
 import { getCommands } from "./commands"
 import { isUnpairedSchema, validateDoc, workbookFiles } from "#lib/workbook"
@@ -14,12 +14,13 @@ import { MenuBar } from "./menu-bar"
 import { initZoom } from "#lib/zoom"
 import { ShortcutsDialog } from "./shortcuts-dialog"
 import { PromptDialog } from "#components/prompt-dialog"
+import { ImportDialog } from "#features/modeler"
 import { StructurePanel } from "#features/structure"
 import { DataEditor } from "#features/data-editor"
 import { ProblemsPanel } from "#features/problems"
 import { McpCard } from "#features/mcp"
 import { ModelerView, ModelerStatus } from "#features/modeler"
-import { useModeler } from "#stores/modeler"
+import { useModeler, type Links } from "#stores/modeler"
 import { useWelcome } from "#stores/welcome"
 import { Welcome as WelcomeScreen } from "#features/welcome"
 import { ResizeHandle, usePanelWidth } from "#components/resizable"
@@ -96,7 +97,6 @@ function Titlebar() {
 }
 
 function Sidebar() {
-  const platform = usePlatform()
   const files = useStore((s) => s.files)
   const docs = useStore((s) => s.docs)
   const active = useStore((s) => s.active)
@@ -194,11 +194,6 @@ function Sidebar() {
           <Button variant="ghost" size="icon" className="size-6" aria-label="Open file" title={`Open file (${formatKeys("$mod+o")})`} onClick={() => run("file.open")}>
             <FolderOpen />
           </Button>
-          {platform.chooseFolder && (
-            <Button variant="ghost" size="icon" className="size-6" aria-label="Choose workspace folder" title="Choose workspace folder" onClick={async () => (await platform.chooseFolder!()) && (await useStore.getState().init(platform))}>
-              <FolderCog />
-            </Button>
-          )}
         </span>
       </div>
       <div
@@ -219,16 +214,6 @@ function Sidebar() {
   )
 }
 
-/** The full path of a file: a workspace name joined to the workspace folder, or an opened file's own path. Null for files with no path yet. */
-function absolutePath(key: string, location: string): string | null {
-  if (key.startsWith("untitled://") || key.startsWith("fs://")) return null
-  if (/^([A-Za-z]:)?[\\/]/.test(key)) return key
-  if (!location) return null
-  return location + (location.includes("\\") ? "\\" : "/") + key
-}
-
-const fileManagerName = /Win/i.test(typeof navigator === "undefined" ? "" : navigator.platform) ? "File Explorer" : isMac ? "Finder" : "File Manager"
-
 /** Right-click menu of an editor tab, with the actions of VS Code's that apply here. */
 function useTabMenu() {
   const platform = usePlatform()
@@ -237,7 +222,6 @@ function useTabMenu() {
     const s = useStore.getState()
     const i = s.tabs.indexOf(t)
     const unpinned = (files: string[]) => files.filter((f) => !s.pinned.includes(f))
-    const full = absolutePath(t, s.location)
     const copy = async (text: string, what: string) => {
       await platform.copyText?.(text)
       s.toast(`${what} copied`)
@@ -249,10 +233,8 @@ function useTabMenu() {
       { label: "Close Saved", disabled: unpinned(s.tabs.filter((f) => !s.docs[f]?.dirty)).length === 0, run: () => s.closeMany(unpinned(s.tabs.filter((f) => !s.docs[f]?.dirty))) },
       { label: "Close All", disabled: unpinned(s.tabs).length === 0, run: () => s.closeMany(unpinned(s.tabs)) },
       "separator",
-      { label: "Copy Path", icon: <Copy />, disabled: !full, run: () => full && void copy(full, "Path") },
-      { label: "Copy Relative Path", disabled: !full || !isWorkspaceKey(t), run: () => void copy(t, "Relative path") },
+      { label: "Copy Name", icon: <Copy />, disabled: t.startsWith("untitled://"), run: () => void copy(t, "Name") },
       "separator",
-      ...(platform.revealFile ? ([{ label: `Reveal in ${fileManagerName}`, icon: <FolderOpen />, disabled: !full, run: () => void platform.revealFile!(t) }] as MenuItem[]) : []),
       {
         label: "Reveal in Explorer View",
         disabled: !isWorkspaceKey(t) || t.startsWith("untitled://"),
@@ -394,7 +376,31 @@ function Toasts() {
   )
 }
 
-export function Workbench() {
+const NO_ISSUES: CellIssue[] = []
+
+/** The grid of a workbook. When it is checked against a schema, the cells that break its rules are marked and listed below. */
+function WorkbookGrid({ doc }: { doc: Doc }) {
+  const problems = useStore((s) => s.problems)
+  const { data, checkedBy } = doc
+  const issues = useMemo(() => (checkedBy ? validateDoc({ data, checkedBy }) : NO_ISSUES), [data, checkedBy])
+  return (
+    <>
+      <DataEditor doc={doc} issues={issues} />
+      {checkedBy && data && problems && <ProblemsPanel file={doc.file} data={data} issues={issues} schema={checkedBy.name} />}
+    </>
+  )
+}
+
+/** The start-up work, done once per page load even when React runs the effect twice (StrictMode). */
+let boot: Promise<void> | undefined
+async function start(links: Links) {
+  await useModeler.getState().refresh()
+  useStore.getState().platform?.onWorkspaceChanged?.(() => void useModeler.getState().syncWorkspace())
+  await useModeler.getState().openLinks(links)
+  useWelcome.getState().showAtStart()
+}
+
+export function Workbench({ links = {} }: { links?: Links }) {
   useGlobalShortcuts()
   useEffect(initZoom, [])
   const active = useStore((s) => s.active)
@@ -405,9 +411,14 @@ export function Workbench() {
   // Load the workspace first, so the Welcome screen only opens when there is nothing to show.
   const [booted, setBooted] = useState(!modeler)
   useEffect(() => {
-    if (modeler) void useModeler.getState().refresh().then(() => (useWelcome.getState().showAtStart(), setBooted(true)))
-  }, [modeler])
-  if (!booted) return <div className="h-full bg-background" />
+    if (modeler) void (boot ??= start(links)).then(() => setBooted(true))
+  }, [modeler, links])
+  if (!booted)
+    return (
+      <div className="flex h-full items-center justify-center bg-background text-sm text-muted-foreground" role="status">
+        {(links.schema || links.data) && "Opening the linked file…"}
+      </div>
+    )
   return (
     <div className="flex h-full flex-col bg-background text-foreground">
       {welcome && modeler ? (
@@ -416,7 +427,7 @@ export function Workbench() {
         <>
       <Titlebar />
       {modeler ? (
-        <ModelerView renderGrid={(doc) => <DataEditor doc={doc} issues={[]} />} />
+        <ModelerView renderGrid={(doc) => <WorkbookGrid doc={doc} />} />
       ) : (
       <div className="flex min-h-0 flex-1">
         {sidebar && <Sidebar />}
@@ -441,6 +452,7 @@ export function Workbench() {
       <CommandPalette />
       <ShortcutsDialog />
       <PromptDialog />
+      <ImportDialog />
       <Toasts />
     </div>
   )

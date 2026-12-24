@@ -3,15 +3,21 @@ import type { CellIssue, WorkbookData } from "@sheet-tools/core"
 import { useStore } from "#stores/workspace"
 import { Badge } from "#components/ui"
 
-export function ProblemsPanel({ file, data, issues }: { file: string; data: WorkbookData; issues: CellIssue[] }) {
+/** Rows in the panel: a workbook that does not fit its schema at all can have a problem in every cell. */
+const SHOWN = 500
+
+/** `schema`: the schema file the data is checked against, when it is not the file's own. */
+export function ProblemsPanel({ file, data, issues, schema }: { file: string; data: WorkbookData; issues: CellIssue[]; schema?: string }) {
   const setSel = useStore((s) => s.setSel)
   const requestFocus = useStore((s) => s.requestFocus)
+  // A problem about a whole block has no cell to mark, so it must not come after the rows that are shown.
+  const rows = [...issues].sort((a, b) => Number(a.row >= 0) - Number(b.row >= 0))
   return (
     <div className="flex h-44 shrink-0 flex-col border-t border-border bg-surface">
       <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 font-semibold">
         Problems <Badge tone={issues.length ? "destructive" : "success"}>{issues.length}</Badge>
         <span className="flex-1" />
-        <span className="font-normal text-muted-foreground">Checked against this file’s schema</span>
+        <span className="font-normal text-muted-foreground">Checked against {schema ?? "this file’s schema"}</span>
       </div>
       <div className="flex-1 overflow-auto" role="list" aria-label="Problems">
         {issues.length === 0 && (
@@ -20,7 +26,7 @@ export function ProblemsPanel({ file, data, issues }: { file: string; data: Work
             No problems found.
           </div>
         )}
-        {issues.map((i, n) => (
+        {rows.slice(0, SHOWN).map((i, n) => (
           <button
             key={n}
             role="listitem"
@@ -40,6 +46,7 @@ export function ProblemsPanel({ file, data, issues }: { file: string; data: Work
             </span>
           </button>
         ))}
+        {issues.length > SHOWN && <p className="px-3 py-1.5 text-muted-foreground">The first {SHOWN} of {issues.length} problems. Every cell with a problem is marked in the grid.</p>}
       </div>
     </div>
   )

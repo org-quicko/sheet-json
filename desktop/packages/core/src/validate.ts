@@ -14,7 +14,7 @@ export interface CellIssue {
   severity: "error" | "warning"
 }
 
-type Rule = Pick<FieldDef, "type" | "required" | "minLength" | "maxLength" | "minimum" | "maximum" | "enum" | "pattern">
+type Rule = Pick<FieldDef, "type" | "required" | "minLength" | "maxLength" | "minimum" | "maximum" | "enum" | "pattern" | "properties">
 
 /** Returns an error message for a single value, or null when it is valid. */
 export function checkValue(value: unknown, rule: Rule): string | null {
@@ -44,6 +44,7 @@ export function checkValue(value: unknown, rule: Rule): string | null {
       break
   }
   if (!ok) return `Expected ${rule.type}, got ${typeof value}`
+  if (rule.type === "object" && rule.properties) return checkProperties(typeof value === "object" ? value : JSON.parse(s), rule.properties)
   if (rule.type === "string") {
     if (rule.minLength !== undefined && s.length < rule.minLength) return `Minimum length is ${rule.minLength}`
     if (rule.maxLength !== undefined && s.length > rule.maxLength) return `Maximum length is ${rule.maxLength}`
@@ -60,6 +61,19 @@ export function checkValue(value: unknown, rule: Rule): string | null {
     } catch {
       /* invalid pattern in schema: ignore */
     }
+  }
+  return null
+}
+
+/** Checks the keys of an object value against the properties of its field. Returns the first problem, with the key path. */
+function checkProperties(value: object, properties: FieldDef[]): string | null {
+  const record = value as Record<string, unknown>
+  for (const key of Object.keys(record)) {
+    if (!properties.some((p) => p.name === key)) return `Unknown key "${key}"`
+  }
+  for (const p of properties) {
+    const message = checkValue(record[p.name], p)
+    if (message) return `${p.name}: ${message}`
   }
   return null
 }
@@ -81,10 +95,13 @@ export function validateBlock(sheetName: string, data: BlockData, def: WorkbookD
     return issues
   }
   if (data["@entity"] === "table" && blockDef.kind === "table") {
-    const n = blockDef.columns.length
-    if (data.header.length !== n || data.header.some((h, i) => h !== blockDef.columns[i]?.name)) {
+    const { columns } = blockDef
+    if (data.header.length !== columns.length || data.header.some((h, i) => h !== columns[i]?.name)) {
       issues.push({ sheet: sheetName, block: data.name, row: -1, col: -1, message: "Header does not match the schema columns", severity: "error" })
     }
+    // A cell is judged by the column with the name in its header, wherever the schema puts it. A name the schema lacks has no rule.
+    const rules = data.header.map((h, i) => (columns[i]?.name === h ? columns[i] : columns.find((c) => c.name === h)))
+    const n = rules.length
     data.rows.forEach((row, r) => {
       if (!Array.isArray(row)) {
         issues.push({ sheet: sheetName, block: data.name, row: r, col: 0, message: "Row is not an array", severity: "error" })
@@ -94,7 +111,8 @@ export function validateBlock(sheetName: string, data: BlockData, def: WorkbookD
         issues.push({ sheet: sheetName, block: data.name, row: r, col: 0, message: `Expected ${n} cells, found ${row.length}`, severity: "error" })
       }
       for (let c = 0; c < Math.min(n, row.length); c++) {
-        const col = blockDef.columns[c]!
+        const col = rules[c]
+        if (!col) continue
         const message = checkValue(row[c], col)
         if (message) issues.push({ sheet: sheetName, block: data.name, row: r, col: c, field: col.name, message, severity: "error" })
       }

@@ -103,6 +103,37 @@ describe("validation", () => {
   })
 })
 
+describe("object fields", () => {
+  const address = {
+    name: "address",
+    type: "object" as const,
+    properties: [
+      { name: "city", type: "string" as const, required: true },
+      { name: "pin", type: "integer" as const },
+    ],
+  }
+  const def: WorkbookDef = { name: "w", sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [address] }] }] }
+
+  it("keeps the properties of an object field through the JSON Schema", () => {
+    expect(jsonSchemaToWorkbook(workbookToJsonSchema(def))).toEqual(def)
+  })
+
+  it("checks an object value against its properties", () => {
+    expect(checkValue({ city: "Pune", pin: 411001 }, address)).toBeNull()
+    expect(checkValue('{"city":"Pune"}', address)).toBeNull()
+    expect(checkValue({ pin: 411001 }, address)).toBe("city: Value is required")
+    expect(checkValue({ city: "Pune", pin: "x" }, address)).toMatch(/^pin: Expected integer/)
+    expect(checkValue({ city: "Pune", zone: 1 }, address)).toBe('Unknown key "zone"')
+    expect(checkValue({ zone: 1 }, { type: "object" })).toBeNull()
+  })
+
+  it("drops the properties when the field stops being an object", async () => {
+    const { applyOp } = await import("../src")
+    const r = applyOp(def, [], { t: "updateField", sheet: "s", block: "t", field: "address", patch: { type: "string" } })
+    expect((r.def.sheets[0]!.blocks[0] as any).columns[0].properties).toBeUndefined()
+  })
+})
+
 describe("data parsing", () => {
   it("explains structural errors", () => {
     expect(() => parseWorkbookDataText("{")).toThrow(/Not valid JSON/)
@@ -225,5 +256,27 @@ describe("data-first sync", () => {
       expect(opError(def, { t: "addField", sheet: "s", block: "t", field: { name: "a", type: "string" } })).toMatch(/already exists/)
       expect(opError(def, { t: "removeBlock", sheet: "s", block: "nope" })).toMatch(/no block/)
     })
+  })
+})
+
+describe("a table whose header differs from the schema", () => {
+  const def: WorkbookDef = {
+    name: "w",
+    sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [{ name: "name", type: "string", required: true }, { name: "age", type: "integer" }] }] }],
+  }
+  const issues = (header: string[], rows: any[][]) =>
+    validateWorkbook({ "@entity": "workbook", name: "w", sheets: [{ "@entity": "sheet", name: "s", blocks: [{ "@entity": "table", name: "t", header, rows }] }] }, def)
+  const cells = (found: ReturnType<typeof issues>) => found.filter((i) => i.row >= 0).map((i) => [i.row, i.col, i.field])
+
+  it("judges each cell by the column with its header's name, and still reports the header", () => {
+    const found = issues(["age", "name"], [[31, "Asha"], ["old", "Ben"], [45, null]])
+    expect(cells(found)).toEqual([[1, 0, "age"], [2, 1, "name"]])
+    expect(found.filter((i) => i.row < 0)).toHaveLength(1)
+  })
+
+  it("has no rule for a column that the schema does not have", () => {
+    const found = issues(["nick", "age"], [[null, "old"]])
+    expect(cells(found)).toEqual([[0, 1, "age"]])
+    expect(found.filter((i) => i.row < 0)).toHaveLength(1)
   })
 })

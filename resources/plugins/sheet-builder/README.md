@@ -32,7 +32,7 @@ The `sheet-json-reviewer` agent reviews schema and data changes read-only, inclu
 
 - **Workspace.** It works on a flat folder, `./sheet-json` in the project by default. Set `SHEET_TOOLS_WORKSPACE` to use another folder.
 - **Approvals.** No one is attached to a stdio session to click Allow, so deletes and writes outside the workspace are declined. This includes `file_save_as` to a path in your repo. To approve them up front, change `.mcp.json` to add `"--yes"` to `args`.
-- **Desktop app.** Point `SHEET_TOOLS_WORKSPACE` at the same folder the Sheet Tools desktop app has open, and edits show up there live.
+- **Desktop app.** The Sheet Tools desktop app keeps its files in its own storage (IndexedDB), not in a folder. To edit those files, connect to the app's own MCP server: the **Claude Code** button in the app's sidebar copies the connect command.
 - **Rebuild the bundle** after changing `desktop/packages/mcp`: `cd desktop && pnpm build:plugin-mcp`, then commit `server/sheet-tools-mcp.mjs`.
 
 ## GitHub

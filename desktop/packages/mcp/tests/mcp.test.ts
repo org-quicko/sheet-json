@@ -23,6 +23,8 @@ let confirm = true
 let asked: string[] = []
 let outside: string
 const activity: string[] = []
+/** Paths approved this session, shared by every server the way the desktop app shares them. */
+let approved = new Set<string>()
 
 const makeServer = () => {
   const ws = new Workspace(dir)
@@ -30,6 +32,7 @@ const makeServer = () => {
     files: ws,
     external: { read: (p) => readFile(p, "utf8"), write: (p, t) => writeFile(p, t, "utf8") },
     confirm: async (m) => (asked.push(m), confirm),
+    approved,
     onActivity: (a) => activity.push(`${a.tool}:${a.ok}`),
   })
 }
@@ -53,6 +56,7 @@ beforeEach(async () => {
   await writeFile(join(dir, "wb.data.json"), JSON.stringify(data))
   confirm = true
   asked = []
+  approved = new Set()
   outside = await mkdtemp(join(tmpdir(), "st-out-"))
   activity.length = 0
 })
@@ -313,6 +317,32 @@ describe("tools", () => {
     expect((await call(client, "schema_get", { file: "wb.data.json" })).text).toMatch(/not a sheet-json schema/)
   })
 
+  it("defines the keys of an object field, and validation checks values against them", async () => {
+    const client = await connect()
+    const args = { file: "wb.schema.json", sheet: "s", block: "t" }
+    const address = { name: "address", type: "object", keys: [{ name: "city", required: true }, { name: "geo", type: "object", keys: [{ name: "lat", type: "number" }] }] }
+    expect((await call(client, "schema_add_fields", { ...args, fields: [address] })).isError).toBe(false)
+    const field = () => call(client, "schema_get", { file: "wb.schema.json" }).then((r) => json(r).sheets[0].blocks[0].fields[2])
+    expect(await field()).toEqual({ name: "address", type: "object", keys: [{ name: "city", type: "string", required: true }, { name: "geo", type: "object", keys: [{ name: "lat", type: "number" }] }] })
+
+    // A workbook value is checked against the keys.
+    const table = { "@entity": "table", name: "t", header: ["ref", "amt", "address"], rows: [["P-1", 1, { geo: { lat: 1 } }], ["P-2", 2, { city: "Pune", geo: { lat: "north" } }]] }
+    await writeFile(join(dir, "wb.data.json"), JSON.stringify({ ...data, sheets: [{ ...data.sheets[0], blocks: [table] }] }))
+    const validated = await call(client, "workbook_validate", { file: "wb.data.json", schema_file: "wb.schema.json" })
+    expect(validated.text).toMatch(/city: Value is required/)
+    expect(validated.text).toMatch(/geo: lat: Expected number/)
+
+    // Keys are refused on a field that is not an object, and twice in one object.
+    expect((await call(client, "schema_add_fields", { ...args, fields: [{ name: "x", keys: [{ name: "a" }] }] })).text).toMatch(/must be object/)
+    expect((await call(client, "schema_update_field", { ...args, field: "address", changes: { keys: [{ name: "a" }, { name: "a" }] } })).text).toMatch(/given twice/)
+    // An empty array allows any object again; another type drops the keys.
+    await call(client, "schema_update_field", { ...args, field: "address", changes: { keys: [] } })
+    expect((await field()).keys).toBeUndefined()
+    await call(client, "schema_update_field", { ...args, field: "address", changes: { keys: [{ name: "a" }] } })
+    await call(client, "schema_update_field", { ...args, field: "address", changes: { type: "string" } })
+    expect(await field()).toEqual({ name: "address", type: "string" })
+  })
+
   it("rejects file names that escape the workspace", async () => {
     const client = await connect()
     expect((await call(client, "workbook_read_block", { file: "../secret.json", sheet: "s", block: "t" })).isError).toBe(true)
@@ -345,6 +375,19 @@ describe("http transport", () => {
     expect((await client.listTools()).tools.length).toBe(EXPECTED.length)
     const list = await call(client, "file_list")
     expect(list.isError).toBe(false)
+    await client.close()
+  })
+
+  it("keeps an approved path approved across requests, each served by a new server", async () => {
+    const src = join(outside, "in.json")
+    await writeFile(src, JSON.stringify(data))
+    const client = new Client({ name: "t", version: "0" })
+    await client.connect(new StreamableHTTPClientTransport(new URL(http.url), { requestInit: { headers: { authorization: "Bearer secret-token" } } }))
+    expect((await call(client, "file_open", { path: src })).isError).toBe(false)
+    expect((await call(client, "workbook_add_rows", { file: src, sheet: "s", table: "t", rows: [["P-7", 1]] })).isError).toBe(false)
+    expect((await call(client, "workbook_add_rows", { file: src, sheet: "s", table: "t", rows: [["P-8", 2]] })).isError).toBe(false)
+    expect(asked).toHaveLength(1)
+    expect(JSON.parse(await readFile(src, "utf8")).sheets[0].blocks[0].rows).toHaveLength(4)
     await client.close()
   })
 })

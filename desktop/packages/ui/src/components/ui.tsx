@@ -3,6 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
+import { create } from "zustand"
 import { cn } from "#lib/utils"
 
 /* shadcn/ui style primitives, owned in-repo. */
@@ -93,6 +94,18 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
 
 export const Dialog = DialogPrimitive.Root
 
+/** How many dialogs are on screen. Every dialog of the app is a DialogContent, so this is the one place that knows. */
+const useDialogCount = create(() => 0)
+export const useDialogOpen = () => useDialogCount((n) => n > 0)
+/** Rendered inside the content, which is mounted only while its dialog is open. */
+function CountDialog() {
+  React.useEffect(() => {
+    useDialogCount.setState((n) => n + 1, true)
+    return () => useDialogCount.setState((n) => n - 1, true)
+  }, [])
+  return null
+}
+
 export const DialogContent = React.forwardRef<
   HTMLDivElement,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { hideClose?: boolean; overlayClassName?: string }
@@ -104,6 +117,7 @@ export const DialogContent = React.forwardRef<
       className={cn("fixed left-1/2 top-[18%] z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-lg border border-border bg-background shadow-2xl", className)}
       {...props}
     >
+      <CountDialog />
       {children}
       {!hideClose && (
         <DialogPrimitive.Close className="absolute right-3 top-3 rounded p-1 text-muted-foreground hover:bg-muted" aria-label="Close">

@@ -84,7 +84,7 @@ A schema is a draft-07 JSON Schema in a fixed shape (the same one Sheet Tools an
 - List block: `items.items.properties` maps each key to its field schema, with `additionalProperties: false`.
 - A repeated block may be a `{"$ref": "#/definitions/<name>"}`.
 - **Optional is the default.** An optional field is `"type": ["string", "null"]`. A required field is just `"type": "string"`. In the Sheet Tools model this is the `required` toggle, off by default.
-- Field rules: `type` (`string`, `number`, `integer`, `boolean`, `object`, `array`), `format` (`long` or `bigdecimal`), `description`, `examples`, `enum`, `pattern`, `minLength`, `maxLength`, `minimum`, `maximum`.
+- Field rules: `type` (`string`, `number`, `integer`, `boolean`, `object`, `array`), `format` (`long` or `bigdecimal`), `description`, `examples`, `enum`, `pattern`, `minLength`, `maxLength`, `minimum`, `maximum`. An `object` field can have `properties` (its keys, each with the same rules), `required` (the keys that cannot be null) and `additionalProperties: false`. With no `properties`, any object is allowed.
 
 ## File names
 

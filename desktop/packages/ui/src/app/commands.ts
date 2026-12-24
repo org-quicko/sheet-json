@@ -1,5 +1,5 @@
 import { useStore } from "#stores/workspace"
-import { useModeler } from "#stores/modeler"
+import { openWorkbook, useModeler } from "#stores/modeler"
 import { stripExt } from "#lib/utils"
 import { activeDoc } from "#stores/workspace"
 import { jumpToProblem } from "#lib/problems"
@@ -53,9 +53,12 @@ export function getCommands(): Command[] {
       group: "File",
       label: "Export schema…",
       inInput: true,
-      enabled: isData,
-      run: () => st().exportSchema(st().active!),
+      enabled: () => (useModeler.getState().active ? !!useModeler.getState().schema : isData()),
+      run: () => (useModeler.getState().active ? useModeler.getState().exportSchema() : st().exportSchema(st().active!)),
     },
+    { id: "file.check-schema", group: "File", label: "Check against schema…", enabled: () => !!openWorkbook(), run: () => useModeler.getState().showImport("schema", true) },
+    { id: "file.uncheck-schema", group: "File", label: "Stop checking against schema", enabled: () => !!openWorkbook()?.checkedBy, run: () => useModeler.getState().stopCheck() },
+    { id: "file.import", group: "File", label: "Import from file, pasted text or URL…", enabled: () => useModeler.getState().active, run: () => useModeler.getState().showImport() },
     { id: "file.open", group: "File", label: "Open file…", keys: "$mod+o", inInput: true, run: () => (useModeler.getState().active ? void useModeler.getState().importFile() : st().openFromDisk()) },
     { id: "file.save", group: "File", label: "Save", keys: "$mod+s", inInput: true, enabled: () => useModeler.getState().active || !!activeDoc(), run: () => commitThen(() => (useModeler.getState().active ? useModeler.getState().saveAll() : st().save())) },
     { id: "file.save-as", group: "File", label: "Save as…", keys: "$mod+Shift+s", inInput: true, enabled: () => (useModeler.getState().active ? !!useModeler.getState().schema || !!useModeler.getState().dataFile : !!activeDoc()), run: () => commitThen(async () => void (useModeler.getState().active ? await useModeler.getState().saveAs() : await st().saveAs())) },

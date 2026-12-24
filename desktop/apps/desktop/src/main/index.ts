@@ -1,9 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstructorOptions } from "electron"
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, shell, type MenuItemConstructorOptions } from "electron"
 import { promises as fs } from "node:fs"
-import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path"
+import { basename, join } from "node:path"
 import { CH } from "../shared"
-import { Workspace } from "@sheet-tools/mcp"
 import { McpManager } from "./mcp-manager"
+import { RendererFiles } from "./renderer-files"
 import { initAutoUpdate } from "./updater"
 
 const isMac = process.platform === "darwin"
@@ -12,7 +12,6 @@ const isDev = !app.isPackaged
 const TITLEBAR_H = 40
 
 let win: BrowserWindow | null = null
-let workspace: Workspace
 let mcp: McpManager
 
 async function loadConfig(): Promise<{ workspace?: string }> {
@@ -23,124 +22,56 @@ async function loadConfig(): Promise<{ workspace?: string }> {
   }
 }
 
-async function saveConfig(cfg: { workspace?: string }) {
-  await fs.mkdir(app.getPath("userData"), { recursive: true })
-  await fs.writeFile(join(app.getPath("userData"), "config.json"), JSON.stringify(cfg, null, 2))
-}
-
-function notifyChanged() {
-  win?.webContents.send(CH.changed)
-}
-
-/**
- * Files outside the workspace folder. The renderer may only read or write a path that the user picked in
- * an open or save dialog during this session, so a compromised page cannot reach the rest of the disk.
- */
-const approved = new Set<string>()
 const MAX_FILE = 100_000_000
 
-function approve(path: string): string {
-  const p = resolve(path)
-  approved.add(p)
-  return p
-}
-
-function approvedPath(key: string): string {
-  const p = resolve(key)
-  if (!approved.has(p) || !p.endsWith(".json")) throw new Error("This file was not opened or saved through a dialog.")
-  return p
-}
-
-/** A file in the workspace folder is addressed by its bare name; any other file by its absolute path. */
-function toKey(path: string): string {
-  const name = basename(path)
+/**
+ * The .json files of the workspace folder that versions before IndexedDB used. The renderer copies them into IndexedDB once.
+ * The folder itself is left as it is.
+ */
+async function legacyFiles(): Promise<{ name: string; text: string }[]> {
+  const dir = process.env["SHEET_TOOLS_WORKSPACE"] || (await loadConfig()).workspace || join(app.getPath("documents"), "Sheet Tools")
+  let names: string[]
   try {
-    if (resolve(dirname(path)) === resolve(workspace.dir)) {
-      workspace.path(name)
-      return name
-    }
+    names = (await fs.readdir(dir, { withFileTypes: true })).filter((e) => e.isFile() && e.name.endsWith(".json") && !e.name.startsWith(".")).map((e) => e.name)
   } catch {
-    /* not a valid workspace name: keep the full path */
+    return []
   }
-  return resolve(path)
+  const out: { name: string; text: string }[] = []
+  for (const name of names) {
+    const p = join(dir, name)
+    if ((await fs.stat(p)).size <= MAX_FILE) out.push({ name, text: await fs.readFile(p, "utf8") })
+  }
+  return out
 }
 
 function registerIpc() {
-  ipcMain.handle(CH.location, () => workspace.dir)
-  ipcMain.handle(CH.list, () => workspace.list())
-  ipcMain.handle(CH.read, async (_e, name: string) => {
-    if (!isAbsolute(String(name))) return workspace.read(name)
-    const p = approvedPath(name)
-    if ((await fs.stat(p)).size > MAX_FILE) throw new Error("File is too large")
-    return fs.readFile(p, "utf8")
-  })
-  ipcMain.handle(CH.write, async (_e, name: string, text: string) => {
-    if (typeof text !== "string" || text.length > 200_000_000) throw new Error("Invalid content")
-    if (!isAbsolute(String(name))) return workspace.write(name, text)
-    const p = approvedPath(name)
-    const tmp = join(dirname(p), `.${basename(p)}.${process.pid}.tmp`)
-    await fs.writeFile(tmp, text, "utf8")
-    await fs.rename(tmp, p)
-  })
-  ipcMain.handle(CH.remove, (_e, name: string) => workspace.remove(name))
+  ipcMain.handle(CH.legacyFiles, () => legacyFiles())
   ipcMain.handle(CH.mcpStatus, () => mcp.status())
   // The window buttons are drawn over the app's own title bar (Windows and Linux), so they follow the app theme.
   ipcMain.on(CH.windowTheme, (_e, dark: boolean) => {
     if (!isMac) win?.setTitleBarOverlay({ color: dark ? "#111113" : "#fafafa", symbolColor: dark ? "#e4e4e7" : "#27272a", height: TITLEBAR_H })
   })
-  ipcMain.handle(CH.reveal, (_e, name: string) => {
-    const key = String(name)
-    let p: string
-    if (isAbsolute(key)) p = approvedPath(key)
-    else {
-      p = resolve(workspace.dir, key)
-      if (!p.startsWith(resolve(workspace.dir) + sep)) throw new Error(`Invalid file name: ${key}`)
-    }
-    shell.showItemInFolder(p)
-  })
-  ipcMain.handle(CH.choose, async () => {
-    const res = await dialog.showOpenDialog(win!, { title: "Choose workspace folder", properties: ["openDirectory", "createDirectory"] })
-    if (res.canceled || !res.filePaths[0]) return false
-    workspace.dir = res.filePaths[0]
-    await workspace.ensure()
-    await saveConfig({ workspace: workspace.dir })
-    workspace.watch(notifyChanged)
-    return true
-  })
   ipcMain.handle(CH.openDialog, async () => {
-    const res = await dialog.showOpenDialog(win!, { title: "Import file", properties: ["openFile"], filters: [{ name: "JSON", extensions: ["json"] }] })
+    const res = await dialog.showOpenDialog(win!, { title: "Open file", properties: ["openFile"], filters: [{ name: "JSON", extensions: ["json"] }] })
     const file = res.filePaths[0]
     if (res.canceled || !file) return null
+    if ((await fs.stat(file)).size > MAX_FILE) throw new Error(`${basename(file)} is too large`)
     return { name: basename(file), text: await fs.readFile(file, "utf8") }
   })
-  ipcMain.handle(CH.openFiles, async () => {
-    const res = await dialog.showOpenDialog(win!, {
-      title: "Open file",
-      defaultPath: workspace.dir,
-      properties: ["openFile", "multiSelections"],
-      filters: [{ name: "Sheet Tools JSON", extensions: ["json"] }],
-    })
-    if (res.canceled) return null
-    const out: { key: string; text: string }[] = []
-    for (const file of res.filePaths) {
-      const p = approve(file)
-      if ((await fs.stat(p)).size > MAX_FILE) throw new Error(`${basename(p)} is too large`)
-      out.push({ key: toKey(p), text: await fs.readFile(p, "utf8") })
+  ipcMain.handle(CH.fetchText, async (_e, url: string) => {
+    const address = new URL(String(url))
+    if (address.protocol !== "https:" && address.protocol !== "http:") throw new Error("Only http and https addresses can be imported.")
+    let res: Response
+    try {
+      res = await net.fetch(address.href, { signal: AbortSignal.timeout(30_000) })
+    } catch (e) {
+      throw new Error(`the server cannot be reached (${(e as Error).message})`, { cause: e })
     }
-    return out
-  })
-  ipcMain.handle(CH.saveDialog, async (_e, name: string, text: string) => {
-    if (typeof text !== "string" || text.length > 200_000_000) throw new Error("Invalid content")
-    const suggested = basename(String(name))
-    const res = await dialog.showSaveDialog(win!, { title: "Save file", defaultPath: join(workspace.dir, suggested), filters: [{ name: "Sheet Tools JSON", extensions: ["json"] }] })
-    if (res.canceled || !res.filePath) return null
-    // Keep the .schema.json / .data.json convention when the person typed a bare name.
-    const ext = suggested.endsWith(".schema.json") ? ".schema.json" : suggested.endsWith(".data.json") ? ".data.json" : ".json"
-    let path = res.filePath
-    if (!path.endsWith(".json")) path += ext
-    const p = approve(path)
-    await fs.writeFile(p, text, "utf8")
-    return { key: toKey(p) }
+    if (!res.ok) throw new Error(`the server answered ${res.status} ${res.statusText}`.trim())
+    if (Number(res.headers.get("content-length") ?? 0) > MAX_FILE) throw new Error("the file is too large")
+    const text = await res.text()
+    if (text.length > MAX_FILE) throw new Error("the file is too large")
+    return text
   })
   ipcMain.handle(CH.exportDialog, async (_e, name: string, text: string) => {
     const res = await dialog.showSaveDialog(win!, { title: "Export a copy", defaultPath: join(app.getPath("documents"), basename(String(name))), filters: [{ name: "JSON", extensions: ["json"] }] })
@@ -214,23 +145,18 @@ if (!lock) {
     }
   })
   app.whenReady().then(async () => {
-    const cfg = await loadConfig()
-    workspace = new Workspace(process.env["SHEET_TOOLS_WORKSPACE"] || cfg.workspace || join(app.getPath("documents"), "Sheet Tools"))
-    await workspace.ensure()
-    mcp = new McpManager(() => workspace, () => win, () => win?.webContents.send(CH.changed))
+    mcp = new McpManager(new RendererFiles(() => win), () => win, () => win?.webContents.send(CH.changed))
     await mcp.init()
     registerIpc()
     buildMenu()
     createWindow()
     initAutoUpdate(() => win)
-    workspace.watch(notifyChanged)
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })
   })
   app.on("before-quit", () => void mcp?.dispose())
   app.on("window-all-closed", () => {
-    workspace?.unwatch()
     if (!isMac) app.quit()
   })
 }

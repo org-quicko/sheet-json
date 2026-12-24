@@ -29,7 +29,6 @@ async function open() {
     }
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined }) // set CHROMIUM_PATH to use an existing Chromium
     page = await browser.newPage({ viewport: { width: 1360, height: 760 } })
-    await page.addInitScript(() => ((window.showSaveFilePicker = undefined), (window.showOpenFilePicker = undefined)))
     await page.goto("http://localhost:5198/")
   } else {
     execSync("pnpm --filter @sheet-tools/desktop build", { cwd: root, stdio: "ignore", detached: true })
@@ -197,8 +196,8 @@ try {
   await editorTabs.nth(1).click({ button: "right" })
   await page.getByRole("menuitem", { name: "Close Others" }).click()
   check("Close Others leaves one tab", await tabCount(), 1)
-  // Saving writes the schema next to the data, and the explorer shows one file for the pair (web: the in-page save dialog; desktop uses a native one).
-  if (target === "web") {
+  // Saving writes the schema next to the data, and the explorer shows one file for the pair. Both apps keep files in IndexedDB.
+  {
     await page.keyboard.press("Control+s")
     await page.getByRole("dialog").getByRole("textbox").fill("demo")
     await page.getByRole("dialog").getByRole("button", { name: "Save" }).click()
@@ -208,7 +207,7 @@ try {
     check("the saved data file is listed", explorer.includes("demo.data.json"), true)
     check("its schema file is not listed on its own", explorer.includes("demo.schema.json"), false)
     check("the explorer has no Data/Schema sections", /DATA FILES|SCHEMA FILES/.test(explorer), false)
-    // web storage is IndexedDB: list the saved file names
+    // list the saved file names
     const names = await page.evaluate(
       () =>
         new Promise((resolve) => {

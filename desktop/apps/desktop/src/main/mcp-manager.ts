@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog } from "electron"
 import { promises as fs } from "node:fs"
 import { randomBytes } from "node:crypto"
 import { join } from "node:path"
-import { createSheetToolsServer, startHttp, type RunningHttp, type Workspace } from "@sheet-tools/mcp"
+import { createSheetToolsServer, startHttp, type McpHost, type RunningHttp } from "@sheet-tools/mcp"
 import type { McpStatus } from "@sheet-tools/ui"
 
 interface Config {
@@ -13,7 +13,8 @@ const PORT = 7421
 
 /**
  * Owns the local MCP server. It runs for as long as the app is open: localhost only, protected by a bearer token the user never
- * has to see. Destructive steps (deleting, overwriting, reaching outside the workspace) still ask in a dialog.
+ * has to see. Destructive steps (deleting, overwriting, reaching outside the workspace) still ask in a dialog. The workspace files are
+ * in IndexedDB in the app window, so `files` reaches them through the window.
  */
 export class McpManager {
   private cfg: Config = { token: "" }
@@ -21,9 +22,11 @@ export class McpManager {
   private activity: McpStatus["activity"] = []
   private requests = 0
   private error: string | undefined
+  /** Paths outside the workspace approved since the app started. Shared by the server of every request. */
+  private approved = new Set<string>()
 
   constructor(
-    private getWorkspace: () => Workspace,
+    private files: McpHost["files"],
     private getWindow: () => BrowserWindow | null,
     private onActivity: () => void,
   ) {}
@@ -60,12 +63,8 @@ export class McpManager {
         onRequest: () => void this.requests++,
         createServer: () =>
           createSheetToolsServer({
-            files: {
-              list: () => this.getWorkspace().list(),
-              read: (n) => this.getWorkspace().read(n),
-              write: (n, t) => this.getWorkspace().write(n, t),
-              remove: (n) => this.getWorkspace().remove(n),
-            },
+            files: this.files,
+            approved: this.approved,
             external: { read: (p) => fs.readFile(p, "utf8"), write: (p, t) => fs.writeFile(p, t, "utf8") },
             confirm: async (message, detail) => {
               const win = this.getWindow()

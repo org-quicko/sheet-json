@@ -19,10 +19,15 @@ import {
 } from "@sheet-tools/core"
 
 export interface McpHost {
-  /** The workspace folder: bare file names only. A schema and a workbook are told apart by their content, not their name. */
+  /** The workspace files (a folder for stdio, IndexedDB in the desktop app): bare file names only. A schema and a workbook are told apart by their content, not their name. */
   files: { list(): Promise<string[]>; read(name: string): Promise<string>; write(name: string, text: string): Promise<void>; remove(name: string): Promise<void> }
   /** Files elsewhere on disk, by absolute path. Only used after `confirm` approves the exact path. */
   external: { read(path: string): Promise<string>; write(path: string, text: string): Promise<void> }
+  /**
+   * Paths outside the workspace that the person approved. Give the same set to every server of a session (the HTTP transport
+   * makes a new server for each request), so an approval lasts until the app restarts. Defaults to a set for this server only.
+   */
+  approved?: Set<string>
   /** Ask a human before something destructive or outside the workspace. Resolve false to refuse. */
   confirm(message: string, detail?: string): Promise<boolean>
   /** Called after every tool call, for the activity log. */
@@ -71,8 +76,7 @@ export const cellValue = z.unknown().describe("A string, number, boolean, null, 
 /** The helpers every tool group shares: loading and saving files, finding sheets and blocks, confirmations, and the `tool` registrar. */
 export function createToolContext(server: McpServer, host: McpHost) {
   // ---------- helpers ----------
-  /** Paths outside the workspace the person has already approved this session. */
-  const approved = new Set<string>()
+  const approved = host.approved ?? new Set<string>()
   const approve = async (path: string) => {
     if (approved.has(path)) return
     await ask(`An MCP client wants to read and change ${path}`, "The file is edited in place and stays where it is. Approved until Sheet Tools restarts.")

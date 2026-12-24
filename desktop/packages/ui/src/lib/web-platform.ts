@@ -1,26 +1,7 @@
 import type { Platform } from "#lib/platform"
+import { idbFiles } from "#lib/idb-files"
 
-const DB = "sheet-tools-web"
-const STORE = "files"
-
-function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1)
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE)
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
-  })
-}
-
-async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const db = await open()
-  return new Promise<T>((resolve, reject) => {
-    const req = fn(db.transaction(STORE, mode).objectStore(STORE))
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
-  })
-}
-
+/** Pick a .json file from the user's disk and return a copy of its contents. */
 function pickFile(): Promise<{ name: string; text: string } | null> {
   return new Promise((resolve) => {
     const input = document.createElement("input")
@@ -44,82 +25,30 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-const JSON_TYPES = [{ description: "JSON", accept: { "application/json": [".json"] } }]
-
-/** Browser implementation: workspace files live in IndexedDB; files opened from disk use File System Access handles. */
+/** Browser implementation: all files live in IndexedDB. A file opened from disk is copied in; export saves a copy out. */
 export function createWebPlatform(): Platform {
-  const w = window as any
-  const hasFS = typeof w.showOpenFilePicker === "function" && typeof w.showSaveFilePicker === "function"
-  const handles = new Map<string, any>()
-  let seq = 0
-  const keyFor = (handle: any) => {
-    for (const [k, h] of handles) if (h === handle) return k
-    const k = `fs://${++seq}/${handle.name}`
-    handles.set(k, handle)
-    return k
-  }
-  const fsOnly = hasFS
-    ? {
-        async openFromDisk() {
-          try {
-            const picked: any[] = await w.showOpenFilePicker({ multiple: true, types: JSON_TYPES })
-            const out: { key: string; text: string }[] = []
-            for (const h of picked) {
-              const prior = [...handles].find(([, x]) => x === h || false)
-              const key = prior ? prior[0] : keyFor(h)
-              out.push({ key, text: await (await h.getFile()).text() })
-            }
-            return out
-          } catch (e) {
-            if ((e as Error).name === "AbortError") return null
-            throw e
-          }
-        },
-        async saveAs(suggestedName: string, text: string) {
-          try {
-            const h = await w.showSaveFilePicker({ suggestedName, types: JSON_TYPES })
-            const wr = await h.createWritable()
-            await wr.write(text)
-            await wr.close()
-            return { key: keyFor(h) }
-          } catch (e) {
-            if ((e as Error).name === "AbortError") return null
-            throw e
-          }
-        },
-      }
-    : {}
   return {
-    ...fsOnly,
     kind: "web",
     capabilities: { mcp: false, generators: false, folder: false },
     async location() {
       return "Browser storage"
     },
-    async listFiles() {
-      return ((await tx("readonly", (s) => s.getAllKeys())) as string[]).sort()
-    },
-    async readFile(name) {
-      const h = handles.get(name)
-      if (h) return (await h.getFile()).text()
-      const v = await tx("readonly", (s) => s.get(name))
-      if (typeof v !== "string") throw new Error(`File not found: ${name}`)
-      return v
-    },
-    async writeFile(name, text) {
-      const h = handles.get(name)
-      if (h) {
-        const wr = await h.createWritable()
-        await wr.write(text)
-        await wr.close()
-        return
-      }
-      await tx("readwrite", (s) => s.put(text, name))
-    },
-    async deleteFile(name) {
-      await tx("readwrite", (s) => s.delete(name))
-    },
+    listFiles: () => idbFiles.list(),
+    readFile: (name) => idbFiles.read(name),
+    writeFile: (name, text) => idbFiles.write(name, text),
+    deleteFile: (name) => idbFiles.remove(name),
     openFileDialog: pickFile,
+    async fetchText(url) {
+      let res: Response
+      try {
+        res = await fetch(url, { signal: AbortSignal.timeout(30_000) })
+      } catch (e) {
+        if ((e as Error).name === "TimeoutError") throw new Error("the server did not answer in 30 seconds.", { cause: e })
+        throw new Error("the server cannot be reached, or it does not let browsers read the file (CORS). Download the file and import it from disk, or paste its text.", { cause: e })
+      }
+      if (!res.ok) throw new Error(`the server answered ${res.status} ${res.statusText}`.trim())
+      return res.text()
+    },
     async exportFile(name, text) {
       const w = window as any
       if (w.showSaveFilePicker) {

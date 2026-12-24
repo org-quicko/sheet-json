@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FilePlus2, FileJson, FileSpreadsheet, FolderOpen, List, Pencil, Table2, Trash2, X } from "lucide-react"
-import { useModeler } from "#stores/modeler"
+import { Download, ChevronDown, FileCheck, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FilePlus2, FileJson, FileSpreadsheet, FolderOpen, List, Pencil, Table2, Trash2 } from "lucide-react"
+import { useModeler, openWorkbook } from "#stores/modeler"
 import { docTitle, useStore } from "#stores/workspace"
 import { cn, stripExt } from "#lib/utils"
 import { Button } from "#components/ui"
@@ -55,9 +55,6 @@ export function Explorer() {
   const dataFile = useModeler((s) => s.dataFile)
   const docs = useStore((s) => s.docs)
   const workbooks = useModeler((s) => s.workbooks)
-  const openedSchemas = useModeler((s) => s.openedSchemas)
-  const openedWorkbooks = useModeler((s) => s.openedWorkbooks)
-  const opened = [...openedSchemas, ...openedWorkbooks]
   const { menu, open, close } = useContextMenu()
   const [closed, setClosed] = useState<Set<string>>(new Set())
   const panel = usePanelWidth("modeler-tree", 260, 180, 520)
@@ -82,20 +79,22 @@ export function Explorer() {
     { label: "Rename…", icon: <Pencil />, run: () => ask("Rename block", "Name", block, "Rename", (to) => run({ t: "renameBlock", sheet, block, to })) },
     { label: "Remove", icon: <Trash2 />, danger: true, run: () => run({ t: "removeBlock", sheet, block }) },
   ]
-  // A file opened from disk is only closed here; renaming, copying and deleting are for the workspace's own files.
-  const fileOps = (f: string): MenuItem[] =>
-    opened.includes(f)
-      ? [{ label: "Close", icon: <X />, run: () => m.closeOpened(f) }]
-      : [
-          { label: "Rename", icon: <Pencil />, run: () => ask("Rename file", "Name", stem(f), "Rename", (n) => void m.rename(f, n)) },
-          { label: "Duplicate", icon: <Copy />, run: () => void m.duplicate(f) },
-          { label: "Delete", icon: <Trash2 />, danger: true, run: () => void m.remove(f) },
-        ]
+  const fileOps = (f: string): MenuItem[] => [
+    { label: "Rename", icon: <Pencil />, run: () => ask("Rename file", "Name", stem(f), "Rename", (n) => void m.rename(f, n)) },
+    { label: "Duplicate", icon: <Copy />, run: () => void m.duplicate(f) },
+    { label: "Delete", icon: <Trash2 />, danger: true, run: () => void m.remove(f) },
+  ]
   const dataMenu = (f: string): MenuItem[] => fileOps(f)
-  const schemaMenu = (f: string): MenuItem[] => [{ label: "New empty workbook from this schema", icon: <FilePlus2 />, run: () => void m.dataFromSchema(f) }, "separator", ...fileOps(f)]
+  const schemaMenu = (f: string): MenuItem[] => [
+    { label: "New empty workbook from this schema", icon: <FilePlus2 />, run: () => void m.dataFromSchema(f) },
+    { label: "Export schema…", icon: <Download />, run: () => void m.exportSchema(f) },
+    "separator",
+    ...fileOps(f),
+  ]
 
-  const iconBtn = (label: string, icon: React.ReactNode, onClick: (e: React.MouseEvent) => void, disabled?: boolean) => (
-    <Button variant="ghost" size="icon" className="size-6" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+  const iconBtn = (label: string, icon: React.ReactNode, onClick: (e: React.MouseEvent) => void, disabled?: boolean, title = label) => (
+    // pointer events stay on when disabled, so that the tooltip can say why
+    <Button variant="ghost" size="icon" className="size-6 disabled:pointer-events-auto" aria-label={label} title={title} disabled={disabled} onClick={onClick}>
       {icon}
     </Button>
   )
@@ -125,7 +124,8 @@ export function Explorer() {
       <div className="flex items-center gap-1 px-3 py-1.5">
         <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
         {nav === "schema" && iconBtn("New schema", <FilePlus2 />, promptNewSchema)}
-        {nav === "schema" ? iconBtn("Open schema…", <FolderOpen />, () => void m.importFile("schema")) : iconBtn("Open workbook…", <FolderOpen />, () => void m.importFile("workbook"))}
+        {nav === "schema" ? iconBtn("Import schema…", <FolderOpen />, () => m.showImport("schema")) : iconBtn("Import workbook…", <FolderOpen />, () => m.showImport("workbook"))}
+        {nav === "data" && iconBtn("Import schema…", <FileCheck />, () => m.showImport("schema", true), !openWorkbook(), openWorkbook() ? "Import a schema to check the open workbook" : "Import or open a workbook first, then import a schema to check it")}
         {allFolded ? iconBtn("Expand all", <ChevronsUpDown />, toggleAll) : iconBtn("Collapse all", <ChevronsDownUp />, toggleAll)}
       </div>
       <div role="tree" aria-label="Explorer" className="flex-1 overflow-auto px-2 pb-2 pt-1">

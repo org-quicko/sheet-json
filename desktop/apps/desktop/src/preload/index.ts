@@ -1,19 +1,24 @@
 import { contextBridge, ipcRenderer } from "electron"
-import { CH, type SheetToolsApi } from "../shared"
+import { CH, type FileReply, type FileRequest, type SheetToolsApi } from "../shared"
 
 const api: SheetToolsApi = {
-  location: () => ipcRenderer.invoke(CH.location),
-  list: () => ipcRenderer.invoke(CH.list),
-  read: (name) => ipcRenderer.invoke(CH.read, name),
-  write: (name, text) => ipcRenderer.invoke(CH.write, name, text),
-  remove: (name) => ipcRenderer.invoke(CH.remove, name),
-  choose: () => ipcRenderer.invoke(CH.choose),
   openDialog: () => ipcRenderer.invoke(CH.openDialog),
-  openFiles: () => ipcRenderer.invoke(CH.openFiles),
-  saveDialog: (name, text) => ipcRenderer.invoke(CH.saveDialog, name, text),
   exportDialog: (name, text) => ipcRenderer.invoke(CH.exportDialog, name, text),
+  fetchText: (url) => ipcRenderer.invoke(CH.fetchText, url),
+  legacyFiles: () => ipcRenderer.invoke(CH.legacyFiles),
+  serveFiles(handler) {
+    ipcRenderer.removeAllListeners(CH.filesRequest)
+    ipcRenderer.on(CH.filesRequest, async (_e, req: FileRequest) => {
+      let reply: FileReply
+      try {
+        reply = { id: req.id, ok: true, value: await handler(req.op, req.args) }
+      } catch (e) {
+        reply = { id: req.id, ok: false, error: (e as Error).message }
+      }
+      ipcRenderer.send(CH.filesReply, reply)
+    })
+  },
   mcpStatus: () => ipcRenderer.invoke(CH.mcpStatus),
-  reveal: (name) => ipcRenderer.invoke(CH.reveal, name),
   setWindowTheme: (dark) => ipcRenderer.send(CH.windowTheme, !!dark),
   onChanged(cb) {
     const handler = () => cb()

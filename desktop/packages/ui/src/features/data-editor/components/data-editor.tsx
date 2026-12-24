@@ -3,7 +3,8 @@ import { useVirtualizer } from "@tanstack/react-virtual"
 import { AlertCircle, CheckCircle2, Plus, ChevronDown, ChevronsDown, ClipboardPaste, Copy, Eraser, List, Scissors, Table2 } from "lucide-react"
 import { FIELD_TYPES, inferWorkbookDef, type CellIssue, type FieldType } from "@sheet-tools/core"
 import { useStore, type Doc } from "#stores/workspace"
-import { blockDefOf, issueMap } from "#lib/workbook"
+import { useModeler } from "#stores/modeler"
+import { blockDefOf, issueMap, rulesOf } from "#lib/workbook"
 import { jumpToProblem } from "#lib/problems"
 import { cn } from "#lib/utils"
 import { Badge, Button, Kbd } from "#components/ui"
@@ -32,7 +33,7 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
   const sheet = data.sheets[sheetIdx]
   const blockIdx = Math.min(doc.sel.block, (sheet?.blocks.length ?? 1) - 1)
   const block = sheet?.blocks[blockIdx]
-  const bdef = block && sheet ? blockDefOf(doc.def, sheet.name, block.name) : undefined
+  const bdef = block && sheet ? blockDefOf(rulesOf(doc), sheet.name, block.name) : undefined
   const cols = useMemo(() => (block ? gridCols(block, bdef) : []), [block, bdef])
   // Without a schema the header shows the type inferred from the values.
   const inferred = useMemo(() => {
@@ -50,7 +51,8 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
   const maxC = allCols - 1
   const isList = block?.["@entity"] === "list"
   // A list opens pre-filled with the schema's keys (empty values), so there is only the values left to fill in.
-  const listSig = bdef?.kind === "list" ? bdef.items.map((i) => i.name).join("\u0000") : ""
+  // A workbook that is only checked against a schema keeps the keys it has.
+  const listSig = !doc.checkedBy && bdef?.kind === "list" ? bdef.items.map((i) => i.name).join("\u0000") : ""
   useEffect(() => {
     if (isList && listSig) populateListKeys(doc.file, doc.sel.sheet, doc.sel.block)
   }, [isList, listSig, doc.file, doc.sel.sheet, doc.sel.block, block])
@@ -231,15 +233,20 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
         {doc.standalone && <Badge>{isList ? "list" : "table"}</Badge>}
         <span className="text-muted-foreground">{isList ? `${nRows} ${nRows === 1 ? "item" : "items"}` : `${nRows} ${nRows === 1 ? "row" : "rows"}`}</span>
         <div className="flex-1" />
-        {!doc.standalone && (
+        {(!doc.standalone || doc.checkedBy) && (
           <>
             <Badge tone={issues.length ? "destructive" : "success"}>
               {issues.length ? <AlertCircle className="mr-1 size-3" /> : <CheckCircle2 className="mr-1 size-3" />}
-              {issues.length ? `${issues.length} ${issues.length === 1 ? "problem" : "problems"}` : "Matches its schema"}
+              {issues.length ? `${issues.length} ${issues.length === 1 ? "problem" : "problems"}` : doc.checkedBy ? "Matches the schema" : "Matches its schema"}
             </Badge>
             <Button onClick={() => jumpToProblem(1)} disabled={!issues.length}>
               <ChevronsDown /> Next problem <Kbd>F8</Kbd>
             </Button>
+            {doc.checkedBy && (
+              <Button variant="ghost" title={`Stop checking against ${doc.checkedBy.name}`} onClick={() => useModeler.getState().stopCheck()}>
+                Stop checking
+              </Button>
+            )}
           </>
         )}
       </div>
@@ -342,7 +349,11 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
                         ))}
                       </select>
                     ) : (
-                      !isList && col && (col.type ?? inferred[i]?.type) && <Kbd>{col.type ?? inferred[i]?.type}</Kbd>
+                      !isList && col && (col.type ?? inferred[i]?.type) && (
+                        <span title={doc.checkedBy && col.type ? `Type from ${doc.checkedBy.name}` : undefined}>
+                          <Kbd>{col.type ?? inferred[i]?.type}</Kbd>
+                        </span>
+                      )
                     )}
                   </>
                 )}
@@ -444,11 +455,12 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
                             ghost && "bg-surface/50",
                             inSel && "bg-accent/40",
                             isList && ci === 0 && !ghost && "bg-surface font-mono text-xs font-medium",
-                            err && "bg-destructive-soft text-destructive underline decoration-wavy decoration-1 underline-offset-4",
                             selected && "bg-accent shadow-[inset_0_0_0_2px_var(--ring)]",
                           )}
                           style={edge ? { boxShadow: edge } : undefined}
                         >
+                          {/* A problem is a small mark in the corner, so the data stays easy to read. The reason is the cell's title. */}
+                          {err && <span aria-hidden className="absolute right-0 top-0 border-l-[7px] border-t-[7px] border-l-transparent border-t-destructive/80" />}
                           {isEditing ? (
                             <input
                               autoFocus

@@ -1,0 +1,32 @@
+# GENERATED from desktop/packaging/homebrew/sheet-tools.rb.tmpl by desktop/packaging/render-cask.mjs.
+# Edit the template in org-quicko/sheet-json, not this file: publishing a desktop release overwrites it.
+cask "sheet-tools" do
+  arch arm: "arm64", intel: "x64"
+
+  version "{{version}}"
+  sha256 arm:   "{{sha256:arm64}}",
+         intel: "{{sha256:x64}}"
+
+  url "https://github.com/org-quicko/sheet-json/releases/download/v#{version}/Sheet-Tools-mac-#{arch}.dmg"
+  name "Sheet Tools"
+  desc "Editor for sheet-json schemas and data files"
+  homepage "https://github.com/org-quicko/sheet-json"
+
+  # The newest tag here can be a library release; the release workflow sets the version.
+  livecheck do
+    skip "Updated when a desktop release is published"
+  end
+
+  depends_on macos: :ventura
+
+  app "Sheet Tools.app"
+
+  # The workspace in ~/Documents/Sheet Tools holds the user's own files, so it is not listed.
+  zap trash: "~/Library/Application Support/Sheet Tools"
+
+  caveats <<~EOS
+    Sheet Tools is not notarized by Apple yet, so macOS blocks its first start.
+    Open the app once, then go to System Settings > Privacy & Security and click
+    Open Anyway.
+  EOS
+end
