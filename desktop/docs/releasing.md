@@ -29,14 +29,26 @@ Files are named `Sheet-Tools-<os>-<arch>.<ext>` with no version, so `https://git
 
 ## Auto-update
 
-A packaged app checks GitHub Releases at startup, downloads a newer version and offers to restart. It works for the Windows installer, macOS (needs a signed build) and the Linux AppImage. The portable exe and the deb are not updated automatically. Set `SHEET_TOOLS_NO_UPDATE=1` to turn it off.
+A packaged app checks GitHub Releases at startup, downloads a newer version and offers to restart. It works for the Windows installer, macOS (needs an Apple certificate) and the Linux AppImage. The portable exe and the deb are not updated automatically. Set `SHEET_TOOLS_NO_UPDATE=1` to turn it off.
 
 ## Code signing (optional)
 
-Builds are unsigned unless these repository secrets exist. Unsigned apps work, but Windows SmartScreen warns, and macOS only opens them after right-click, Open (and macOS auto-update will not apply).
+The certificates come from these repository secrets. Without the Windows one, the installers are unsigned and Windows SmartScreen warns.
 
 | Secret | Used for |
 | --- | --- |
 | `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` | Windows code-signing certificate (.pfx, as a file URL or base64) and its password |
 | `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD` | Apple "Developer ID Application" certificate (.p12, base64) and its password |
 | `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | macOS notarization |
+
+### macOS without a certificate
+
+When `MAC_CSC_LINK` is empty, the workflow signs the app ad-hoc with the hardened runtime off. A hardened ad-hoc app does not start, because macOS refuses to load Electron Framework.
+
+macOS still blocks the first start of a downloaded app. Try to open it once, then go to System Settings, Privacy & Security, and click **Open Anyway** ([Apple's steps](https://support.apple.com/en-us/102445)). Right-click, Open no longer does this on current macOS. macOS auto-update needs an Apple certificate.
+
+For a local build on a Mac without a certificate, pass the same options. A plain `dist` skips signing, and the app's signature is then broken:
+
+```sh
+pnpm --filter @sheet-tools/desktop dist -c.mac.identity=- -c.mac.hardenedRuntime=false
+```

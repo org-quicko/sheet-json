@@ -92,7 +92,8 @@ jobs:
             echo "args=-c.extraMetadata.version=${RELEASE_VERSION#desktop-v}" >> "$GITHUB_OUTPUT"
           fi
 
-      # Signing is optional. Without these secrets the installers are built unsigned (see desktop/docs/releasing.md).
+      # Certificates are optional. Without them the Windows installers are unsigned and the macOS app
+      # is signed ad-hoc (see desktop/docs/releasing.md).
       - name: Package installers
         working-directory: desktop/apps/desktop
         shell: bash
@@ -101,7 +102,13 @@ jobs:
           for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
             [ -n "${!v}" ] || unset "$v"
           done
-          pnpm exec electron-builder ${{ matrix.flags }} ${{ steps.version.outputs.args }} --publish ${{ env.IS_RELEASE == 'true' && 'always' || 'never' }}
+          # Without a certificate electron-builder skips signing, which leaves a broken signature that
+          # Apple silicon reports as a damaged app. A hardened ad-hoc app does not start, so that is off too.
+          sign_args=()
+          if [ "$RUNNER_OS" = "macOS" ] && [ -z "${CSC_LINK:-}" ]; then
+            sign_args=(-c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false)
+          fi
+          pnpm exec electron-builder ${{ matrix.flags }} ${{ steps.version.outputs.args }} "${sign_args[@]}" --publish ${{ env.IS_RELEASE == 'true' && 'always' || 'never' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ matrix.os == 'windows-latest' && secrets.WIN_CSC_LINK || matrix.os == 'macos-latest' && secrets.MAC_CSC_LINK || '' }}
