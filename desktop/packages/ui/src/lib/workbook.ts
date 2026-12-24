@@ -7,9 +7,15 @@ export function issueMap(issues: CellIssue[], sheet: string, block: string): Map
   return m
 }
 
-/** Problems with the data of a file, judged by the schema the file owns. */
-export function validateDoc(doc: { data?: WorkbookData; def?: WorkbookDef }): CellIssue[] {
-  return doc.data && doc.def ? validateWorkbook(doc.data, doc.def) : []
+type Checked = { data?: WorkbookData; def?: WorkbookDef; checkedBy?: { def: WorkbookDef } }
+
+/** The rules the data of a file must follow: the schema it is checked against, or else the schema the file owns. */
+export const rulesOf = (doc: Checked): WorkbookDef | undefined => doc.checkedBy?.def ?? doc.def
+
+/** Problems with the data of a file, judged by its rules. */
+export function validateDoc(doc: Checked): CellIssue[] {
+  const rules = rulesOf(doc)
+  return doc.data && rules ? validateWorkbook(doc.data, rules) : []
 }
 
 /** Whether a schema file stands alone: no data file owns it, so it opens as a new, empty data file. */

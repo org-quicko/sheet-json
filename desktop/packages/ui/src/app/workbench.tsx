@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { tinykeys } from "tinykeys"
 import { AlertTriangle, Copy, FileJson, FilePlus2, FileSpreadsheet, FolderOpen, Moon, PanelLeft, PanelRight, Pencil, Pin, Search, Sun, Trash2, X } from "lucide-react"
-import { toDataFileName } from "@sheet-tools/core"
-import { docTitle, isWorkspaceKey, useStore } from "#stores/workspace"
+import { toDataFileName, type CellIssue } from "@sheet-tools/core"
+import { docTitle, isWorkspaceKey, useStore, type Doc } from "#stores/workspace"
 import { usePlatform } from "#lib/platform"
 import { getCommands } from "./commands"
 import { isUnpairedSchema, validateDoc, workbookFiles } from "#lib/workbook"
@@ -376,6 +376,21 @@ function Toasts() {
   )
 }
 
+const NO_ISSUES: CellIssue[] = []
+
+/** The grid of a workbook. When it is checked against a schema, the cells that break its rules are marked and listed below. */
+function WorkbookGrid({ doc }: { doc: Doc }) {
+  const problems = useStore((s) => s.problems)
+  const { data, checkedBy } = doc
+  const issues = useMemo(() => (checkedBy ? validateDoc({ data, checkedBy }) : NO_ISSUES), [data, checkedBy])
+  return (
+    <>
+      <DataEditor doc={doc} issues={issues} />
+      {checkedBy && data && problems && <ProblemsPanel file={doc.file} data={data} issues={issues} schema={checkedBy.file} />}
+    </>
+  )
+}
+
 /** The start-up work, done once per page load even when React runs the effect twice (StrictMode). */
 let boot: Promise<void> | undefined
 async function start(links: Links) {
@@ -411,7 +426,7 @@ export function Workbench({ links = {} }: { links?: Links }) {
         <>
       <Titlebar />
       {modeler ? (
-        <ModelerView renderGrid={(doc) => <DataEditor doc={doc} issues={[]} />} />
+        <ModelerView renderGrid={(doc) => <WorkbookGrid doc={doc} />} />
       ) : (
       <div className="flex min-h-0 flex-1">
         {sidebar && <Sidebar />}

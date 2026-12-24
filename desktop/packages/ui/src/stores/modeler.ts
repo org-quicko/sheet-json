@@ -4,7 +4,7 @@
  */
 import { create } from "zustand"
 import { applyOp, createEmptyData, toDataFileName, toSchemaFileName, jsonSchemaToWorkbook, opError, parseWorkbookDataText, workbookToJsonSchemaText, type ModelOp, type WorkbookDef } from "@sheet-tools/core"
-import { docTitle, useStore } from "#stores/workspace"
+import { docTitle, useStore, type Doc } from "#stores/workspace"
 import { fileKind, stripExt, DATA_EXT, SCHEMA_EXT } from "#lib/utils"
 
 export interface Schema {
@@ -64,7 +64,7 @@ interface State {
   importFile(expect?: Kind): Promise<boolean>
   /** Download a schema or workbook from an http(s) address and import it. */
   importUrl(url: string, expect?: Kind, openKept?: boolean): Promise<boolean>
-  /** Import and open the files the app was started with. With both, the workbook is the one on screen. */
+  /** Import and open the files the app was started with. With both, the workbook is on screen, checked against the schema. */
   openLinks(links: Links): Promise<void>
   /** Save a copy of a schema outside the workspace. The open schema is exported as shown, with its unsaved changes. */
   exportSchema(file?: string): Promise<void>
@@ -97,6 +97,9 @@ const serialize = (def: WorkbookDef) => workbookToJsonSchemaText(def) + "\n"
 const clean = (name: string) => name.trim().replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "")
 /** Set once the person has closed the open schema, so the Explorer does not open another by itself. */
 let noAutoOpen = false
+/** Checks an open workbook against a schema from now on. */
+const setCheckedBy = (file: string, by: Doc["checkedBy"]) =>
+  useStore.setState((s) => (by && s.docs[file] ? { docs: { ...s.docs, [file]: { ...s.docs[file]!, checkedBy: { file: by.file, def: by.def } } } } : s))
 const stem = (file: string) => stripExt(stripExt(docTitle(file)))
 /** Asks for a file name, writes `text` to the workspace under it with `ext`, then calls `done` with the name. */
 function saveToWorkspace(suggested: string, ext: string, text: string, done: (name: string) => Promise<void>) {
@@ -235,6 +238,7 @@ export const useModeler = create<State>((set, get) => ({
     const same = exists && (await p.readFile(key)) === text
     const write = !same && (!exists || window.confirm(`${key} already exists in the workspace. Overwrite it?${openKept ? " Cancel opens the copy you have." : ""}`))
     if (!same && !write && !openKept) return false
+    const checkedBy = useStore.getState().docs[key]?.checkedBy
     if (write) {
       await p.writeFile(key, text)
       // An open copy shows the old content, so it is read again.
@@ -243,7 +247,10 @@ export const useModeler = create<State>((set, get) => ({
     }
     await get().refresh()
     if (kind === "schema") await get().openSchema(key)
-    else await get().openData(key, 0, 0)
+    else {
+      await get().openData(key, 0, 0)
+      setCheckedBy(key, checkedBy)
+    }
     if (write) toast(`Imported ${key}`)
     return true
   },
@@ -280,8 +287,8 @@ export const useModeler = create<State>((set, get) => ({
 
   async openLinks({ schema, data }) {
     try {
-      if (schema) await get().importUrl(schema, "schema", true)
-      if (data) await get().importUrl(data, "workbook", true)
+      const rules = schema && (await get().importUrl(schema, "schema", true)) ? get().schema : null
+      if (data && (await get().importUrl(data, "workbook", true)) && rules) setCheckedBy(get().dataFile!, rules)
     } catch (e) {
       toast(`Could not open the linked file: ${(e as Error).message}`, "error")
     }
@@ -313,9 +320,12 @@ export const useModeler = create<State>((set, get) => ({
       const doc = useStore.getState().docs[dataFile]
       if (!doc?.data) return
       saveToWorkspace(dataFile, DATA_EXT, JSON.stringify(doc.data, null, 2) + "\n", async (name) => {
+        // read now: the check can change while the name is asked for
+        const checkedBy = useStore.getState().docs[dataFile]?.checkedBy
         useStore.setState((s) => ({ docs: Object.fromEntries(Object.entries(s.docs).filter(([k]) => k !== dataFile)) }))
         await get().refresh()
         await get().openData(name, 0, 0)
+        setCheckedBy(name, checkedBy)
       })
     }
   },
@@ -332,6 +342,7 @@ export const useModeler = create<State>((set, get) => ({
       if (doc?.dirty && !window.confirm(`Discard your changes to ${docTitle(dataFile)} and reload the saved copy?`)) return
       useStore.setState((s) => ({ docs: Object.fromEntries(Object.entries(s.docs).filter(([k]) => k !== dataFile)) }))
       await get().openData(dataFile, 0, 0)
+      setCheckedBy(dataFile, doc?.checkedBy)
     }
   },
 
@@ -396,6 +407,7 @@ export const useModeler = create<State>((set, get) => ({
     if (!base || name === file) return
     if (useStore.getState().files.includes(name)) return toast(`${name} already exists`, "error")
     const p = platform()!
+    const checkedBy = useStore.getState().docs[file]?.checkedBy
     await get().saveAll()
     await p.writeFile(name, await p.readFile(file))
     await p.deleteFile(file)
@@ -408,7 +420,10 @@ export const useModeler = create<State>((set, get) => ({
     set((s) => ({ schema: s.schema?.file === file ? null : s.schema, dataFile: s.dataFile === file ? null : s.dataFile }))
     await get().refresh()
     if (ext === SCHEMA_EXT) await get().openSchema(name)
-    else await get().openData(name)
+    else {
+      await get().openData(name)
+      setCheckedBy(name, checkedBy)
+    }
   },
 
   async duplicate(file) {
@@ -450,3 +465,13 @@ export const useModeler = create<State>((set, get) => ({
     }
   },
 }))
+
+// A change to a schema shows at once in the workbooks that are checked against it.
+useModeler.subscribe(({ schema }, { schema: was }) => {
+  const recheck = (by: NonNullable<Doc["checkedBy"]>) => {
+    for (const d of Object.values(useStore.getState().docs)) if (d.checkedBy?.file === by.file && d.checkedBy.def !== by.def) setCheckedBy(d.file, by)
+  }
+  // Unsaved changes that are thrown away (close, Save as, Revert) leave the check too: it goes back to the saved file.
+  if (was?.dirty && schema?.file !== was.file) recheck({ file: was.file, def: jsonSchemaToWorkbook(JSON.parse(was.saved)) })
+  if (schema && schema.def !== was?.def) recheck(schema)
+})

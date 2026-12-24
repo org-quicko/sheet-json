@@ -18,7 +18,11 @@ const check = (name, got, want) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : `: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`}`)
 }
 
-const served = { "/crew.schema.json": crew, "/team.data.json": workbook("team", [["Asha", 31]]), "/api/export?id=7&v=2": workbook("from_api", [["Ben", 27]]), "/100%.data.json": workbook("percent", [["Chen", 45]]) }
+// 5000 bad cells, then a block that the schema does not define.
+const big = JSON.parse(workbook("crew", Array.from({ length: 5000 }, (_, i) => [`p${i}`, "x"])))
+big.sheets[0].blocks.push({ "@entity": "table", name: "cargo", header: ["a"], rows: [] })
+const huge = JSON.stringify(big)
+const served = { "/crew.schema.json": crew, "/team.data.json": workbook("team", [["Asha", 31]]), "/api/export?id=7&v=2": workbook("from_api", [["Ben", 27]]), "/bad.data.json": workbook("crew", [["Asha", 31], ["Ben", "old"], ["Chen", 2.5]]), "/huge.data.json": huge, "/100%.data.json": workbook("percent", [["Chen", 45]]) }
 const hits = {}
 const files = createServer((req, res) => {
   hits[req.url] = (hits[req.url] ?? 0) + 1
@@ -80,6 +84,66 @@ try {
   check("both: the workbook is on screen, from an address with its own query", await v.view(), { schema: [], data: true })
   await v.page.getByRole("button", { name: "Schemas", exact: true }).click()
   check("both: the schema is in the workspace", await v.listed("crew.schema.json"), 1)
+
+  // Both: the workbook is checked against the schema.
+  served["/crew.schema.json"] = crew
+  v = await visitor()
+  const marked = () => v.page.locator('[role=gridcell][aria-invalid="true"]').evaluateAll((cs) => cs.map((c) => [c.textContent, c.title]))
+  const listed = () => v.page.getByRole("list", { name: "Problems" }).getByRole("listitem").count()
+  const both = { schema_url: `${base}/crew.schema.json`, data_url: `${base}/bad.data.json` }
+  const wrong = [["old", "Expected integer, got string"], ["2.5", "Expected integer, got number"]]
+  await v.open(both)
+  if (process.env.SHOT) await v.page.screenshot({ path: process.env.SHOT })
+  check("both: the cells that break the schema are marked, with the reason", await marked(), wrong)
+  check("both: the Problems panel lists them and names the schema", [await listed(), await v.toast(/Checked against crew\.schema\.json/), await v.toast(/^2 problems$/)], [2, true, true])
+  await v.page.getByRole("listitem").nth(1).click()
+  check("a problem in the panel goes to its cell", await v.page.locator('[role=gridcell][aria-selected="true"]').textContent(), "2.5")
+  await v.page.getByRole("gridcell", { name: "old" }).dblclick()
+  await v.page.keyboard.press("ControlOrMeta+a")
+  await v.page.keyboard.type("40")
+  await v.page.keyboard.press("Enter")
+  check("a corrected cell is no longer marked", await marked(), wrong.slice(1))
+  v.answer = true
+  await v.page.getByRole("button", { name: "File", exact: true }).click()
+  await v.page.getByRole("menuitem", { name: /^Revert/ }).click()
+  await v.page.waitForTimeout(400)
+  check("after Revert, the workbook is still checked", await marked(), wrong)
+  await v.page.getByRole("button", { name: "Schemas", exact: true }).click()
+  await v.page.locator('[data-node="block:sheet_1/people"]').click()
+  await v.page.getByLabel("Type of age").selectOption("number")
+  await v.page.getByRole("button", { name: "Workbooks", exact: true }).click()
+  await v.page.locator('[data-node="file:bad.data.json"]').click()
+  check("a change to the schema shows in the workbook", await marked(), [["old", "Expected number, got string"]])
+  await v.page.getByRole("button", { name: "Schemas", exact: true }).click()
+  await v.page.locator('[data-node="schema:crew.schema.json"]').click()
+  await v.page.getByRole("button", { name: "File", exact: true }).click()
+  await v.page.getByRole("menuitem", { name: /^Close editor/ }).click()
+  await v.page.getByRole("button", { name: "Workbooks", exact: true }).click()
+  await v.page.locator('[data-node="file:bad.data.json"]').click()
+  check("a discarded change to the schema leaves the check", await marked(), wrong)
+
+  await v.page.getByRole("columnheader", { name: /^age/ }).click()
+  check("the type of a column cannot be changed, and says where it is from", [await v.page.getByRole("columnheader").locator("select").count(), await v.page.getByTitle("Type from crew.schema.json").allTextContents()], [0, ["string", "integer"]])
+
+  await v.page.getByRole("button", { name: "File", exact: true }).click()
+  await v.page.getByRole("menuitem", { name: /^Import…/ }).click()
+  const dialog = v.page.getByRole("dialog")
+  await dialog.getByRole("tab", { name: "Paste" }).click()
+  await dialog.getByLabel("JSON").fill(workbook("night_shift", [["Dev", "young"]]))
+  await dialog.getByLabel(/File name/).fill("bad")
+  await dialog.getByRole("button", { name: "Import", exact: true }).click()
+  await v.page.waitForTimeout(600)
+  check("an import over the workbook keeps the check", await marked(), [["young", "Expected integer, got string"]])
+
+  v = await visitor()
+  await v.open({ data_url: both.data_url })
+  check("data_url alone: nothing is checked", [await marked(), await v.toast(/Checked against/)], [[], false])
+  v = await visitor()
+  await v.open({ ...both, schema_url: `${base}/missing.schema.json` })
+  check("both, but the schema is not found: says so, and opens the workbook unchecked", [await v.toast(/answered 404/), (await v.view()).data, await marked()], [true, true, []])
+  v = await visitor()
+  await v.open({ ...both, data_url: `${base}/huge.data.json` })
+  check("5001 problems: the panel lists 500, the block problem first", [await listed(), await v.toast(/first 500 of 5001/), await v.page.getByRole("listitem").first().getByText("Not defined in the schema").count()], [500, true, 1])
 
   v = await visitor()
   await v.open({ data_url: `${base}/100%.data.json` })
