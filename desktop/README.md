@@ -48,7 +48,11 @@ The web app opens files from its address:
 https://<web app>/?data_url=https%3A%2F%2Fexample.com%2Freport.data.json
 ```
 
-The value is a full http(s) address. Encode it (`encodeURIComponent`), or an `&` or `#` in it cuts it off. Its server must let browsers read the file (CORS). With both parameters, both files are imported and the workbook is on screen, checked against the schema: each cell that breaks a rule is marked, with the reason when you point at it, and the Problems panel lists them all (`F8` goes to the next one). The check follows your edits to the workbook and to the schema, and lasts until you close the workbook or reload without the parameters. The file is copied into the workspace, as with **Import…**. If a different file with that name is there, the app asks before it overwrites it; Cancel opens the copy you have.
+The value is a full http(s) address. Encode it (`encodeURIComponent`), or an `&` or `#` in it cuts it off. Its server must let browsers read the file (CORS). With both parameters, both files are imported and the workbook is on screen, checked against the schema: each cell that breaks a rule is marked, with the reason when you point at it, and the Problems panel lists them all (`F8` goes to the next one). The check follows your edits to the workbook and to the schema, and lasts until you stop it, close the workbook or reload without the parameters. The file is copied into the workspace, as with **Import…**. If a different file with that name is there, the app asks before it overwrites it; Cancel opens the copy you have.
+
+## Check a workbook against a schema
+
+With a workbook on screen, run **Check against schema…** (File menu or command palette) and pick a schema of the workspace. The names do not have to agree. Cells that break the schema are marked and listed, as for a linked workbook. The workbook does not change. Run the command again to pick another schema, and **Stop checking** (above the grid, File menu or command palette) to end the check. The check is not saved: it lasts until you close the workbook or reload. It follows a schema that is changed, renamed or imported again, and ends if the schema is deleted, also when an MCP client does it.
 
 ## Keyboard
 

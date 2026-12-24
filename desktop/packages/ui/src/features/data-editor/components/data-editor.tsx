@@ -3,6 +3,7 @@ import { useVirtualizer } from "@tanstack/react-virtual"
 import { AlertCircle, CheckCircle2, Plus, ChevronDown, ChevronsDown, ClipboardPaste, Copy, Eraser, List, Scissors, Table2 } from "lucide-react"
 import { FIELD_TYPES, inferWorkbookDef, type CellIssue, type FieldType } from "@sheet-tools/core"
 import { useStore, type Doc } from "#stores/workspace"
+import { useModeler } from "#stores/modeler"
 import { blockDefOf, issueMap, rulesOf } from "#lib/workbook"
 import { jumpToProblem } from "#lib/problems"
 import { cn } from "#lib/utils"
@@ -236,11 +237,16 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
           <>
             <Badge tone={issues.length ? "destructive" : "success"}>
               {issues.length ? <AlertCircle className="mr-1 size-3" /> : <CheckCircle2 className="mr-1 size-3" />}
-              {issues.length ? `${issues.length} ${issues.length === 1 ? "problem" : "problems"}` : "Matches its schema"}
+              {issues.length ? `${issues.length} ${issues.length === 1 ? "problem" : "problems"}` : doc.checkedBy ? "Matches the schema" : "Matches its schema"}
             </Badge>
             <Button onClick={() => jumpToProblem(1)} disabled={!issues.length}>
               <ChevronsDown /> Next problem <Kbd>F8</Kbd>
             </Button>
+            {doc.checkedBy && (
+              <Button variant="ghost" title={`Stop checking against ${doc.checkedBy.file}`} onClick={() => useModeler.getState().stopCheck()}>
+                Stop checking
+              </Button>
+            )}
           </>
         )}
       </div>

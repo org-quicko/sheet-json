@@ -23,7 +23,7 @@ const problems = (file: string) => validateDoc(useStore.getState().docs[file]!).
 
 beforeEach(async () => {
   files.clear()
-  useStore.setState({ platform, docs: {}, toasts: [], prompt: null, active: null })
+  useStore.setState({ platform, files: [], docs: {}, toasts: [], prompt: null, active: null })
   useModeler.setState({ schema: null, sel: null, dataFile: null })
   await modeler().openLinks({ schema: "https://x.test/a.schema.json", data: "https://x.test/w.data.json" })
 })
@@ -35,5 +35,22 @@ describe("Save as of a checked workbook", () => {
     useStore.getState().prompt!.onSubmit("copy")
     await vi.waitFor(() => expect(modeler().dataFile).toBe("copy.data.json"))
     await vi.waitFor(() => expect(problems("copy.data.json")).toEqual(["Not defined in the schema"]))
+  })
+})
+
+describe("a change of the files under the app", () => {
+  it("leaves the open schema and the check as they were when the new text is not a schema", async () => {
+    await modeler().openSchema("a.schema.json")
+    modeler().edit({ t: "renameSheet", sheet: "s", to: "s2" }) // not saved
+    files.set("a.schema.json", dataText)
+    await modeler().syncWorkspace()
+    expect(useStore.getState().toasts.map((t) => t.message).join()).toContain("Could not read a.schema.json")
+
+    // Dropping the changes goes back to the last schema that could be read.
+    vi.stubGlobal("window", { confirm: () => true })
+    modeler().closeEditor()
+    vi.unstubAllGlobals()
+    expect(modeler().schema).toBeNull()
+    expect(problems("w.data.json")).toEqual(["Expected integer, got string"])
   })
 })

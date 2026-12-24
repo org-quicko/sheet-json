@@ -14,7 +14,7 @@ import { MenuBar } from "./menu-bar"
 import { initZoom } from "#lib/zoom"
 import { ShortcutsDialog } from "./shortcuts-dialog"
 import { PromptDialog } from "#components/prompt-dialog"
-import { ImportDialog } from "#features/modeler"
+import { CheckDialog, ImportDialog } from "#features/modeler"
 import { StructurePanel } from "#features/structure"
 import { DataEditor } from "#features/data-editor"
 import { ProblemsPanel } from "#features/problems"
@@ -395,6 +395,7 @@ function WorkbookGrid({ doc }: { doc: Doc }) {
 let boot: Promise<void> | undefined
 async function start(links: Links) {
   await useModeler.getState().refresh()
+  useStore.getState().platform?.onWorkspaceChanged?.(() => void useModeler.getState().syncWorkspace())
   await useModeler.getState().openLinks(links)
   useWelcome.getState().showAtStart()
 }
@@ -452,6 +453,7 @@ export function Workbench({ links = {} }: { links?: Links }) {
       <ShortcutsDialog />
       <PromptDialog />
       <ImportDialog />
+      <CheckDialog />
       <Toasts />
     </div>
   )

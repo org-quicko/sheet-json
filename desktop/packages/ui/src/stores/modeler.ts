@@ -46,6 +46,8 @@ interface State {
 
   setActive(on: boolean): void
   refresh(): Promise<void>
+  /** The files changed under the app (MCP): bring the lists and the checks up to date, and open nothing. */
+  syncWorkspace(): Promise<void>
   openSchema(file: string, sheet?: string, block?: string): Promise<void>
   openData(file: string, sheet?: number, block?: number): Promise<void>
   newSchema(name: string): Promise<void>
@@ -53,6 +55,14 @@ interface State {
   importing: { expect?: Kind } | null
   showImport(expect?: Kind): void
   hideImport(): void
+  /** Whether the "Check against schema" dialog is open. */
+  checking: boolean
+  showCheck(): void
+  hideCheck(): void
+  /** Check the open workbook against a schema of the workspace. A schema that cannot be read leaves the check as it is. */
+  checkAgainst(schemaFile: string): Promise<void>
+  /** Stop checking the open workbook. */
+  stopCheck(): void
   /**
    * Work out whether `text` is a schema or a workbook, check that it can be read, copy it into the workspace and open it.
    * `name` is a file name or the last part of a URL; when it is empty, the name comes from the content. Returns false when
@@ -100,6 +110,22 @@ let noAutoOpen = false
 /** Checks an open workbook against a schema from now on. */
 const setCheckedBy = (file: string, by: Doc["checkedBy"]) =>
   useStore.setState((s) => (by && s.docs[file] ? { docs: { ...s.docs, [file]: { ...s.docs[file]!, checkedBy: { file: by.file, def: by.def } } } } : s))
+/** Ends the check of an open workbook. */
+const unsetCheckedBy = (file: string) =>
+  useStore.setState((s) => (s.docs[file] ? { docs: { ...s.docs, [file]: { ...s.docs[file]!, checkedBy: undefined } } } : s))
+/** A check names its schema file: when that file is gone, the check ends. */
+function endLostChecks(schemas: string[]) {
+  for (const d of Object.values(useStore.getState().docs)) {
+    if (!d.checkedBy || schemas.includes(d.checkedBy.file)) continue
+    unsetCheckedBy(d.file)
+    toast(`Stopped checking ${docTitle(d.file)}: ${d.checkedBy.file} is no longer in the workspace`)
+  }
+}
+/** The rules of a schema file as the person sees them: the open one may have changes that are not saved yet. */
+async function shownDef(file: string): Promise<WorkbookDef> {
+  const open = useModeler.getState().schema
+  return open?.file === file ? open.def : jsonSchemaToWorkbook(JSON.parse(await platform()!.readFile(file)))
+}
 const stem = (file: string) => stripExt(stripExt(docTitle(file)))
 /** Asks for a file name, writes `text` to the workspace under it with `ext`, then calls `done` with the name. */
 function saveToWorkspace(suggested: string, ext: string, text: string, done: (name: string) => Promise<void>) {
@@ -168,9 +194,42 @@ export const useModeler = create<State>((set, get) => ({
     const schemas = files.filter((f) => fileKind(f) === "schema")
     const workbooks = files.filter((f) => fileKind(f) === "data")
     set({ schemas, workbooks, dataFile: get().dataFile && workbooks.includes(get().dataFile!) ? get().dataFile : null })
+    endLostChecks(schemas)
     const { schema } = get()
     if (schema && !schemas.includes(schema.file)) set({ schema: null, sel: null })
     if (!get().schema && schemas[0] && !noAutoOpen) await get().openSchema(schemas[0])
+  },
+
+  async syncWorkspace() {
+    await useStore.getState().refreshFiles()
+    const files = useStore.getState().files
+    const schemas = files.filter((f) => fileKind(f) === "schema")
+    set({ schemas, workbooks: files.filter((f) => fileKind(f) === "data") })
+    endLostChecks(schemas)
+    // Read the schemas in use again: the checked ones, and the open one, which a check takes as it is on screen.
+    const inUse = new Set([get().schema?.file, ...Object.values(useStore.getState().docs).map((d) => d.checkedBy?.file)])
+    for (const file of schemas.filter((f) => inUse.has(f))) {
+      try {
+        const text = await platform()!.readFile(file)
+        const { schema, sel } = get()
+        if (schema?.file !== file) {
+          const def = jsonSchemaToWorkbook(JSON.parse(text))
+          for (const d of Object.values(useStore.getState().docs)) if (d.checkedBy?.file === file) setCheckedBy(d.file, { file, def })
+        } else if (text !== schema.saved) {
+          // read before anything changes: a later close reads `saved`, so only a schema may go there
+          const def = jsonSchemaToWorkbook(JSON.parse(text))
+          // Unsaved changes stay on screen. Dropping them later goes back to the new file.
+          if (schema.dirty) set({ schema: { ...schema, saved: text } })
+          else {
+            const sheet = def.sheets.find((s) => s.name === sel?.sheet)
+            const kept = sel && sheet && (sel.block === null || sheet.blocks.some((b) => b.name === sel.block))
+            set({ schema: { file, def, saved: text, dirty: false }, sel: kept ? sel : null })
+          }
+        }
+      } catch (e) {
+        toast(`Could not read ${file}: ${(e as Error).message}`, "error")
+      }
+    }
   },
 
   async openSchema(file, sheet, block) {
@@ -214,6 +273,25 @@ export const useModeler = create<State>((set, get) => ({
   importing: null,
   showImport: (expect) => set({ importing: { expect } }),
   hideImport: () => set({ importing: null }),
+
+  checking: false,
+  showCheck: () => set({ checking: true }),
+  hideCheck: () => set({ checking: false }),
+
+  async checkAgainst(schemaFile) {
+    const { dataFile } = get()
+    if (!dataFile) return
+    try {
+      setCheckedBy(dataFile, { file: schemaFile, def: await shownDef(schemaFile) })
+    } catch (e) {
+      toast(`Could not read ${schemaFile}: ${(e as Error).message}`, "error")
+    }
+  },
+
+  stopCheck() {
+    const { dataFile } = get()
+    if (dataFile) unsetCheckedBy(dataFile)
+  },
 
   async importText(name, text, expect, openKept = false) {
     const p = platform()!
@@ -362,9 +440,7 @@ export const useModeler = create<State>((set, get) => ({
 
   async dataFromSchema(schemaFile) {
     try {
-      // the open schema may have changes that are not saved yet: the copy follows what is on screen
-      const open = get().schema
-      const def = open?.file === schemaFile ? open.def : jsonSchemaToWorkbook(JSON.parse(await platform()!.readFile(schemaFile)))
+      const def = await shownDef(schemaFile)
       const text = JSON.stringify(createEmptyData(def), null, 2) + "\n"
       const p = platform()!
       const file = freeName(stem(schemaFile), DATA_EXT)
@@ -418,6 +494,8 @@ export const useModeler = create<State>((set, get) => ({
       return { docs }
     })
     set((s) => ({ schema: s.schema?.file === file ? null : s.schema, dataFile: s.dataFile === file ? null : s.dataFile }))
+    // a check follows its schema to the new name
+    for (const d of Object.values(useStore.getState().docs)) if (d.checkedBy?.file === file) setCheckedBy(d.file, { file: name, def: d.checkedBy.def })
     await get().refresh()
     if (ext === SCHEMA_EXT) await get().openSchema(name)
     else {
