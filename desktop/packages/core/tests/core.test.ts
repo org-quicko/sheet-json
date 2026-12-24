@@ -258,3 +258,25 @@ describe("data-first sync", () => {
     })
   })
 })
+
+describe("a table whose header differs from the schema", () => {
+  const def: WorkbookDef = {
+    name: "w",
+    sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [{ name: "name", type: "string", required: true }, { name: "age", type: "integer" }] }] }],
+  }
+  const issues = (header: string[], rows: any[][]) =>
+    validateWorkbook({ "@entity": "workbook", name: "w", sheets: [{ "@entity": "sheet", name: "s", blocks: [{ "@entity": "table", name: "t", header, rows }] }] }, def)
+  const cells = (found: ReturnType<typeof issues>) => found.filter((i) => i.row >= 0).map((i) => [i.row, i.col, i.field])
+
+  it("judges each cell by the column with its header's name, and still reports the header", () => {
+    const found = issues(["age", "name"], [[31, "Asha"], ["old", "Ben"], [45, null]])
+    expect(cells(found)).toEqual([[1, 0, "age"], [2, 1, "name"]])
+    expect(found.filter((i) => i.row < 0)).toHaveLength(1)
+  })
+
+  it("has no rule for a column that the schema does not have", () => {
+    const found = issues(["nick", "age"], [[null, "old"]])
+    expect(cells(found)).toEqual([[0, 1, "age"]])
+    expect(found.filter((i) => i.row < 0)).toHaveLength(1)
+  })
+})
