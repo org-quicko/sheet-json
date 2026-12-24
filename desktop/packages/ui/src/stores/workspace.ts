@@ -46,8 +46,8 @@ export interface Doc {
   standalone?: boolean
   data?: WorkbookData
   def?: WorkbookDef
-  /** The schema file a standalone workbook is checked against, and its content. Unset: the workbook is not checked. */
-  checkedBy?: { file: string; def: WorkbookDef }
+  /** The imported schema a standalone workbook is checked against. Held in memory only. Unset: the workbook is not checked. */
+  checkedBy?: { name: string; def: WorkbookDef }
   error?: string
   dirty: boolean
   /** Text last read from or written to the workspace; lets reloads skip our own writes. */

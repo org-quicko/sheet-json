@@ -1,5 +1,4 @@
 export { ModelerView } from "./components/modeler-view"
 export { ModelerStatus } from "./components/modeler-status"
 export { ImportDialog } from "./components/import-dialog"
-export { CheckDialog } from "./components/check-dialog"
 export { promptNewSchema } from "./lib/schema-actions"

@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { Download, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FilePlus2, FileJson, FileSpreadsheet, FolderOpen, List, Pencil, Table2, Trash2 } from "lucide-react"
-import { useModeler } from "#stores/modeler"
+import { Download, ChevronDown, FileCheck, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FilePlus2, FileJson, FileSpreadsheet, FolderOpen, List, Pencil, Table2, Trash2 } from "lucide-react"
+import { useModeler, openWorkbook } from "#stores/modeler"
 import { docTitle, useStore } from "#stores/workspace"
 import { cn, stripExt } from "#lib/utils"
 import { Button } from "#components/ui"
@@ -92,8 +92,9 @@ export function Explorer() {
     ...fileOps(f),
   ]
 
-  const iconBtn = (label: string, icon: React.ReactNode, onClick: (e: React.MouseEvent) => void, disabled?: boolean) => (
-    <Button variant="ghost" size="icon" className="size-6" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+  const iconBtn = (label: string, icon: React.ReactNode, onClick: (e: React.MouseEvent) => void, disabled?: boolean, title = label) => (
+    // pointer events stay on when disabled, so that the tooltip can say why
+    <Button variant="ghost" size="icon" className="size-6 disabled:pointer-events-auto" aria-label={label} title={title} disabled={disabled} onClick={onClick}>
       {icon}
     </Button>
   )
@@ -124,6 +125,7 @@ export function Explorer() {
         <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
         {nav === "schema" && iconBtn("New schema", <FilePlus2 />, promptNewSchema)}
         {nav === "schema" ? iconBtn("Import schema…", <FolderOpen />, () => m.showImport("schema")) : iconBtn("Import workbook…", <FolderOpen />, () => m.showImport("workbook"))}
+        {nav === "data" && iconBtn("Import schema…", <FileCheck />, () => m.showImport("schema", true), !openWorkbook(), openWorkbook() ? "Import a schema to check the open workbook" : "Import or open a workbook first, then import a schema to check it")}
         {allFolded ? iconBtn("Expand all", <ChevronsUpDown />, toggleAll) : iconBtn("Collapse all", <ChevronsDownUp />, toggleAll)}
       </div>
       <div role="tree" aria-label="Explorer" className="flex-1 overflow-auto px-2 pb-2 pt-1">

@@ -9,7 +9,7 @@ const table = (name: string, rows: (string | number)[][]) => ({ "@entity": "tabl
 /** The schema does not define "cargo": a problem about the whole block, with no cell. */
 function open(people: (string | number)[][]) {
   const data: WorkbookData = { "@entity": "workbook", name: "w", sheets: [{ "@entity": "sheet", name: "s", blocks: [table("people", people), table("cargo", [[1]])] }] }
-  const doc: Doc = { file: "f", standalone: true, data, def, checkedBy: { file: "w.schema.json", def }, dirty: false, saved: "", schemaSaved: "", sel: { sheet: 0, block: 0, field: 0, r: 0, c: 0 }, past: [], future: [] }
+  const doc: Doc = { file: "f", standalone: true, data, def, checkedBy: { name: "w.schema.json", def }, dirty: false, saved: "", schemaSaved: "", sel: { sheet: 0, block: 0, field: 0, r: 0, c: 0 }, past: [], future: [] }
   useStore.setState({ docs: { f: doc }, active: "f" })
 }
 const go = (dir: 1 | -1) => {

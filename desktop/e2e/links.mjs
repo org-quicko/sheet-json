@@ -83,7 +83,7 @@ try {
   await v.open({ schema_url: `${base}/crew.schema.json`, data_url: `${base}/api/export?id=7&v=2` })
   check("both: the workbook is on screen, from an address with its own query", await v.view(), { schema: [], data: true })
   await v.page.getByRole("button", { name: "Schemas", exact: true }).click()
-  check("both: the schema is in the workspace", await v.listed("crew.schema.json"), 1)
+  check("both: the schema is not in the Schemas list", await v.listed("crew.schema.json"), 0)
 
   // Both: the workbook is checked against the schema.
   served["/crew.schema.json"] = crew
@@ -108,20 +108,6 @@ try {
   await v.page.getByRole("menuitem", { name: /^Revert/ }).click()
   await v.page.waitForTimeout(400)
   check("after Revert, the workbook is still checked", await marked(), wrong)
-  await v.page.getByRole("button", { name: "Schemas", exact: true }).click()
-  await v.page.locator('[data-node="block:sheet_1/people"]').click()
-  await v.page.getByLabel("Type of age").selectOption("number")
-  await v.page.getByRole("button", { name: "Workbooks", exact: true }).click()
-  await v.page.locator('[data-node="file:bad.data.json"]').click()
-  check("a change to the schema shows in the workbook", await marked(), [["old", "Expected number, got string"]])
-  await v.page.getByRole("button", { name: "Schemas", exact: true }).click()
-  await v.page.locator('[data-node="schema:crew.schema.json"]').click()
-  await v.page.getByRole("button", { name: "File", exact: true }).click()
-  await v.page.getByRole("menuitem", { name: /^Close editor/ }).click()
-  await v.page.getByRole("button", { name: "Workbooks", exact: true }).click()
-  await v.page.locator('[data-node="file:bad.data.json"]').click()
-  check("a discarded change to the schema leaves the check", await marked(), wrong)
-
   await v.page.getByRole("columnheader", { name: /^age/ }).click()
   check("the type of a column cannot be changed, and says where it is from", [await v.page.getByRole("columnheader").locator("select").count(), await v.page.getByTitle("Type from crew.schema.json").allTextContents()], [0, ["string", "integer"]])
 
@@ -135,6 +121,11 @@ try {
   await v.page.waitForTimeout(600)
   check("an import over the workbook keeps the check", await marked(), [["young", "Expected integer, got string"]])
 
+  v = await visitor()
+  await v.open({ ...both, data_url: `${base}/missing.data.json` })
+  await v.page.getByRole("button", { name: /Skip for now/ }).click() // nothing was imported
+  await v.page.getByRole("button", { name: "Schemas", exact: true }).click()
+  check("both, but the workbook is not found: says so, and the schema is not in the Schemas list", [await v.toast(/answered 404/), await v.listed("crew.schema.json")], [true, 0])
   v = await visitor()
   await v.open({ data_url: both.data_url })
   check("data_url alone: nothing is checked", [await marked(), await v.toast(/Checked against/)], [[], false])

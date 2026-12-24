@@ -14,7 +14,7 @@ import { MenuBar } from "./menu-bar"
 import { initZoom } from "#lib/zoom"
 import { ShortcutsDialog } from "./shortcuts-dialog"
 import { PromptDialog } from "#components/prompt-dialog"
-import { CheckDialog, ImportDialog } from "#features/modeler"
+import { ImportDialog } from "#features/modeler"
 import { StructurePanel } from "#features/structure"
 import { DataEditor } from "#features/data-editor"
 import { ProblemsPanel } from "#features/problems"
@@ -386,7 +386,7 @@ function WorkbookGrid({ doc }: { doc: Doc }) {
   return (
     <>
       <DataEditor doc={doc} issues={issues} />
-      {checkedBy && data && problems && <ProblemsPanel file={doc.file} data={data} issues={issues} schema={checkedBy.file} />}
+      {checkedBy && data && problems && <ProblemsPanel file={doc.file} data={data} issues={issues} schema={checkedBy.name} />}
     </>
   )
 }
@@ -453,7 +453,6 @@ export function Workbench({ links = {} }: { links?: Links }) {
       <ShortcutsDialog />
       <PromptDialog />
       <ImportDialog />
-      <CheckDialog />
       <Toasts />
     </div>
   )

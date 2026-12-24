@@ -243,7 +243,7 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
               <ChevronsDown /> Next problem <Kbd>F8</Kbd>
             </Button>
             {doc.checkedBy && (
-              <Button variant="ghost" title={`Stop checking against ${doc.checkedBy.file}`} onClick={() => useModeler.getState().stopCheck()}>
+              <Button variant="ghost" title={`Stop checking against ${doc.checkedBy.name}`} onClick={() => useModeler.getState().stopCheck()}>
                 Stop checking
               </Button>
             )}
@@ -350,7 +350,7 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
                       </select>
                     ) : (
                       !isList && col && (col.type ?? inferred[i]?.type) && (
-                        <span title={doc.checkedBy && col.type ? `Type from ${doc.checkedBy.file}` : undefined}>
+                        <span title={doc.checkedBy && col.type ? `Type from ${doc.checkedBy.name}` : undefined}>
                           <Kbd>{col.type ?? inferred[i]?.type}</Kbd>
                         </span>
                       )

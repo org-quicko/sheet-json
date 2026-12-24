@@ -1,5 +1,5 @@
 import { useStore } from "#stores/workspace"
-import { useModeler } from "#stores/modeler"
+import { openWorkbook, useModeler } from "#stores/modeler"
 import { stripExt } from "#lib/utils"
 import { activeDoc } from "#stores/workspace"
 import { jumpToProblem } from "#lib/problems"
@@ -32,12 +32,6 @@ function commitThen(fn: () => void | Promise<void>) {
   return new Promise<void>((resolve) => setTimeout(() => resolve(fn()), 0))
 }
 const isData = () => !!activeDoc()?.data
-/** The workbook on screen in the workbench. */
-function shownWorkbook() {
-  const { active, view, dataFile } = useModeler.getState()
-  const doc = active && view === "data" && dataFile ? st().docs[dataFile] : undefined
-  return doc?.data ? doc : undefined
-}
 
 export function getCommands(): Command[] {
   return [
@@ -62,8 +56,8 @@ export function getCommands(): Command[] {
       enabled: () => (useModeler.getState().active ? !!useModeler.getState().schema : isData()),
       run: () => (useModeler.getState().active ? useModeler.getState().exportSchema() : st().exportSchema(st().active!)),
     },
-    { id: "file.check-schema", group: "File", label: "Check against schema…", enabled: () => !!shownWorkbook(), run: () => useModeler.getState().showCheck() },
-    { id: "file.uncheck-schema", group: "File", label: "Stop checking against schema", enabled: () => !!shownWorkbook()?.checkedBy, run: () => useModeler.getState().stopCheck() },
+    { id: "file.check-schema", group: "File", label: "Check against schema…", enabled: () => !!openWorkbook(), run: () => useModeler.getState().showImport("schema", true) },
+    { id: "file.uncheck-schema", group: "File", label: "Stop checking against schema", enabled: () => !!openWorkbook()?.checkedBy, run: () => useModeler.getState().stopCheck() },
     { id: "file.import", group: "File", label: "Import from file, pasted text or URL…", enabled: () => useModeler.getState().active, run: () => useModeler.getState().showImport() },
     { id: "file.open", group: "File", label: "Open file…", keys: "$mod+o", inInput: true, run: () => (useModeler.getState().active ? void useModeler.getState().importFile() : st().openFromDisk()) },
     { id: "file.save", group: "File", label: "Save", keys: "$mod+s", inInput: true, enabled: () => useModeler.getState().active || !!activeDoc(), run: () => commitThen(() => (useModeler.getState().active ? useModeler.getState().saveAll() : st().save())) },

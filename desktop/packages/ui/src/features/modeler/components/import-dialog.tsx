@@ -12,7 +12,7 @@ const SOURCES: { id: Source; label: string; icon: React.ReactNode }[] = [
   { id: "url", label: "URL", icon: <Link /> },
 ]
 
-/** Import a schema or workbook into the workspace: from a file on disk, from pasted text, or from a web address. */
+/** Import a schema or workbook: from a file on disk, from pasted text, or from a web address. */
 export function ImportDialog() {
   const importing = useModeler((s) => s.importing)
   const [source, setSource] = useState<Source>("file")
@@ -31,6 +31,17 @@ export function ImportDialog() {
   const m = useModeler.getState()
   const expect = importing?.expect
   const what = expect ?? "schema or workbook"
+  const to = importing?.to
+  // a schema for a check is not kept, so the dialog says so before the import
+  const check = to && to !== "schemas" ? to : undefined
+  const title = expect === "schema" && check ? "Check against schema" : `Import ${expect ?? ""}`
+  const effect = !check
+    ? `A copy of the ${what} goes into the workspace and opens.`
+    : expect === "schema"
+      ? "Cells that break the schema are marked. The workbook does not change, and the schema does not go into the workspace."
+      : check.check
+        ? "A workbook goes into the workspace and opens. A schema only checks the open workbook and does not go into the workspace."
+        : "A workbook goes into the workspace and opens. To check a workbook against a schema, open the workbook first."
   const run = async (fn: () => Promise<boolean>) => {
     setBusy(true)
     try {
@@ -45,8 +56,8 @@ export function ImportDialog() {
       {importing && (
         <DialogContent className="max-w-lg">
           <div className="flex flex-col gap-3 p-5">
-            <DialogTitle className="text-sm font-semibold">Import {expect ?? ""}</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">A copy of the {what} goes into the workspace and opens.</DialogDescription>
+            <DialogTitle className="text-sm font-semibold">{title}</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">{effect}</DialogDescription>
             <div role="tablist" aria-label="Import from" className="flex gap-1 border-b border-border">
               {SOURCES.map((s) => (
                 <button
@@ -66,7 +77,7 @@ export function ImportDialog() {
             {source === "file" && (
               <div className="flex flex-col items-start gap-3 py-2">
                 <p className="text-xs text-muted-foreground">Choose a .json file on this computer.</p>
-                <Button variant="default" disabled={busy} onClick={() => void run(() => m.importFile(expect))}>
+                <Button variant="default" disabled={busy} onClick={() => void run(() => m.importFile({ expect, to }))}>
                   <FolderOpen /> Choose file…
                 </Button>
               </div>
@@ -77,7 +88,7 @@ export function ImportDialog() {
                 className="flex flex-col gap-3"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  if (text.trim()) void run(() => m.importText(name.trim(), text, expect))
+                  if (text.trim()) void run(() => m.importText(name.trim(), text, { expect, to }))
                 }}
               >
                 <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
@@ -108,7 +119,7 @@ export function ImportDialog() {
                 className="flex flex-col gap-3"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  if (url.trim()) void run(() => m.importUrl(url, expect))
+                  if (url.trim()) void run(() => m.importUrl(url, { expect, to }))
                 }}
               >
                 <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">

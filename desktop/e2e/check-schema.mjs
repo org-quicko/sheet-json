@@ -1,4 +1,4 @@
-// End-to-end check of "Check against schema…": an open workbook is checked against any schema of the workspace.
+// End-to-end check of "Check against schema…": an open workbook is checked against a schema that is imported for it.
 //   node e2e/check-schema.mjs web       starts the Vite dev server and drives it in Chromium (set CHROMIUM_PATH to use an installed one)
 //   node e2e/check-schema.mjs desktop   builds the Electron app and drives the real window (needs a display, e.g. xvfb-run)
 import { chromium, _electron } from "playwright"
@@ -64,105 +64,86 @@ try {
     await page.locator(`[data-node="${id}"]`).click({ button })
     await settle()
   }
-  const paste = async (name, text) => {
-    await menu(/^Import…/)
+  /** In the open Import dialog: give `text` as pasted JSON. */
+  const give = async (name, text) => {
     await dialog().getByRole("tab", { name: "Paste" }).click()
     await dialog().getByLabel("JSON").fill(text)
     await dialog().getByLabel(/File name/).fill(name)
     await dialog().getByRole("button", { name: "Import", exact: true }).click()
     await settle()
   }
-  const checkAgainst = async (schema) => {
+  const paste = async (name, text) => {
+    await menu(/^Import…/)
+    await give(name, text)
+  }
+  const checkAgainst = async (name, text) => {
     await menu(/^Check against schema…/)
-    await dialog().getByLabel("Schema").selectOption(schema)
-    await dialog().getByRole("button", { name: "Check", exact: true }).click()
-    await settle()
+    await give(name, text)
   }
   const marked = () => page.locator('[role=gridcell][aria-invalid="true"]').allTextContents()
   const listed = () => page.getByRole("list", { name: "Problems" }).getByRole("listitem").count()
   const panel = () => page.getByRole("list", { name: "Problems" }).count()
   const said = async (re) => (await page.getByText(re).count()) > 0
-  /** The workspace files in IndexedDB: the text of one, or its new text. */
-  const file = (name, text) =>
+  /** The workspace files in IndexedDB: the names, or the text of one. */
+  const stored = (name) =>
     page.evaluate(
-      ([name, text]) =>
+      (name) =>
         new Promise((resolve) => {
           const open = indexedDB.open("sheet-tools-web", 1)
           open.onsuccess = () => {
-            const s = open.result.transaction("files", "readwrite").objectStore("files")
-            const req = text === undefined ? s.get(name) : s.put(text, name)
+            const s = open.result.transaction("files").objectStore("files")
+            const req = name ? s.get(name) : s.getAllKeys()
             req.onsuccess = () => resolve(req.result)
           }
         }),
-      [name, text],
+      name,
     )
+  const schemaList = async () => {
+    await rail("Schemas")
+    return page.locator('[data-node^="schema:"]').evaluateAll((ns) => ns.map((n) => n.dataset.node))
+  }
+  /** The button beside Import workbook…, at the top of the Workbooks list. */
+  const button = () => page.getByRole("complementary", { name: "Explorer" }).getByRole("button", { name: "Import schema…" })
 
   // A new workspace shows the Welcome screen, which can take a moment to appear.
   await page.getByRole("button", { name: /Skip for now/ }).click()
 
+  await rail("Workbooks")
+  check("no workbook open: Import schema… is disabled and says why", [await button().isDisabled(), await button().getAttribute("title")], [true, "Import or open a workbook first, then import a schema to check it"])
+  check("the tooltip of the disabled button can be shown", await button().evaluate((b) => getComputedStyle(b).pointerEvents), "auto")
+
+  // The Schemas part has a schema, saved and open. It has the same file name as the one imported for the check later.
+  await rail("Schemas")
+  await paste("rules", loose)
   await paste("roster", team)
-  await menu(/^Check against schema…/)
-  check("no schema in the workspace: the dialog says what to do", [await dialog().getByText(/Import a schema/).count(), await dialog().getByRole("button", { name: "Import schema…" }).count()], [1, 1])
-  await page.keyboard.press("Escape")
-
-  await paste("rules", crew)
   await node("file:roster.data.json")
-  check("before the check: no marks", [await marked(), await panel()], [[], 0])
-  const before = await file("roster.data.json")
+  check("a schema of the Schemas part does not check the workbook", [await marked(), await panel(), await button().isEnabled()], [[], 0, true])
+  check("the button says what the schema is for", await button().getAttribute("title"), "Import a schema to check the open workbook")
+  const before = await stored("roster.data.json")
 
-  // Keyboard only: the command palette, then Enter in the dialog.
+  // Keyboard only: the command palette opens the Import dialog for the check.
   await page.keyboard.press("ControlOrMeta+Shift+p")
   await page.getByPlaceholder(/command/i).fill("Check against")
   await page.keyboard.press("Enter")
-  await dialog().getByLabel("Schema").waitFor()
-  await page.keyboard.press("Enter")
-  await settle()
-  check("applied: the bad cell is marked and listed, and the different name is not a problem", [await marked(), await listed(), await said(/differs from schema/)], [["old"], 1, false])
-  check("applied: the panel names the schema", await said(/Checked against rules\.schema\.json/), true)
-  check("applied: the workbook is not changed or unsaved", [await file("roster.data.json"), await said(/unsaved/)], [before, false])
+  await dialog().getByRole("tab", { name: "Paste" }).waitFor()
+  check("the dialog offers no schema of the Schemas part, and says what will occur", [await dialog().getByRole("option").count(), await dialog().getByText(/does not go into the workspace/).count()], [0, 1])
+  await page.keyboard.press("Escape")
 
-  await page.getByRole("button", { name: "Stop checking" }).click()
-  check("Stop checking: no marks and no panel", [await marked(), await panel(), await said(/unsaved/)], [[], 0, false])
+  await button().click()
+  await give("rules", crew)
+  check("imported for the check: the bad cell is marked and listed, and the different name is not a problem", [await marked(), await listed(), await said(/differs from schema/)], [["old"], 1, false])
+  check("the panel names the schema", await said(/Checked against rules\.schema\.json/), true)
+  check("the workbook is not changed or unsaved", [await stored("roster.data.json"), await said(/unsaved/)], [before, false])
+  check("the imported schema is not stored", [(await stored()).sort(), await stored("rules.schema.json") === loose], [["roster.data.json", "rules.schema.json"], true])
+  check("the Schemas part is as it was", await schemaList(), ["schema:rules.schema.json"])
 
-  await checkAgainst("rules.schema.json")
-  await paste("any", loose)
-  await node("file:roster.data.json")
-  await checkAgainst("any.schema.json")
-  check("another schema: its rules apply", [await marked(), await said(/Matches the schema/)], [[], true])
-
-  await file("broken.schema.json", "{ not json")
-  await paste("zz", crew) // the list of files is read again
-  await node("file:roster.data.json")
-  await checkAgainst("rules.schema.json")
-  await checkAgainst("broken.schema.json")
-  check("a schema that cannot be read: says so, and the check stays", [await said(/Could not read broken\.schema\.json/), await marked(), await said(/Checked against rules\.schema\.json/)], [true, ["old"], true])
-
-  // The open schema counts as shown on screen, with changes that are not saved.
   await node("schema:rules.schema.json")
   await node("block:sheet_1/people")
-  await page.getByLabel("Type of age").selectOption("string")
+  check("the schema open in Schemas is the same", await page.getByLabel("Type of age").inputValue(), "string")
+  await page.getByLabel("Type of age").selectOption("number")
+  await menu(/^Save(?! as| all)/)
   await node("file:roster.data.json")
-  check("a change to the schema shows in the check", await marked(), [])
-  await checkAgainst("rules.schema.json")
-  check("applied again: the unsaved schema is the one used", await marked(), [])
-  await node("schema:rules.schema.json")
-  await menu(/^Revert/)
-  await node("file:roster.data.json")
-  check("the change is discarded: the check goes back", await marked(), ["old"])
-
-  await paste("rules", loose)
-  await node("file:roster.data.json")
-  check("the schema is imported again: the check follows", await marked(), [])
-  await paste("rules", crew)
-  await node("file:roster.data.json")
-
-  await node("schema:rules.schema.json", "right")
-  await page.getByRole("menuitem", { name: "Rename" }).click()
-  await dialog().getByRole("textbox").fill("renamed")
-  await page.keyboard.press("Enter")
-  await settle()
-  await node("file:roster.data.json")
-  check("the schema is renamed: the check names the new file", [await marked(), await said(/Checked against renamed\.schema\.json/)], [["old"], true])
+  check("an edit in Schemas does not change the marks", await marked(), ["old"])
 
   await page.getByRole("gridcell", { name: "old" }).dblclick()
   await page.keyboard.press("ControlOrMeta+a")
@@ -172,17 +153,57 @@ try {
   await page.keyboard.press("ControlOrMeta+z")
   await settle()
 
-  await node("schema:renamed.schema.json", "right")
-  await page.getByRole("menuitem", { name: "Delete" }).click()
-  await settle()
-  await node("file:roster.data.json")
-  check("the schema is deleted: the check ends and says why", [await marked(), await panel(), await said(/Stopped checking roster\.data\.json/)], [[], 0, true])
+  await page.getByRole("button", { name: "Stop checking" }).click()
+  check("Stop checking: no marks and no panel", [await marked(), await panel()], [[], 0])
 
-  await checkAgainst("zz.schema.json")
-  check("checked before closing", await marked(), ["old"])
+  await checkAgainst("rules", crew)
+  await checkAgainst("any", loose)
+  check("another schema replaces the check", [await marked(), await said(/Matches the schema/)], [[], true])
+
+  await checkAgainst("rules", crew)
+  await checkAgainst("broken", "{ not json")
+  check("a schema that cannot be read: says so, and the check stays", [await said(/Could not read broken/), await marked()], [true, ["old"]])
+  await page.keyboard.press("Escape")
+  await checkAgainst("wrong", team)
+  check("a workbook in place of a schema: says so, and the check stays", [await said(/looks like a workbook, not a schema/), await marked()], [true, ["old"]])
+  await page.keyboard.press("Escape")
+
+  await page.getByRole("button", { name: "Stop checking" }).click()
+  await node("schema:rules.schema.json")
+  await rail("Workbooks") // the list is on Workbooks, the main view still on the schema
+  await page.getByRole("button", { name: "File", exact: true }).click()
+  check("Check against schema… is available for the open workbook, also with a schema on screen", await page.getByRole("menuitem", { name: /^Check against schema…/ }).isEnabled(), true)
+  await page.keyboard.press("Escape")
+  await button().click()
+  await give("beside", crew)
+  check("Import schema… with a schema on screen: the open workbook is checked and shown", [await marked(), (await stored()).includes("beside.schema.json"), await schemaList()], [["old"], false, ["schema:rules.schema.json"]])
+
+  await node("file:roster.data.json")
+  await page.getByRole("button", { name: "Stop checking" }).click()
+  await paste("imported", crew)
+  check("Import… in the Workbooks part: a schema is used for the check only", [await marked(), await schemaList()], [["old"], ["schema:rules.schema.json"]])
+
+  await node("file:roster.data.json")
   await menu(/^Close editor/)
   await node("file:roster.data.json")
   check("closed and opened again: not checked", [await marked(), await panel()], [[], 0])
+
+  await menu(/^Close editor/)
+  const inView = page.locator("main").getByRole("button", { name: "Import schema…" })
+  check("the empty view: Import schema… is disabled, and the reason is on screen and tied to it", [await inView.isDisabled(), await inView.getAttribute("aria-describedby"), await page.locator("#check-needs-workbook").isVisible()], [true, "check-needs-workbook", true])
+  await paste("orphan", crew)
+  check("Import… with no workbook open: says so and imports nothing", [await said(/Open a workbook first/), (await stored()).includes("orphan.schema.json")], [true, false])
+  await page.keyboard.press("Escape")
+
+  await node("schema:rules.schema.json")
+  await paste("second", crew)
+  check("Import… in the Schemas part: the schema goes into the Schemas list", await schemaList(), ["schema:rules.schema.json", "schema:second.schema.json"])
+
+  await node("file:roster.data.json")
+  await rail("Schemas")
+  await page.getByRole("button", { name: "Import schema…" }).first().click()
+  await give("third", crew)
+  check("the Schemas import button goes to the Schemas part from any view", [(await stored()).includes("third.schema.json"), await marked()], [true, []])
 
   // Desktop: an MCP client changes the files under the app.
   if (target === "desktop") {
@@ -197,36 +218,16 @@ try {
       if (res.isError) throw new Error(`${name}: ${res.content[0].text}`)
       await settle()
     }
-    const ageIs = (type) => mcp("schema_update_field", { file: "zz.schema.json", sheet: "sheet_1", block: "people", field: "age", changes: { type } })
-
-    await checkAgainst("zz.schema.json")
-    await ageIs("string")
-    check("MCP changes the checked schema, which is open: the check follows, the workbook stays on screen", [await marked(), await panel()], [[], 1])
-    await node("schema:any.schema.json")
     await node("file:roster.data.json")
-    await ageIs("integer")
-    check("MCP changes the checked schema, which is not open: the check follows", await marked(), ["old"])
-
-    await node("schema:zz.schema.json")
-    await node("block:sheet_1/people")
-    await page.getByLabel("Type of age").selectOption("string")
-    await node("file:roster.data.json")
-    await ageIs("number")
-    check("MCP changes a schema with unsaved changes: the screen version still counts", await marked(), [])
-    await node("schema:zz.schema.json")
-    await menu(/^Revert/)
-    await node("file:roster.data.json")
-    check("then the unsaved changes are dropped: the new file counts", await marked(), ["old"])
-
+    await checkAgainst("rules", crew)
+    await mcp("schema_update_field", { file: "third.schema.json", sheet: "sheet_1", block: "people", field: "age", changes: { type: "string" } })
+    check("MCP changes a schema: the check and the workbook on screen stay", await marked(), ["old"])
     await mcp("schema_create", { name: "fresh" })
-    await menu(/^Check against schema…/)
-    check("MCP creates a schema: the dialog lists it", await dialog().getByRole("option", { name: "fresh.schema.json" }).count(), 1)
-    await page.keyboard.press("Escape")
-
-    // "Allow" the delete. This replaces the message box, which window.confirm uses too, so it comes last.
-    await app.evaluate(({ dialog }) => void (dialog.showMessageBox = async () => ({ response: 0 }))) // "Allow"
-    await mcp("file_delete", { file: "zz.schema.json" })
-    check("MCP deletes the checked schema: the check ends and says why", [await marked(), await panel(), await said(/zz\.schema\.json is no longer/)], [[], 0, true])
+    check("MCP creates a schema: the Schemas list shows it", (await schemaList()).includes("schema:fresh.schema.json"), true)
+    await node("schema:third.schema.json")
+    await node("block:sheet_1/people")
+    await mcp("schema_update_field", { file: "third.schema.json", sheet: "sheet_1", block: "people", field: "age", changes: { type: "number" } })
+    check("MCP changes the open schema: the Schema view follows", await page.getByLabel("Type of age").inputValue(), "number")
     await client.close()
   }
 } catch (e) {

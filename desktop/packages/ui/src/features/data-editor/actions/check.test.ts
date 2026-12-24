@@ -13,7 +13,7 @@ const def: WorkbookDef = {
 const data: WorkbookData = { "@entity": "workbook", name: "w", sheets: [{ "@entity": "sheet", name: "s", blocks: [{ "@entity": "table", name: "t", header: ["name", "age"], rows: [["Asha", 31]] }] }] }
 
 function open() {
-  const doc: Doc = { file: "f", standalone: true, data, def, checkedBy: { file: "w.schema.json", def }, dirty: false, saved: "", schemaSaved: "", sel: { sheet: 0, block: 0, field: 0, r: 0, c: 0 }, past: [], future: [] }
+  const doc: Doc = { file: "f", standalone: true, data, def, checkedBy: { name: "w.schema.json", def }, dirty: false, saved: "", schemaSaved: "", sel: { sheet: 0, block: 0, field: 0, r: 0, c: 0 }, past: [], future: [] }
   useStore.setState({ docs: { f: doc }, active: "f" })
 }
 const doc = () => useStore.getState().docs.f!
