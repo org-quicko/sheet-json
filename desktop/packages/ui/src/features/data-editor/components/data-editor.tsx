@@ -444,11 +444,12 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
                             ghost && "bg-surface/50",
                             inSel && "bg-accent/40",
                             isList && ci === 0 && !ghost && "bg-surface font-mono text-xs font-medium",
-                            err && "bg-destructive-soft text-destructive underline decoration-wavy decoration-1 underline-offset-4",
                             selected && "bg-accent shadow-[inset_0_0_0_2px_var(--ring)]",
                           )}
                           style={edge ? { boxShadow: edge } : undefined}
                         >
+                          {/* A problem is a small mark in the corner, so the data stays easy to read. The reason is the cell's title. */}
+                          {err && <span aria-hidden className="absolute right-0 top-0 border-l-[7px] border-t-[7px] border-l-transparent border-t-destructive/80" />}
                           {isEditing ? (
                             <input
                               autoFocus
