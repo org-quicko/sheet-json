@@ -22,7 +22,7 @@ const check = (name, got, want) => {
 const big = JSON.parse(workbook("crew", Array.from({ length: 5000 }, (_, i) => [`p${i}`, "x"])))
 big.sheets[0].blocks.push({ "@entity": "table", name: "cargo", header: ["a"], rows: [] })
 const huge = JSON.stringify(big)
-const served = { "/crew.schema.json": crew, "/team.data.json": workbook("team", [["Asha", 31]]), "/api/export?id=7&v=2": workbook("from_api", [["Ben", 27]]), "/bad.data.json": workbook("crew", [["Asha", 31], ["Ben", "old"], ["Chen", 2.5]]), "/huge.data.json": huge, "/100%.data.json": workbook("percent", [["Chen", 45]]) }
+const served = { "/crew.schema.json": crew, "/team.data.json": workbook("team", [["Asha", 31]]), "/api/export?id=7&v=2": workbook("from_api", [["Ben", 27]]), "/bad.data.json": workbook("night_shift", [["Asha", 31], ["Ben", "old"], ["Chen", 2.5]]), "/huge.data.json": huge, "/100%.data.json": workbook("percent", [["Chen", 45]]) }
 const hits = {}
 const files = createServer((req, res) => {
   hits[req.url] = (hits[req.url] ?? 0) + 1

@@ -15,7 +15,9 @@ export const rulesOf = (doc: Checked): WorkbookDef | undefined => doc.checkedBy?
 /** Problems with the data of a file, judged by its rules. */
 export function validateDoc(doc: Checked): CellIssue[] {
   const rules = rulesOf(doc)
-  return doc.data && rules ? validateWorkbook(doc.data, rules) : []
+  if (!doc.data || !rules) return []
+  // A person picks the schema a workbook is checked against, so a different workbook name is not a problem.
+  return validateWorkbook(doc.data, doc.checkedBy ? { ...rules, name: doc.data.name } : rules)
 }
 
 /** Whether a schema file stands alone: no data file owns it, so it opens as a new, empty data file. */
