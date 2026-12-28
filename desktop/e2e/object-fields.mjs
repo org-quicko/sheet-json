@@ -143,6 +143,18 @@ try {
   await page.getByLabel("Type of address").selectOption("string")
   check("another type drops the keys", [await keysButton().count(), (await addressSchema()).properties], [0, undefined])
 
+  // A number says how code holds it: none, Long or BigDecimal.
+  const format = (name) => page.getByLabel(`Format of ${name}`, { exact: true })
+  check("only a number has a format", [await format("name").count(), await format("age").inputValue()], [0, ""])
+  await page.getByLabel("Type of address").selectOption("number")
+  await format("address").selectOption("BigDecimal")
+  if (process.env.SHOT_FORMAT) await page.screenshot({ path: process.env.SHOT_FORMAT })
+  check("the schema writes the format", (await addressSchema()).format, "bigdecimal")
+  await page.getByLabel("Type of address").selectOption("integer")
+  check("another type clears the format", [await format("address").inputValue(), (await addressSchema()).format], ["", undefined])
+  await format("address").selectOption("Long")
+  check("an integer can be a Long", (await addressSchema()).format, "long")
+
   // An array says what it holds, in the table and for a key in the dialog.
   const items = (name) => page.getByLabel(`Items of ${name}`, { exact: true })
   await page.getByLabel("Type of address").selectOption("array")

@@ -2,6 +2,7 @@
 
 export type FieldType = "string" | "number" | "integer" | "boolean" | "object" | "array"
 export type FieldFormat = "Long" | "BigDecimal"
+export const FIELD_FORMATS: FieldFormat[] = ["Long", "BigDecimal"]
 
 export interface FieldDef {
   name: string

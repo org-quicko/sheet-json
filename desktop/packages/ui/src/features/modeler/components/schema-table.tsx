@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { Braces, ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react"
-import { arrayItems, FIELD_TYPES, type BlockDef, type FieldDef, type FieldType } from "@sheet-tools/core"
+import { arrayItems, FIELD_FORMATS, FIELD_TYPES, type BlockDef, type FieldDef, type FieldFormat, type FieldType } from "@sheet-tools/core"
 import { useModeler } from "#stores/modeler"
 import { useStore } from "#stores/workspace"
 import { cn } from "#lib/utils"
@@ -51,8 +51,8 @@ function TextCell({ value, label, onCommit, mono, disabled, placeholder, inputRe
   )
 }
 
-const COLS = "2.5rem minmax(9rem,1.2fr) 7rem 5.5rem minmax(8rem,1fr) minmax(8rem,1fr) 6rem 6rem minmax(10rem,1.4fr) 2.5rem"
-const HEAD = ["#", "Name", "Type", "Required", "Allowed values", "Pattern", "Min", "Max", "Description", ""]
+const COLS = "2.5rem minmax(9rem,1.2fr) 7rem 7rem 5.5rem minmax(8rem,1fr) minmax(8rem,1fr) 6rem 6rem minmax(10rem,1.4fr) 2.5rem"
+const HEAD = ["#", "Name", "Type", "Format", "Required", "Allowed values", "Pattern", "Min", "Max", "Description", ""]
 
 interface FieldRowsProps {
   fields: FieldDef[]
@@ -134,7 +134,7 @@ function FieldRows({ fields, isList, numbered, update, add, remove, addLabel, ad
   const changeType = (f: FieldDef, type: FieldType) => {
     if (type === f.type) return
     // Rules that do not fit the new type are dropped with it.
-    const patch: Partial<FieldDef> = { type }
+    const patch: Partial<FieldDef> = { type, format: undefined }
     if (type !== "string")
       Object.assign(patch, {
         pattern: undefined,
@@ -145,7 +145,6 @@ function FieldRows({ fields, isList, numbered, update, add, remove, addLabel, ad
       Object.assign(patch, {
         minimum: undefined,
         maximum: undefined,
-        format: undefined,
       })
     if (type === "object" || type === "array") patch.enum = undefined
     update(f.name, patch)
@@ -201,6 +200,21 @@ function FieldRows({ fields, isList, numbered, update, add, remove, addLabel, ad
                     <option key={t}>{t}</option>
                   ))}
                 </Select>
+              </div>
+              <div role="cell" className={cn("flex items-center border-r border-border px-1", !numeric(f) && "bg-surface/60")}>
+                {numeric(f) && (
+                  <Select
+                    aria-label={`Format of ${f.name}`}
+                    className="h-6 w-full border-transparent bg-transparent text-xs hover:border-input"
+                    value={f.format ?? ""}
+                    onChange={(e) => update(f.name, { format: (e.target.value || undefined) as FieldFormat | undefined })}
+                  >
+                    <option value="">none</option>
+                    {FIELD_FORMATS.map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </Select>
+                )}
               </div>
               <div role="cell" className="flex items-center justify-center border-r border-border">
                 {isList ? (
@@ -311,7 +325,7 @@ function FieldRows({ fields, isList, numbered, update, add, remove, addLabel, ad
         <div className="flex items-center justify-center border-r border-border bg-muted text-muted-foreground">
           <Plus className="size-3.5" />
         </div>
-        <div className="col-span-9" style={tree ? { paddingLeft: `${depth * 1.25 + 1.25}rem` } : undefined}>
+        <div className="col-span-10" style={tree ? { paddingLeft: `${depth * 1.25 + 1.25}rem` } : undefined}>
           <TextCell clearOnCommit inputRef={newRef} mono label={addLabel} placeholder={addPlaceholder} value="" onCommit={addField} />
         </div>
       </div>
@@ -358,7 +372,7 @@ function ObjectKeysDialog({ field, onSave, onClose }: { field: FieldDef; onSave:
           </div>
           {defined && (
             <div className="min-h-0 flex-1 overflow-auto rounded-md border border-border" role="table" aria-label={`Keys of ${field.name}`}>
-              <div className="min-w-[60rem]">
+              <div className="min-w-[67rem]">
                 <div role="row" className="sticky top-0 z-10 grid border-b border-border bg-muted text-xs font-semibold text-muted-foreground" style={{ gridTemplateColumns: COLS }}>
                   {HEAD.map((h, i) => (
                     <div key={i} role="columnheader" className="border-r border-border px-2.5 py-1.5 last:border-r-0">
@@ -396,7 +410,7 @@ export function SchemaTable({ sheet, block }: { sheet: string; block: BlockDef }
 
   return (
     <div className="min-h-0 flex-1 overflow-auto" role="table" aria-label={`Fields of ${block.name}`}>
-      <div className="min-w-[60rem]">
+      <div className="min-w-[67rem]">
         <div role="row" className="sticky top-0 z-10 grid border-b border-border bg-muted text-xs font-semibold text-muted-foreground" style={{ gridTemplateColumns: COLS }}>
           {HEAD.map((h, i) => (
             <div key={i} role="columnheader" className="border-r border-border px-2.5 py-1.5 last:border-r-0">
