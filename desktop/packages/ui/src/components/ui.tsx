@@ -96,6 +96,7 @@ export const Dialog = DialogPrimitive.Root
 
 /** How many dialogs are on screen. Every dialog of the app is a DialogContent, so this is the one place that knows. */
 const useDialogCount = create(() => 0)
+export const isDialogOpen = () => useDialogCount.getState() > 0
 export const useDialogOpen = () => useDialogCount((n) => n > 0)
 /** Rendered inside the content, which is mounted only while its dialog is open. */
 function CountDialog() {

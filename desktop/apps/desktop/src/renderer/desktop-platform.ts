@@ -7,17 +7,6 @@ declare global {
   }
 }
 
-/** Set after the files of the old workspace folder were copied into IndexedDB. */
-const IMPORTED = "sheet-tools:folder-imported"
-
-/** Copies the files of the workspace folder that older versions used into IndexedDB, once. A file already there is kept. */
-export async function importLegacyFolder() {
-  if (localStorage.getItem(IMPORTED)) return
-  const have = new Set(await idbFiles.list())
-  for (const f of await window.sheetTools.legacyFiles()) if (!have.has(f.name)) await idbFiles.write(f.name, f.text)
-  localStorage.setItem(IMPORTED, "1")
-}
-
 /** Desktop implementation: workspace files live in IndexedDB. The MCP server in the main process reaches them through this window. */
 export function createDesktopPlatform(): Platform {
   const api = window.sheetTools
@@ -41,6 +30,8 @@ export function createDesktopPlatform(): Platform {
     listFiles: () => idbFiles.list(),
     readFile: (n) => idbFiles.read(n),
     writeFile: (n, t) => idbFiles.write(n, t),
+    createFile: (n, t) => idbFiles.create(n, t),
+    renameFile: (from, to) => idbFiles.rename(from, to),
     deleteFile: (n) => idbFiles.remove(n),
     openFileDialog: () => api.openDialog(),
     exportFile: (n, t) => api.exportDialog(n, t),

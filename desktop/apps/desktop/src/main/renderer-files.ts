@@ -41,7 +41,7 @@ export class RendererFiles {
         reject(new Error("The Sheet Tools window did not answer in time."))
       }, TIMEOUT)
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer })
-      const req: FileRequest = { id, op, args }
+      const req: FileRequest = { id, op, args, deadline: Date.now() + TIMEOUT }
       win.webContents.send(CH.filesRequest, req)
     })
   }

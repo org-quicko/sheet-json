@@ -3,13 +3,14 @@ import { idbFiles } from "#lib/idb-files"
 
 /** Pick a .json file from the user's disk and return a copy of its contents. */
 function pickFile(): Promise<{ name: string; text: string } | null> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const input = document.createElement("input")
     input.type = "file"
     input.accept = ".json,application/json"
-    input.onchange = async () => {
+    input.onchange = () => {
       const f = input.files?.[0]
-      resolve(f ? { name: f.name, text: await f.text() } : null)
+      if (!f) return resolve(null)
+      f.text().then((text) => resolve({ name: f.name, text }), () => reject(new Error(`${f.name} cannot be read.`)))
     }
     input.oncancel = () => resolve(null)
     input.click()
@@ -36,6 +37,8 @@ export function createWebPlatform(): Platform {
     listFiles: () => idbFiles.list(),
     readFile: (name) => idbFiles.read(name),
     writeFile: (name, text) => idbFiles.write(name, text),
+    createFile: (name, text) => idbFiles.create(name, text),
+    renameFile: (from, to) => idbFiles.rename(from, to),
     deleteFile: (name) => idbFiles.remove(name),
     openFileDialog: pickFile,
     async fetchText(url) {

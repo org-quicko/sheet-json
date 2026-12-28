@@ -3,7 +3,7 @@
  * independent files. The only thing that crosses from one to the other is a one-time copy: an empty workbook made from a schema.
  */
 import { create } from "zustand"
-import { applyOp, createEmptyData, toDataFileName, toSchemaFileName, jsonSchemaToWorkbook, opError, parseWorkbookDataText, workbookToJsonSchemaText, type ModelOp, type WorkbookDef } from "@sheet-tools/core"
+import { applyOp, createEmptyData, inferWorkbookDef, toDataFileName, toSchemaFileName, jsonSchemaToWorkbook, opError, parseWorkbookDataText, workbookToJsonSchemaText, type ModelOp, type WorkbookDef } from "@sheet-tools/core"
 import { docTitle, useStore, type Doc } from "#stores/workspace"
 import { fileKind, stripExt, DATA_EXT, SCHEMA_EXT } from "#lib/utils"
 
@@ -30,6 +30,8 @@ interface ImportOptions {
   to?: SchemaTarget
   /** When a different file with that name is in the workspace, a "no" to the overwrite opens the file that is there. */
   openKept?: boolean
+  /** Asked after a download: false when the person has cancelled the import, and nothing is imported. */
+  wanted?: () => boolean
 }
 
 interface State {
@@ -115,8 +117,42 @@ let noAutoOpen = false
 const setCheckedBy = (file: string, by: Doc["checkedBy"]) =>
   useStore.setState((s) => (s.docs[file] ? { docs: { ...s.docs, [file]: { ...s.docs[file]!, checkedBy: by } } } : s))
 const stem = (file: string) => stripExt(stripExt(docTitle(file)))
-/** Asks for a file name, writes `text` to the workspace under it with `ext`, then calls `done` with the name. */
-function saveToWorkspace(suggested: string, ext: string, text: string, done: (name: string) => Promise<void>) {
+/** Whether the file is open with changes that are not saved. */
+const isDirty = (file: string) => {
+  const { schema } = useModeler.getState()
+  return !!useStore.getState().docs[file]?.dirty || (schema?.file === file && schema.dirty)
+}
+const dropDoc = (file: string) => useStore.setState((s) => ({ docs: Object.fromEntries(Object.entries(s.docs).filter(([k]) => k !== file)) }))
+
+/** The stored text of a file, or null when it is not there. */
+const stored = async (file: string) => ((await platform()!.listFiles()).includes(file) ? platform()!.readFile(file) : null)
+
+/** Whether a save may go ahead: asks when the file is not as it was when it was opened (another tab or MCP changed it). */
+async function mayOverwrite(file: string, saved: string): Promise<boolean> {
+  const now = await stored(file)
+  return now === null || now === saved || window.confirm(`${docTitle(file)} was changed outside this window after you opened it. Overwrite those changes with yours?`)
+}
+
+/** Writes a file, and asks first when there is one with that name. False when the person says no. */
+async function writeAsking(name: string, text: string, hint = ""): Promise<boolean> {
+  const p = platform()!
+  const unsaved = isDirty(name)
+  if (!unsaved && (await p.createFile(name, text))) return true
+  if (!window.confirm(`${name} already exists in the workspace. Overwrite it?${unsaved ? " Your unsaved changes to it are lost." : ""}${hint}`)) return false
+  await p.writeFile(name, text)
+  return true
+}
+
+/** Writes a new file as `base` + ext, or base_2, base_3… when that is taken. Returns its name. */
+async function writeNew(base: string, ext: string, text: string): Promise<string> {
+  for (let i = 1; ; i++) {
+    const name = i === 1 ? base + ext : `${base}_${i}${ext}`
+    if (await platform()!.createFile(name, text)) return name
+  }
+}
+
+/** Asks for a file name and calls `save` with it. */
+function askSaveName(suggested: string, ext: string, save: (name: string) => Promise<void>) {
   useStore.getState().askPrompt({
     title: "Save as",
     label: "File name",
@@ -125,24 +161,13 @@ function saveToWorkspace(suggested: string, ext: string, text: string, done: (na
     onSubmit: async (v) => {
       const base = clean(stripExt(stripExt(v)))
       if (!base) return
-      const name = base + ext
-      if (useStore.getState().files.includes(name) && !window.confirm(`${name} already exists. Overwrite it?`)) return
       try {
-        await platform()!.writeFile(name, text)
-        await done(name)
+        await save(base + ext)
       } catch (e) {
         toast(`Save failed: ${(e as Error).message}`, "error")
       }
     },
   })
-}
-
-/** `base` + ext, or base_2, base_3… when taken. */
-function freeName(base: string, ext: string): string {
-  const taken = useStore.getState().files
-  let name = base + ext
-  for (let i = 2; taken.includes(name); i++) name = `${base}_${i}${ext}`
-  return name
 }
 
 /** The open workbook, also while a schema is on screen: the one thing that a schema can check. */
@@ -194,9 +219,10 @@ export const useModeler = create<State>((set, get) => ({
     const files = useStore.getState().files
     const schemas = files.filter((f) => fileKind(f) === "schema")
     const workbooks = files.filter((f) => fileKind(f) === "data")
-    set({ schemas, workbooks, dataFile: get().dataFile && workbooks.includes(get().dataFile!) ? get().dataFile : null })
+    set({ schemas, workbooks, dataFile: get().dataFile && (workbooks.includes(get().dataFile!) || isDirty(get().dataFile!)) ? get().dataFile : null })
     const { schema } = get()
-    if (schema && !schemas.includes(schema.file)) set({ schema: null, sel: null })
+    // Unsaved changes stay on screen when the file was deleted elsewhere; a save writes it again.
+    if (schema && !schema.dirty && !schemas.includes(schema.file)) set({ schema: null, sel: null })
     if (!get().schema && schemas[0] && !noAutoOpen) await get().openSchema(schemas[0])
   },
 
@@ -224,6 +250,7 @@ export const useModeler = create<State>((set, get) => ({
     noAutoOpen = false
     if (get().schema?.file !== file) {
       if (get().schema?.dirty) await get().saveAll()
+      if (get().schema?.dirty) return // not saved (the reason was shown): keep it open
       try {
         const text = await platform()!.readFile(file)
         const def = jsonSchemaToWorkbook(JSON.parse(text))
@@ -252,8 +279,7 @@ export const useModeler = create<State>((set, get) => ({
     const text = serialize({ name: base, sheets: [{ name: "sheet_1", blocks: [] }] })
     const p = platform()!
     const file = base + SCHEMA_EXT
-    if (useStore.getState().files.includes(file)) return toast(`${file} already exists`, "error")
-    await p.writeFile(file, text)
+    if (!(await p.createFile(file, text))) return toast(`${file} already exists`, "error")
     await get().refresh()
     await get().openSchema(file)
   },
@@ -268,7 +294,6 @@ export const useModeler = create<State>((set, get) => ({
   },
 
   async importText(name, text, { expect, to = schemaTarget(expect), openKept = false } = {}) {
-    const p = platform()!
     const label = name || "the pasted text"
     // TODO: validate against the sheet-json core schema. For now the text must parse as JSON and be readable as a schema or workbook.
     let kind: Kind
@@ -281,12 +306,17 @@ export const useModeler = create<State>((set, get) => ({
       kind = looksLikeSchema ? "schema" : "workbook"
       if (expect && kind !== expect) return (toast(`${label} looks like a ${kind}, not a ${expect}.`, "error"), false)
       if (kind === "schema") def = jsonSchemaToWorkbook(json)
-      contentName = def ? def.name : parseWorkbookDataText(text).name
+      if (def) contentName = def.name
+      else {
+        const data = parseWorkbookDataText(text)
+        inferWorkbookDef(data) // what opening it needs: a workbook that cannot be opened must not replace one that can
+        contentName = data.name
+      }
     } catch (e) {
       return (toast(`Could not read ${label}: ${(e as Error).message}`, "error"), false)
     }
     // The copy goes into the workspace under the name its kind asks for.
-    const base = clean(stem(name)) || clean(contentName) || "imported"
+    const base = clean(stem(name)) || clean(stripExt(stripExt(contentName))) || "imported"
     const key = (kind === "schema" ? toSchemaFileName : toDataFileName)(base)
     if (def && to !== "schemas") {
       if (!to.check) return (toast("Open a workbook first, then import the schema to check it.", "error"), false)
@@ -297,17 +327,13 @@ export const useModeler = create<State>((set, get) => ({
       if (get().dataFile === to.check) await get().openData(to.check)
       return true
     }
-    const exists = useStore.getState().files.includes(key)
-    const same = exists && (await p.readFile(key)) === text
-    const write = !same && (!exists || window.confirm(`${key} already exists in the workspace. Overwrite it?${openKept ? " Cancel opens the copy you have." : ""}`))
+    const same = (await stored(key)) === text
+    const write = !same && (await writeAsking(key, text, openKept ? " Cancel opens the copy you have." : ""))
     if (!same && !write && !openKept) return false
     const checkedBy = useStore.getState().docs[key]?.checkedBy
-    if (write) {
-      await p.writeFile(key, text)
-      // An open copy shows the old content, so it is read again.
-      if (get().schema?.file === key) set({ schema: null, sel: null })
-      useStore.setState((s) => ({ docs: Object.fromEntries(Object.entries(s.docs).filter(([k]) => k !== key)) }))
-    }
+    // An open copy shows the old content, so it is read again.
+    if ((write || !isDirty(key)) && get().schema?.file === key) set({ schema: null, sel: null })
+    if (write) dropDoc(key)
     await get().refresh()
     if (kind === "schema") await get().openSchema(key)
     else {
@@ -325,7 +351,7 @@ export const useModeler = create<State>((set, get) => ({
     return get().importText(picked.name, picked.text, { expect, to })
   },
 
-  async importUrl(url, { expect, to = schemaTarget(expect), openKept } = {}) {
+  async importUrl(url, { expect, to = schemaTarget(expect), openKept, wanted } = {}) {
     let address: URL
     try {
       address = new URL(url.trim())
@@ -337,8 +363,10 @@ export const useModeler = create<State>((set, get) => ({
     try {
       text = await platform()!.fetchText(address.href)
     } catch (e) {
+      if (wanted?.() === false) return false
       return (toast(`Could not download ${address.href}: ${(e as Error).message}`, "error"), false)
     }
+    if (wanted?.() === false) return false
     let name = address.pathname.split("/").pop() ?? ""
     try {
       name = decodeURIComponent(name)
@@ -364,7 +392,7 @@ export const useModeler = create<State>((set, get) => ({
     const target = file ?? open?.file
     if (!target) return
     try {
-      const text = open?.file === target ? serialize(open.def) : await p.readFile(target)
+      const text = open?.file === target ? (open.dirty ? serialize(open.def) : open.saved) : await p.readFile(target)
       const name = await p.exportFile(docTitle(target), text)
       if (name) toast(`Exported ${name}`)
     } catch (e) {
@@ -375,21 +403,33 @@ export const useModeler = create<State>((set, get) => ({
   async saveAs() {
     const { view, schema, dataFile } = get()
     if (view === "schema" && schema) {
-      saveToWorkspace(schema.file, SCHEMA_EXT, serialize(schema.def), async (name) => {
-        set({ schema: null, sel: null })
+      askSaveName(schema.file, SCHEMA_EXT, async (name) => {
+        const from = get().schema
+        if (!from) return
+        const text = serialize(from.def)
+        if (!(await writeAsking(name, text))) return
+        // The open schema carries on under the new name, with any change made while it was written.
+        const now = get().schema
+        if (now?.file === from.file) set({ schema: { file: name, def: now.def, saved: text, dirty: now.def !== from.def } })
         await get().refresh()
         await get().openSchema(name)
       })
     } else if (view === "data" && dataFile) {
-      const doc = useStore.getState().docs[dataFile]
-      if (!doc?.data) return
-      saveToWorkspace(dataFile, DATA_EXT, JSON.stringify(doc.data, null, 2) + "\n", async (name) => {
-        // read now: a schema that is still downloading can arrive while the name is asked for
-        const checkedBy = useStore.getState().docs[dataFile]?.checkedBy
-        useStore.setState((s) => ({ docs: Object.fromEntries(Object.entries(s.docs).filter(([k]) => k !== dataFile)) }))
+      if (!useStore.getState().docs[dataFile]?.data) return
+      askSaveName(dataFile, DATA_EXT, async (name) => {
+        const from = useStore.getState().docs[dataFile]
+        if (!from?.data) return
+        const text = JSON.stringify(from.data, null, 2) + "\n"
+        if (!(await writeAsking(name, text))) return
+        // The open workbook carries on under the new name, with its check and any change made while it was written. It replaces
+        // an open copy of the file that was overwritten.
+        useStore.setState((s) => {
+          const { [dataFile]: now, ...docs } = s.docs
+          if (now) docs[name] = { ...now, file: name, saved: text, dirty: now.data !== from.data }
+          return { docs }
+        })
         await get().refresh()
-        await get().openData(name, 0, 0)
-        setCheckedBy(name, checkedBy)
+        await get().openData(name)
       })
     }
   },
@@ -430,9 +470,7 @@ export const useModeler = create<State>((set, get) => ({
       const open = get().schema
       const def = open?.file === schemaFile ? open.def : jsonSchemaToWorkbook(JSON.parse(await platform()!.readFile(schemaFile)))
       const text = JSON.stringify(createEmptyData(def), null, 2) + "\n"
-      const p = platform()!
-      const file = freeName(stem(schemaFile), DATA_EXT)
-      await p.writeFile(file, text)
+      const file = await writeNew(stem(schemaFile), DATA_EXT, text)
       await get().refresh()
       await get().openData(file)
       toast(`Created empty workbook ${file}`)
@@ -469,12 +507,14 @@ export const useModeler = create<State>((set, get) => ({
     const ext = fileKind(file) === "schema" ? SCHEMA_EXT : DATA_EXT
     const name = base + ext
     if (!base || name === file) return
-    if (useStore.getState().files.includes(name)) return toast(`${name} already exists`, "error")
-    const p = platform()!
     const checkedBy = useStore.getState().docs[file]?.checkedBy
-    await get().saveAll()
-    await p.writeFile(name, await p.readFile(file))
-    await p.deleteFile(file)
+    if (isDirty(file)) await get().saveAll()
+    if (isDirty(file)) return toast(`${docTitle(file)} has changes that are not saved, so it was not renamed.`, "error")
+    try {
+      if (!(await platform()!.renameFile(file, name))) return toast(`${name} already exists`, "error")
+    } catch (e) {
+      return toast(`Could not rename ${docTitle(file)}: ${(e as Error).message}`, "error")
+    }
     useStore.getState().closeTab(file)
     useStore.setState((s) => {
       const docs = { ...s.docs }
@@ -491,10 +531,14 @@ export const useModeler = create<State>((set, get) => ({
   },
 
   async duplicate(file) {
-    const p = platform()!
     const ext = fileKind(file) === "schema" ? SCHEMA_EXT : DATA_EXT
-    await get().saveAll()
-    await p.writeFile(freeName(`${stem(file)}_copy`, ext), await p.readFile(file))
+    if (isDirty(file)) await get().saveAll()
+    if (isDirty(file)) return toast(`${docTitle(file)} has changes that are not saved, so it was not duplicated.`, "error")
+    try {
+      await writeNew(`${stem(file)}_copy`, ext, await platform()!.readFile(file))
+    } catch (e) {
+      return toast(`Could not duplicate ${docTitle(file)}: ${(e as Error).message}`, "error")
+    }
     await get().refresh()
   },
 
@@ -517,13 +561,19 @@ export const useModeler = create<State>((set, get) => ({
     try {
       if (schema?.dirty) {
         const text = serialize(schema.def)
-        await p.writeFile(schema.file, text)
-        set({ schema: { ...schema, saved: text, dirty: false } })
+        if (await mayOverwrite(schema.file, schema.saved)) {
+          await p.writeFile(schema.file, text)
+          // changes made while the file was written are not in it
+          const now = get().schema
+          if (now?.file === schema.file) set({ schema: { ...now, saved: text, dirty: now.def !== schema.def } })
+        }
       }
       const { docs } = useStore.getState()
-      for (const f of Object.keys(docs)) if (docs[f]!.standalone && docs[f]!.dirty) await useStore.getState().save(f)
+      const unsaved = Object.values(docs).filter((d) => d.standalone && d.dirty)
+      for (const d of unsaved) if (await mayOverwrite(d.file, d.saved)) await useStore.getState().save(d.file)
       await get().refresh()
-      if (!quiet) toast("Saved")
+      const left = get().schema?.dirty || unsaved.some((d) => isDirty(d.file))
+      if (!quiet && !left) toast("Saved")
     } catch (e) {
       toast(`Save failed: ${(e as Error).message}`, "error")
     }

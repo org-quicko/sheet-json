@@ -10,6 +10,10 @@ export interface Platform {
   /** Workspace files (IndexedDB on web and desktop), by bare file name. */
   readFile(name: string): Promise<string>
   writeFile(name: string, text: string): Promise<void>
+  /** Writes a new file. False when the name is taken: the store decides, because another tab can have added the file. */
+  createFile(name: string, text: string): Promise<boolean>
+  /** Moves a file to a free name, all or nothing. False when the name is taken. */
+  renameFile(from: string, to: string): Promise<boolean>
   deleteFile(name: string): Promise<void>
   /** Pick a file from the user's disk and return its contents (a copy, not kept linked). */
   openFileDialog(): Promise<{ name: string; text: string } | null>

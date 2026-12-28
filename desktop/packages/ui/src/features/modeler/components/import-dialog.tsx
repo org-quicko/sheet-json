@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { ClipboardPaste, FolderOpen, Link } from "lucide-react"
 import { useModeler } from "#stores/modeler"
+import { useStore } from "#stores/workspace"
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Input } from "#components/ui"
 import { cn } from "#lib/utils"
 
@@ -42,12 +43,16 @@ export function ImportDialog() {
       : check.check
         ? "A workbook goes into the workspace and opens. A schema only checks the open workbook and does not go into the workspace."
         : "A workbook goes into the workspace and opens. To check a workbook against a schema, open the workbook first."
+  // A dialog that was closed and opened again is a new one: an import started in the old one does not touch it.
+  const wanted = () => useModeler.getState().importing === importing
   const run = async (fn: () => Promise<boolean>) => {
     setBusy(true)
     try {
-      if (await fn()) m.hideImport()
+      if ((await fn()) && wanted()) m.hideImport()
+    } catch (e) {
+      useStore.getState().toast(`Could not import: ${(e as Error).message}`, "error")
     } finally {
-      setBusy(false)
+      if (wanted()) setBusy(false)
     }
   }
 
@@ -119,7 +124,7 @@ export function ImportDialog() {
                 className="flex flex-col gap-3"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  if (url.trim()) void run(() => m.importUrl(url, { expect, to }))
+                  if (url.trim()) void run(() => m.importUrl(url, { expect, to, wanted }))
                 }}
               >
                 <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">

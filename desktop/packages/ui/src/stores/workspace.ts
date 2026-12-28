@@ -322,11 +322,14 @@ export const useStore = create<State>((set, get) => {
 
     async loadStandalone(file) {
       const { platform, docs } = get()
-      if (!platform || docs[file]?.standalone) return
+      const open = docs[file]?.standalone ? docs[file] : undefined
+      if (!platform || open?.dirty) return
       try {
         const text = await platform.readFile(file)
+        // An open copy is kept, unless the file was changed elsewhere (another tab, MCP).
+        if (open && (text === open.saved || get().docs[file] !== open)) return
         const data = parseWorkbookDataText(text)
-        set((st) => ({ docs: { ...st.docs, [file]: { file, dirty: false, saved: text, schemaSaved: "", sel: emptySel(), past: [], future: [], data, def: inferWorkbookDef(data), standalone: true } } }))
+        set((st) => ({ docs: { ...st.docs, [file]: { file, checkedBy: open?.checkedBy, dirty: false, saved: text, schemaSaved: "", sel: emptySel(), past: [], future: [], data, def: inferWorkbookDef(data), standalone: true } } }))
       } catch (e) {
         get().toast(`Could not read ${file}: ${(e as Error).message}`, "error")
       }
@@ -383,7 +386,8 @@ export const useStore = create<State>((set, get) => {
         const text = serialize(doc)
         await platform.writeFile(doc.file, text)
         const schemaSaved = doc.standalone ? doc.schemaSaved : await writeSchemaFile(platform, doc)
-        patchDoc(doc.file, (d) => ({ ...d, dirty: false, saved: text, schemaSaved }))
+        // changes made while the file was written are not in it
+        patchDoc(doc.file, (d) => ({ ...d, dirty: d.data !== doc.data || d.def !== doc.def, saved: text, schemaSaved }))
         get().toast(`Saved ${docTitle(doc.file)}`)
       } catch (e) {
         get().toast(`Save failed: ${(e as Error).message}`, "error")

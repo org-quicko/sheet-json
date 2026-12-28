@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { workbookToJsonSchemaText } from "@sheet-tools/core"
 import type { Platform } from "#lib/platform"
 import { validateDoc } from "#lib/workbook"
@@ -14,11 +14,24 @@ const WRONG = ["Expected integer, got string"]
 /** The workspace, in memory, and what each address of a link answers. */
 const files = new Map<string, string>()
 const web = new Map<string, string>()
+const exported: string[] = []
 const platform = {
   listFiles: async () => [...files.keys()],
   readFile: async (name: string) => files.get(name)!,
   writeFile: async (name: string, text: string) => void files.set(name, text),
+  createFile: async (name: string, text: string) => {
+    if (files.has(name)) return false
+    await platform.writeFile(name, text)
+    return true
+  },
+  renameFile: async (from: string, to: string) => {
+    if (files.has(to)) return false
+    files.set(to, files.get(from)!)
+    files.delete(from)
+    return true
+  },
   deleteFile: async (name: string) => void files.delete(name),
+  exportFile: async (name: string, text: string) => (exported.push(text), name),
   fetchText: async (url: string) => {
     if (!web.has(url)) throw new Error("answered 404")
     return web.get(url)!
@@ -35,6 +48,7 @@ const said = () => useStore.getState().toasts.map((t) => t.message).join()
 beforeEach(async () => {
   files.clear()
   web.clear()
+  exported.length = 0
   web.set(SCHEMA_URL, strict)
   web.set(DATA_URL, dataText)
   useStore.setState({ platform, files: [], docs: {}, toasts: [], prompt: null, active: null })
@@ -162,5 +176,146 @@ describe("a change of the files under the app", () => {
     await modeler().syncWorkspace()
     expect(said()).toContain("Could not read rules.schema.json")
     expect(modeler().schema).toBe(before)
+  })
+})
+
+/** Answers every question of the app, and keeps them. */
+const asked: string[] = []
+const answer = (yes: boolean) => vi.stubGlobal("window", { confirm: (q: string) => (asked.push(q), yes) })
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  asked.length = 0
+})
+const book = (value: string) => dataText.replace('"old"', JSON.stringify(value))
+const shown = (file: string) => (useStore.getState().docs[file]!.data!.sheets[0]!.blocks[0] as { rows: unknown[][] }).rows[0]![0]
+const inFile = (file: string) => JSON.parse(files.get(file)!).sheets[0].blocks[0].rows[0][0]
+const open = async (file: string, value: string) => void (await modeler().importText(file, book(value)))
+const type = (file: string, value: string) => useStore.getState().mutateBlock(file, 0, 0, (b) => void ((b as { rows: unknown[][] }).rows[0]![0] = value))
+const saveAs = async (name: string) => {
+  await modeler().saveAs()
+  await useStore.getState().prompt!.onSubmit(name)
+}
+const storageFull = () => vi.spyOn(platform, "writeFile").mockRejectedValue(new Error("storage is full"))
+
+describe("Save as over a workbook that is open with changes", () => {
+  it("shows and keeps the new content", async () => {
+    answer(true)
+    await open("b.data.json", "b")
+    type("b.data.json", "b2")
+    await open("a.data.json", "a")
+    type("a.data.json", "a2")
+    await saveAs("b")
+    expect(shown("b.data.json")).toBe("a2")
+    await modeler().saveAll()
+    expect([inFile("a.data.json"), inFile("b.data.json")]).toEqual(["a", "a2"])
+  })
+})
+
+describe("a change made while Save as writes the file", () => {
+  it("stays, as an unsaved change of the new file", async () => {
+    await open("a.data.json", "a")
+    const { writeFile } = platform
+    vi.spyOn(platform, "writeFile").mockImplementationOnce(async (name, text) => {
+      type("a.data.json", "late")
+      await writeFile(name, text)
+    })
+    await saveAs("b")
+    expect(shown("b.data.json")).toBe("late")
+    expect(useStore.getState().docs["b.data.json"]!.dirty).toBe(true)
+  })
+})
+
+describe("a save that fails", () => {
+  it("stops a rename and keeps the changes", async () => {
+    await open("w.data.json", "x")
+    type("w.data.json", "y")
+    storageFull()
+    await modeler().rename("w.data.json", "renamed")
+    expect([...files.keys()]).toEqual(["w.data.json"])
+    expect(shown("w.data.json")).toBe("y")
+    expect(useStore.getState().toasts.map((t) => t.message)).not.toContain("Saved")
+  })
+
+  it("keeps the schema with unsaved changes on screen", async () => {
+    files.set("next.schema.json", loose)
+    await modeler().importText("rules.schema.json", strict, { expect: "schema" })
+    modeler().edit({ t: "renameSheet", sheet: "s", to: "s2" })
+    storageFull()
+    await modeler().openSchema("next.schema.json")
+    expect(modeler().schema).toMatchObject({ file: "rules.schema.json", dirty: true })
+  })
+})
+
+describe("an import of a workbook that cannot be opened", () => {
+  it("leaves the file of that name as it was", async () => {
+    answer(true)
+    await open("w.data.json", "good")
+    const before = files.get("w.data.json")
+    expect(await modeler().importText("w.data.json", dataText.replace('[["old"]]', "[null]"))).toBe(false)
+    expect(files.get("w.data.json")).toBe(before)
+    expect(said()).toContain("Row 1")
+  })
+})
+
+describe("a file that another tab changed", () => {
+  it("is not replaced by an import without a question", async () => {
+    answer(false)
+    files.set("w.data.json", book("theirs")) // this tab has not listed it
+    expect(await modeler().importText("w.data.json", book("mine"))).toBe(false)
+    expect(asked).toHaveLength(1)
+    expect(inFile("w.data.json")).toBe("theirs")
+  })
+
+  it("is not replaced by a save without a question", async () => {
+    answer(false)
+    await open("w.data.json", "x")
+    type("w.data.json", "mine")
+    files.set("w.data.json", book("theirs"))
+    await modeler().saveAll()
+    expect(asked).toHaveLength(1)
+    expect(inFile("w.data.json")).toBe("theirs")
+    expect(shown("w.data.json")).toBe("mine")
+  })
+
+  it("is shown as it is now when it is opened again", async () => {
+    await open("w.data.json", "x")
+    files.set("w.data.json", book("theirs"))
+    await modeler().openData("w.data.json")
+    expect(shown("w.data.json")).toBe("theirs")
+  })
+
+  it("keeps the unsaved changes to a schema when it was deleted", async () => {
+    await modeler().importText("rules.schema.json", strict, { expect: "schema" })
+    modeler().edit({ t: "renameSheet", sheet: "s", to: "s2" })
+    files.delete("rules.schema.json")
+    await modeler().refresh()
+    expect(modeler().schema?.def.sheets[0]!.name).toBe("s2")
+    await modeler().saveAll()
+    expect(files.get("rules.schema.json")).toContain("s2")
+  })
+})
+
+describe("a download for a dialog that was closed", () => {
+  it("is not imported", async () => {
+    await modeler().openLinks({ data: DATA_URL })
+    expect(await modeler().importUrl(SCHEMA_URL, { to: { check: "w.data.json" }, wanted: () => false })).toBe(false)
+    expect(checked().checkedBy).toBeUndefined()
+  })
+})
+
+describe("an export of a schema without changes", () => {
+  it("is the text that was imported", async () => {
+    const text = JSON.stringify({ $id: "https://x.test/rules", ...JSON.parse(strict) })
+    await modeler().importText("rules.schema.json", text, { expect: "schema" })
+    await modeler().exportSchema()
+    expect(exported).toEqual([text])
+  })
+})
+
+describe("a pasted workbook with the name of a schema file", () => {
+  it("is stored as a workbook", async () => {
+    await modeler().importText("", dataText.replace('"name":"w"', '"name":"report.schema.json"'))
+    expect([...files.keys()]).toEqual(["report.data.json"])
   })
 })

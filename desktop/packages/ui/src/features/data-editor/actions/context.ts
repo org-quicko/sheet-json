@@ -9,6 +9,13 @@ import { blockDefOf, rulesOf } from "#lib/workbook"
 const unfilled = (def: BlockDef | undefined): BlockDef | undefined =>
   def?.kind === "table" ? { ...def, columns: def.columns.map((c) => ({ ...c, required: false })) } : def
 
+/** The rules for typing into a block during a check. Fields that the schema does not have keep the type they have in the workbook. */
+const typingRules = (rules: BlockDef | undefined, own: BlockDef | undefined): BlockDef | undefined => {
+  if (rules?.kind === "table" && own?.kind === "table") return { ...rules, columns: [...rules.columns, ...own.columns.filter((c) => !rules.columns.some((r) => r.name === c.name))] }
+  if (rules?.kind === "list" && own?.kind === "list") return { ...rules, items: [...rules.items, ...own.items.filter((c) => !rules.items.some((r) => r.name === c.name))] }
+  return rules ?? own
+}
+
 /** The selected block of a data file with its schema definition, plus helpers to change it. Null when there is nothing to edit. */
 export function dataContext(file: string) {
   const s = useStore.getState()
@@ -22,7 +29,7 @@ export function dataContext(file: string) {
     doc,
     sheet,
     block,
-    bdef: doc.checkedBy ? unfilled(rules) : rules,
+    bdef: doc.checkedBy ? unfilled(typingRules(rules, blockDefOf(doc.def, sheet.name, block.name))) : rules,
     /** Changes the selected block (one undo step). The schema follows; `defFn` covers what the data alone cannot say, such as a rename. */
     edit: (fn: (b: typeof block) => void, defFn?: (def: WorkbookDef) => void) => s.mutateBlock(file, doc.sel.sheet, doc.sel.block, fn, defFn),
     select: (patch: Parameters<typeof s.setSel>[1]) => s.setSel(file, patch),

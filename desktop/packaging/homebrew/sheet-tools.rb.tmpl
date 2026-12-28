@@ -21,8 +21,7 @@ cask "sheet-tools" do
 
   app "Sheet Tools.app"
 
-  # The workspace in ~/Documents/Sheet Tools holds the user's own files, so it is not listed.
-  zap trash: "~/Library/Application Support/Sheet Tools"
+  # No zap: the workspace (the user's own files) is in ~/Library/Application Support/Sheet Tools.
 
   caveats <<~EOS
     Sheet Tools is not notarized by Apple yet, so macOS blocks its first start.

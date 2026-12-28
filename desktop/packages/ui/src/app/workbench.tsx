@@ -7,7 +7,7 @@ import { usePlatform } from "#lib/platform"
 import { getCommands } from "./commands"
 import { isUnpairedSchema, validateDoc, workbookFiles } from "#lib/workbook"
 import { cn, DATA_EXT, extOf, fileKind, formatKeys, isMac, isTypingTarget, stripExt } from "#lib/utils"
-import { Button, Kbd } from "#components/ui"
+import { isDialogOpen, Button, Kbd } from "#components/ui"
 import { CommandPalette } from "./command-palette"
 import { Logo } from "./logo"
 import { MenuBar } from "./menu-bar"
@@ -35,6 +35,8 @@ function useGlobalShortcuts() {
         if (!binding) continue
         map[binding] = (e) => {
           if (!cmd.inInput && isTypingTarget(e.target)) return
+          // the workbook behind a dialog is not what the keys are meant for
+          if ((cmd.group === "Data" || cmd.group === "Edit") && isDialogOpen()) return
           if (cmd.enabled && !cmd.enabled()) return
           e.preventDefault()
           void cmd.run()

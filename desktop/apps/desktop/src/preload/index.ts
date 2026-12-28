@@ -6,9 +6,11 @@ const api: SheetToolsApi = {
   exportDialog: (name, text) => ipcRenderer.invoke(CH.exportDialog, name, text),
   fetchText: (url) => ipcRenderer.invoke(CH.fetchText, url),
   legacyFiles: () => ipcRenderer.invoke(CH.legacyFiles),
+  legacyFile: (name) => ipcRenderer.invoke(CH.legacyFile, name),
   serveFiles(handler) {
     ipcRenderer.removeAllListeners(CH.filesRequest)
     ipcRenderer.on(CH.filesRequest, async (_e, req: FileRequest) => {
+      if (Date.now() >= req.deadline) return
       let reply: FileReply
       try {
         reply = { id: req.id, ok: true, value: await handler(req.op, req.args) }

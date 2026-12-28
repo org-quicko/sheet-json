@@ -31,6 +31,11 @@ function commitThen(fn: () => void | Promise<void>) {
   ;(document.activeElement as HTMLElement | null)?.blur?.()
   return new Promise<void>((resolve) => setTimeout(() => resolve(fn()), 0))
 }
+/** The file on screen: in the modeler, the schema or the workbook of the view that shows. */
+const currentFile = () => {
+  const m = useModeler.getState()
+  return m.active ? (m.view === "schema" ? m.schema?.file : m.dataFile) : st().active
+}
 const isData = () => !!activeDoc()?.data
 
 export function getCommands(): Command[] {
@@ -85,9 +90,11 @@ export function getCommands(): Command[] {
       id: "file.delete",
       group: "File",
       label: "Delete current file",
-      enabled: () => !!activeDoc(),
+      enabled: () => !!currentFile(),
       run: () => {
-        const a = st().active
+        const a = currentFile()
+        // the modeler asks by itself, and leaves the schema of the same name alone
+        if (a && useModeler.getState().active) return useModeler.getState().remove(a)
         if (a && window.confirm(`Delete ${a} from this workspace? This cannot be undone.`)) void st().deleteFile(a)
       },
     },
@@ -96,16 +103,16 @@ export function getCommands(): Command[] {
       id: "file.rename",
       group: "File",
       label: "Rename current file…",
-      enabled: () => !!activeDoc(),
+      enabled: () => !!currentFile(),
       run: () => {
-        const a = st().active
+        const a = currentFile()
         if (!a) return
         st().askPrompt({
           title: "Rename file",
           label: "New name (the extension is kept)",
           initial: stripExt(a),
           confirmLabel: "Rename",
-          onSubmit: (v) => void st().renameFile(a, v),
+          onSubmit: (v) => void (useModeler.getState().active ? useModeler.getState().rename(a, v) : st().renameFile(a, v)),
         })
       },
     },

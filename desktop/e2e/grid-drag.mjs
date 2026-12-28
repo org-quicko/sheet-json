@@ -5,9 +5,13 @@ import { chromium, _electron } from "playwright"
 import { spawn, execSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import path from "node:path"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const target = process.argv[2] === "desktop" ? "desktop" : "web"
+// A profile and an old workspace folder of its own: the test saves files and accepts every question.
+const tmp = mkdtempSync(path.join(tmpdir(), "sheet-tools-grid-"))
 let server
 let browser
 let page
@@ -33,7 +37,7 @@ async function open() {
   } else {
     execSync("pnpm --filter @sheet-tools/desktop build", { cwd: root, stdio: "ignore", detached: true })
     const electronPath = (await import("node:module")).createRequire(path.join(root, "apps/desktop/package.json"))("electron")
-    browser = await _electron.launch({ executablePath: electronPath, args: [path.join(root, "apps/desktop"), "--no-sandbox", "--disable-gpu"] })
+    browser = await _electron.launch({ executablePath: electronPath, args: [path.join(root, "apps/desktop"), "--no-sandbox", "--disable-gpu", `--user-data-dir=${path.join(tmp, "user")}`], env: { ...process.env, SHEET_TOOLS_WORKSPACE: tmp } })
     page = await browser.firstWindow()
   }
   await page.waitForLoadState()
@@ -225,6 +229,7 @@ try {
   console.error("FAIL", e.message)
 } finally {
   await browser?.close()
+  rmSync(tmp, { recursive: true, force: true })
   if (server?.pid) try { process.kill(-server.pid) } catch {} // the whole group: pnpm and the Vite it started
 }
 process.exit(failures ? 1 : 0)

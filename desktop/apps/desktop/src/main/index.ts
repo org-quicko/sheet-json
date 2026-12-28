@@ -2,7 +2,9 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, net, shell, type MenuItemCon
 import { promises as fs } from "node:fs"
 import { basename, join } from "node:path"
 import { CH } from "../shared"
+import { legacyNames, legacyText } from "./legacy-folder"
 import { McpManager } from "./mcp-manager"
+import { readLimited } from "./read-limited"
 import { RendererFiles } from "./renderer-files"
 import { initAutoUpdate } from "./updater"
 
@@ -24,28 +26,18 @@ async function loadConfig(): Promise<{ workspace?: string }> {
 
 const MAX_FILE = 100_000_000
 
-/**
- * The .json files of the workspace folder that versions before IndexedDB used. The renderer copies them into IndexedDB once.
- * The folder itself is left as it is.
- */
-async function legacyFiles(): Promise<{ name: string; text: string }[]> {
-  const dir = process.env["SHEET_TOOLS_WORKSPACE"] || (await loadConfig()).workspace || join(app.getPath("documents"), "Sheet Tools")
-  let names: string[]
-  try {
-    names = (await fs.readdir(dir, { withFileTypes: true })).filter((e) => e.isFile() && e.name.endsWith(".json") && !e.name.startsWith(".")).map((e) => e.name)
-  } catch {
-    return []
-  }
-  const out: { name: string; text: string }[] = []
-  for (const name of names) {
-    const p = join(dir, name)
-    if ((await fs.stat(p)).size <= MAX_FILE) out.push({ name, text: await fs.readFile(p, "utf8") })
-  }
-  return out
+/** The workspace folder that versions before IndexedDB used, and whether the person chose it. It is only read. */
+async function legacyFolder(): Promise<{ dir: string; chosen: boolean }> {
+  const dir = process.env["SHEET_TOOLS_WORKSPACE"] || (await loadConfig()).workspace
+  return { dir: dir || join(app.getPath("documents"), "Sheet Tools"), chosen: !!dir }
 }
 
 function registerIpc() {
-  ipcMain.handle(CH.legacyFiles, () => legacyFiles())
+  ipcMain.handle(CH.legacyFiles, async () => {
+    const { dir, chosen } = await legacyFolder()
+    return legacyNames(dir, chosen)
+  })
+  ipcMain.handle(CH.legacyFile, async (_e, name: string) => legacyText((await legacyFolder()).dir, String(name)))
   ipcMain.handle(CH.mcpStatus, () => mcp.status())
   // The window buttons are drawn over the app's own title bar (Windows and Linux), so they follow the app theme.
   ipcMain.on(CH.windowTheme, (_e, dark: boolean) => {
@@ -69,9 +61,7 @@ function registerIpc() {
     }
     if (!res.ok) throw new Error(`the server answered ${res.status} ${res.statusText}`.trim())
     if (Number(res.headers.get("content-length") ?? 0) > MAX_FILE) throw new Error("the file is too large")
-    const text = await res.text()
-    if (text.length > MAX_FILE) throw new Error("the file is too large")
-    return text
+    return readLimited(res, MAX_FILE)
   })
   ipcMain.handle(CH.exportDialog, async (_e, name: string, text: string) => {
     const res = await dialog.showSaveDialog(win!, { title: "Export a copy", defaultPath: join(app.getPath("documents"), basename(String(name))), filters: [{ name: "JSON", extensions: ["json"] }] })

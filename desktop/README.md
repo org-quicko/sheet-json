@@ -27,7 +27,7 @@ pnpm typecheck && pnpm test && pnpm build
 
 **"Electron uninstall" error?** pnpm blocks dependency install scripts by default, so Electron's binary was never downloaded. The repo now allow-lists `electron` and `esbuild` (in `package.json` and `pnpm-workspace.yaml`), but if you installed before pulling this, run `pnpm install --force` or `pnpm setup:electron` once, then `pnpm dev:desktop`.
 
-Both apps keep the workspace files in IndexedDB. The first time the desktop app starts with this storage, it copies the `.json` files of the workspace folder that older versions used (`~/Documents/Sheet Tools`, the folder you chose, or `SHEET_TOOLS_WORKSPACE`) into IndexedDB. It does not change or delete that folder.
+Both apps keep the workspace files in IndexedDB. The first time the desktop app starts with this storage, it copies the `.json` files of the workspace folder that older versions used (`~/Documents/Sheet Tools`, the folder you chose, or `SHEET_TOOLS_WORKSPACE`) into IndexedDB. It does not change or delete that folder. If a file or the folder cannot be read, the app says so and tries again at the next start.
 
 ## Files
 

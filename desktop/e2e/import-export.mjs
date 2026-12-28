@@ -152,6 +152,21 @@ try {
   await page.waitForTimeout(800)
   check("file: stored under its name", (await stored()).includes("local.data.json"), true)
 
+  // Keys typed in the dialog do not reach the workbook behind it.
+  const rows = async () => (await page.getByText(/^\d+ rows?$/).first().innerText())
+  await page.getByRole("gridcell").first().click()
+  const before = await rows()
+  await page.getByRole("button", { name: "Import workbook…" }).first().click()
+  await tab("Paste").click()
+  await dialog().getByLabel("JSON").press("ControlOrMeta+Shift+Backspace")
+  await dialog().getByLabel("JSON").press("ControlOrMeta+Enter")
+  check("workbook shortcuts in the dialog: the rows stay as they are", await rows(), before)
+  await page.keyboard.press("Escape")
+  await dialog().waitFor({ state: "hidden" })
+  await page.getByRole("gridcell").first().click()
+  await page.keyboard.press("ControlOrMeta+Shift+Backspace")
+  check("the same shortcut without a dialog: the row is deleted", (await rows()) !== before, true)
+
   // Export: the open schema, from the File menu and from the Explorer's menu.
   const exportedPath = path.join(tmp, "exported.schema.json")
   if (target === "desktop") await app.evaluate(({ dialog }, f) => void (dialog.showSaveDialog = async () => ({ canceled: false, filePath: f })), exportedPath)
