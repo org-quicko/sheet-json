@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
 import { createSheetToolsServer, startHttp, Workspace, type RunningHttp } from "../src/index.ts"
 import { workbookToJsonSchemaText } from "@sheet-tools/core"
@@ -389,5 +390,25 @@ describe("http transport", () => {
     expect(asked).toHaveLength(1)
     expect(JSON.parse(await readFile(src, "utf8")).sheets[0].blocks[0].rows).toHaveLength(4)
     await client.close()
+  })
+})
+
+describe("the server that ships with the plugin", () => {
+  it("keeps the keys of an object field when something else is edited", async () => {
+    const def = (name: string) =>
+      workbookToJsonSchemaText({
+        name,
+        sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [{ name: "address", type: "object", properties: [{ name: "city", type: "string", required: true }, { name: "pin", type: "integer", required: true, nullable: true }] }] }] }],
+      })
+    await writeFile(join(dir, "o.schema.json"), def("before"))
+    const client = new Client({ name: "test", version: "0" })
+    const server = new URL("../../../../resources/plugins/sheet-builder/server/sheet-tools-mcp.mjs", import.meta.url).pathname
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [server], env: { ...(process.env as Record<string, string>), SHEET_TOOLS_WORKSPACE: dir } }))
+    try {
+      expect((await call(client, "schema_update_workbook", { file: "o.schema.json", new_name: "after" })).isError).toBe(false)
+    } finally {
+      await client.close()
+    }
+    expect(await read("o.schema.json")).toEqual(JSON.parse(def("after")))
   })
 })

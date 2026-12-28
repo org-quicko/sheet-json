@@ -127,6 +127,41 @@ describe("object fields", () => {
     expect(checkValue({ zone: 1 }, { type: "object" })).toBeNull()
   })
 
+  /** The schema of the object column, with other rules in it, read and written again. */
+  const roundTrip = (rules: object) => {
+    const at = (s: any) => s.properties.sheets.items.oneOf[0].properties.blocks.items.oneOf[0].properties.rows.items
+    const schema = workbookToJsonSchema(def)
+    at(schema).items[0] = { type: "object", ...rules }
+    const read = jsonSchemaToWorkbook(schema)
+    return { rule: (read.sheets[0]!.blocks[0] as any).columns[0], written: at(workbookToJsonSchema(read)).items[0] }
+  }
+
+  it("keeps which keys must be there, which may be null, and whether others are allowed", () => {
+    const rules = { properties: { city: { type: "string" }, pin: { type: ["integer", "null"] } }, required: ["pin"], additionalProperties: true }
+    const { rule, written } = roundTrip(rules)
+    expect(written).toEqual({ type: "object", ...rules })
+    expect(checkValue({ pin: null, zone: 1 }, rule)).toBeNull()
+    expect(checkValue({ city: "Pune" }, rule)).toMatch(/^pin:/)
+    expect(checkValue({ city: null, pin: 1 }, rule)).toMatch(/^city:/)
+  })
+
+  it("allows other keys when the schema does not say", () => {
+    expect(checkValue({ zone: 1 }, roundTrip({ properties: { city: { type: "string" } } }).rule)).toBeNull()
+  })
+
+  it("does not take a value of another type for the right one", () => {
+    expect(checkValue({ city: 77 }, address)).toMatch(/^city: Expected string/)
+    expect(checkValue({ city: "Pune", pin: "002" }, address)).toMatch(/^pin: Expected integer/)
+  })
+
+  it("does not take what every object has for a key", () => {
+    expect(checkValue({}, { type: "object", properties: [{ name: "constructor", type: "string", required: true }] })).toMatch(/^constructor:/)
+  })
+
+  it("writes allowed numbers as numbers", () => {
+    expect(roundTrip({ properties: { n: { type: "integer", enum: [1, 2] } }, additionalProperties: false }).written.properties.n.enum).toEqual([1, 2])
+  })
+
   it("drops the properties when the field stops being an object", async () => {
     const { applyOp } = await import("../src")
     const r = applyOp(def, [], { t: "updateField", sheet: "s", block: "t", field: "address", patch: { type: "string" } })
@@ -278,5 +313,14 @@ describe("a table whose header differs from the schema", () => {
     const found = issues(["nick", "age"], [[null, "old"]])
     expect(cells(found)).toEqual([[0, 1, "age"]])
     expect(found.filter((i) => i.row < 0)).toHaveLength(1)
+  })
+})
+
+describe("a very large check", () => {
+  it("reports every problem", () => {
+    const n = 200_000
+    const rows = Array.from({ length: n }, () => ["old"])
+    const data = { "@entity": "workbook" as const, name: "w", sheets: [{ "@entity": "sheet" as const, name: "s", blocks: [{ "@entity": "table" as const, name: "t", header: ["age"], rows }] }] }
+    expect(validateWorkbook(data, { name: "w", sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [{ name: "age", type: "integer" }] }] }] })).toHaveLength(n)
   })
 })

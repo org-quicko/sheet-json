@@ -6122,7 +6122,7 @@ var require_patternProperties = __commonJS({
         if (patterns.length === 0 || alwaysValidPatterns.length === patterns.length && (!it.opts.unevaluated || it.props === true)) {
           return;
         }
-        const checkProperties = opts.strictSchema && !opts.allowMatchingProperties && parentSchema.properties;
+        const checkProperties2 = opts.strictSchema && !opts.allowMatchingProperties && parentSchema.properties;
         const valid = gen.name("valid");
         if (it.props !== true && !(it.props instanceof codegen_1.Name)) {
           it.props = (0, util_2.evaluatedPropsToName)(gen, it.props);
@@ -6131,7 +6131,7 @@ var require_patternProperties = __commonJS({
         validatePatternProperties();
         function validatePatternProperties() {
           for (const pat of patterns) {
-            if (checkProperties)
+            if (checkProperties2)
               checkMatchingProperties(pat);
             if (it.allErrors) {
               validateProperties(pat);
@@ -6143,7 +6143,7 @@ var require_patternProperties = __commonJS({
           }
         }
         function checkMatchingProperties(pat) {
-          for (const prop in checkProperties) {
+          for (const prop in checkProperties2) {
             if (new RegExp(pat).test(prop)) {
               (0, util_1.checkStrictMode)(it, `property ${prop} matches pattern ${pat} (use allowMatchingProperties)`);
             }
@@ -21618,17 +21618,29 @@ function parseWorkbookDataText(text2) {
 // ../core/src/schema.ts
 function fieldSchema(field, nullable2 = false) {
   const s = {};
-  s.type = field.required && !nullable2 ? field.type : [field.type, "null"];
+  s.type = nullable2 || (field.nullable ?? !field.required) ? [field.type, "null"] : field.type;
   if (field.format) s.format = field.format.toLowerCase();
   if (field.description) s.description = field.description;
   if (field.examples?.length) s.examples = field.examples;
-  if (field.enum?.length) s.enum = field.enum;
+  if (field.enum?.length) s.enum = field.enum.map((v) => typedText(v, field.type));
   if (field.pattern) s.pattern = field.pattern;
   if (field.minLength !== void 0) s.minLength = field.minLength;
   if (field.maxLength !== void 0) s.maxLength = field.maxLength;
   if (field.minimum !== void 0) s.minimum = field.minimum;
   if (field.maximum !== void 0) s.maximum = field.maximum;
+  if (field.type === "object" && field.properties) {
+    const named = field.properties.filter((p) => p.name);
+    s.properties = Object.fromEntries(named.map((p) => [p.name, fieldSchema(p)]));
+    const required2 = named.filter((p) => p.required).map((p) => p.name);
+    if (required2.length) s.required = required2;
+    s.additionalProperties = !!field.additionalProperties;
+  }
   return s;
+}
+function typedText(text2, type) {
+  if ((type === "number" || type === "integer") && text2.trim() && Number.isFinite(Number(text2))) return Number(text2);
+  if (type === "boolean" && (text2 === "true" || text2 === "false")) return text2 === "true";
+  return text2;
 }
 var nameProp = (name) => ({ type: "string", enum: [name] });
 var entityProp = (entity) => ({ type: "string", enum: [entity] });
@@ -21725,6 +21737,17 @@ function fieldFromSchema(name, s, nullable2 = false) {
   for (const k of ["minLength", "maxLength", "minimum", "maximum"]) {
     if (typeof s?.[k] === "number") field[k] = s[k];
   }
+  if (type === "object" && s?.properties && typeof s.properties === "object") {
+    field.properties = Object.entries(s.properties).map(([k, v]) => {
+      const key = fieldFromSchema(k, v);
+      const nullable3 = !key.required;
+      delete key.required;
+      if (Array.isArray(s.required) && s.required.includes(k)) key.required = true;
+      if (nullable3 !== !key.required) key.nullable = nullable3;
+      return key;
+    });
+    if (s.additionalProperties !== false) field.additionalProperties = true;
+  }
   return field;
 }
 function deref(root, node) {
@@ -21819,6 +21842,7 @@ function checkValue(value2, rule) {
       break;
   }
   if (!ok) return `Expected ${rule.type}, got ${typeof value2}`;
+  if (rule.type === "object" && rule.properties) return checkProperties(typeof value2 === "object" ? value2 : JSON.parse(s), rule.properties, rule.additionalProperties);
   if (rule.type === "string") {
     if (rule.minLength !== void 0 && s.length < rule.minLength) return `Minimum length is ${rule.minLength}`;
     if (rule.maxLength !== void 0 && s.length > rule.maxLength) return `Maximum length is ${rule.maxLength}`;
@@ -21837,6 +21861,24 @@ function checkValue(value2, rule) {
   }
   return null;
 }
+function checkProperties(value2, properties, others = false) {
+  const record2 = value2;
+  for (const key of others ? [] : Object.keys(record2)) {
+    if (!properties.some((p) => p.name === key)) return `Unknown key "${key}"`;
+  }
+  for (const p of properties) {
+    const message = checkKey(Object.hasOwn(record2, p.name) ? record2[p.name] : void 0, p);
+    if (message) return `${p.name}: ${message}`;
+  }
+  return null;
+}
+function checkKey(value2, p) {
+  if (value2 === void 0) return p.required ? "Value is required" : null;
+  if (value2 === null) return p.nullable ?? !p.required ? null : p.required ? "Value is required" : "Value cannot be null";
+  const type = Array.isArray(value2) ? "array" : typeof value2;
+  if (p.type === "integer" ? !Number.isInteger(value2) : type !== p.type) return `Expected ${p.type}, got ${type}`;
+  return checkValue(value2, p);
+}
 function isJson(s, pred) {
   try {
     return pred(JSON.parse(s));
@@ -21853,10 +21895,12 @@ function validateBlock(sheetName, data, def) {
     return issues;
   }
   if (data["@entity"] === "table" && blockDef.kind === "table") {
-    const n = blockDef.columns.length;
-    if (data.header.length !== n || data.header.some((h, i) => h !== blockDef.columns[i]?.name)) {
+    const { columns } = blockDef;
+    if (data.header.length !== columns.length || data.header.some((h, i) => h !== columns[i]?.name)) {
       issues.push({ sheet: sheetName, block: data.name, row: -1, col: -1, message: "Header does not match the schema columns", severity: "error" });
     }
+    const rules = data.header.map((h, i) => columns[i]?.name === h ? columns[i] : columns.find((c) => c.name === h));
+    const n = rules.length;
     data.rows.forEach((row, r) => {
       if (!Array.isArray(row)) {
         issues.push({ sheet: sheetName, block: data.name, row: r, col: 0, message: "Row is not an array", severity: "error" });
@@ -21866,7 +21910,8 @@ function validateBlock(sheetName, data, def) {
         issues.push({ sheet: sheetName, block: data.name, row: r, col: 0, message: `Expected ${n} cells, found ${row.length}`, severity: "error" });
       }
       for (let c = 0; c < Math.min(n, row.length); c++) {
-        const col = blockDef.columns[c];
+        const col = rules[c];
+        if (!col) continue;
         const message = checkValue(row[c], col);
         if (message) issues.push({ sheet: sheetName, block: data.name, row: r, col: c, field: col.name, message, severity: "error" });
       }
@@ -21894,7 +21939,7 @@ function validateWorkbook(data, def) {
     issues.push({ sheet: "", block: "", row: -1, col: -1, message: `Workbook name "${data.name}" differs from schema "${def.name}"`, severity: "warning" });
   }
   for (const sheet of data.sheets) {
-    for (const block of sheet.blocks) issues.push(...validateBlock(sheet.name, block, def));
+    for (const block of sheet.blocks) for (const issue2 of validateBlock(sheet.name, block, def)) issues.push(issue2);
   }
   return issues;
 }
@@ -21944,7 +21989,7 @@ var strictName = external_exports.string().trim().min(1).max(200);
 var index = external_exports.number().int().min(0);
 var cellValue = external_exports.unknown().describe("A string, number, boolean, null, object or array");
 function createToolContext(server2, host) {
-  const approved = /* @__PURE__ */ new Set();
+  const approved = host.approved ?? /* @__PURE__ */ new Set();
   const approve = async (path) => {
     if (approved.has(path)) return;
     await ask(`An MCP client wants to read and change ${path}`, "The file is edited in place and stays where it is. Approved until Sheet Tools restarts.");
@@ -22486,7 +22531,10 @@ function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, writeFile
     ...f.minimum !== void 0 ? { minimum: f.minimum } : {},
     ...f.maximum !== void 0 ? { maximum: f.maximum } : {},
     ...f.enum ? { enum: f.enum } : {},
-    ...f.examples ? { examples: f.examples } : {}
+    ...f.examples ? { examples: f.examples } : {},
+    ...f.nullable !== void 0 ? { nullable: f.nullable } : {},
+    ...f.properties ? { keys: f.properties.map(fieldOut) } : {},
+    ...f.additionalProperties ? { other_keys: true } : {}
   });
   const getSDef = (def, sheet) => {
     const s = def.sheets.find((x) => x.name === sheet);
@@ -22500,7 +22548,7 @@ function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, writeFile
     return b;
   };
   const fieldsOf = (b) => b.kind === "table" ? b.columns : b.items;
-  const fieldShape = external_exports.object({
+  const fieldRules = {
     name: strictName,
     type: external_exports.enum(["string", "number", "integer", "boolean", "object", "array"]).default("string"),
     required: external_exports.boolean().optional().describe("The value must be filled in (not null). Fields are optional by default."),
@@ -22513,6 +22561,15 @@ function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, writeFile
     maximum: external_exports.number().optional(),
     enum: external_exports.array(external_exports.string()).optional().describe("Allowed values"),
     examples: external_exports.array(external_exports.string()).optional()
+  };
+  const flatField = external_exports.object({
+    ...fieldRules,
+    nullable: external_exports.boolean().optional().describe("Only for a key of an object: whether its value may be null. By default a required key may not be null and any other key may."),
+    other_keys: external_exports.boolean().optional().describe('Only for type "object" with keys: keys that are not listed are allowed too. Default false.')
+  });
+  const keyShape = external_exports.lazy(() => fieldShape);
+  const fieldShape = flatField.extend({
+    keys: external_exports.array(keyShape).optional().describe('Only for type "object": the keys of the object, each with the same rules as a field. Leave out to allow any object. In schema_update_field, an empty array removes the keys.')
   });
   const toField = (f, base) => {
     const out = { ...base ?? { name: f.name ?? "", type: "string" } };
@@ -22524,6 +22581,8 @@ function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, writeFile
     set("name", f.name);
     set("type", f.type);
     if (f.required !== void 0) out.required = f.required || void 0;
+    set("nullable", f.nullable);
+    if (f.other_keys !== void 0) set("additionalProperties", f.other_keys || null);
     set("description", f.description);
     set("format", f.format);
     set("pattern", f.pattern);
@@ -22533,6 +22592,16 @@ function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, writeFile
     set("maximum", f.maximum);
     set("enum", f.enum);
     set("examples", f.examples);
+    if (f.keys !== void 0) {
+      if (!f.keys.length) delete out.properties;
+      else {
+        if (out.type !== "object") throw new ToolError(`"${out.name}" has keys, so its type must be object.`);
+        dupKey(out.name, f.keys);
+        out.properties = f.keys.map((k) => toField(k));
+      }
+    }
+    if (out.type !== "object") delete out.properties;
+    if (!out.properties) delete out.additionalProperties;
     if (out.pattern) {
       try {
         new RegExp(out.pattern);
@@ -22546,6 +22615,10 @@ function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, writeFile
   };
   const schemaFileArg = external_exports.string().describe("Schema file: a name in the workspace (report.schema.json) or an absolute path to a file opened from disk. Edits are saved in place.");
   const loadDefChecked = (file) => loadSchemaFile(file);
+  const dupKey = (object3, keys) => {
+    const d = keys.find((k, i) => keys.findIndex((x) => x.name === k.name) !== i);
+    if (d) throw new ToolError(`Key "${d.name}" is given twice in "${object3}".`);
+  };
   const dupField = (fields) => {
     const d = fields.find((f, i) => fields.findIndex((g) => g.name === f.name) !== i);
     if (d) throw new ToolError(`Field "${d.name}" is given twice.`);

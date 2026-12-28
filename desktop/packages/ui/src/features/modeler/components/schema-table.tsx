@@ -95,6 +95,9 @@ function keyOps(owner: string, keys: FieldDef[], set: (next: FieldDef[]) => void
           // `undefined` in a patch clears the rule, as in a model change.
           const merged: FieldDef = { ...k, ...patch }
           if (merged.type !== "object") delete merged.properties
+          if (!merged.properties) delete merged.additionalProperties
+          // "Required" in the table sets both rules: the key is there and it is not null.
+          if ("required" in patch) delete merged.nullable
           return Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined && v !== "")) as unknown as FieldDef
         }),
       )
@@ -337,7 +340,7 @@ function ObjectKeysDialog({ field, onSave, onClose }: { field: FieldDef; onSave:
           <DialogDescription className="text-xs text-muted-foreground">Choose what a value of this object field can contain.</DialogDescription>
           <div role="radiogroup" aria-label="Object schema" className="flex gap-2">
             {choice(false, "Any object", "No schema: a value can have any keys and any values.")}
-            {choice(true, "Define its keys", "A value can only have the keys below, and each value is checked against its rules.")}
+            {choice(true, "Define its keys", field.additionalProperties ? "The keys below are checked against their rules. The schema also allows other keys." : "A value can only have the keys below, and each value is checked against its rules.")}
           </div>
           {defined && (
             <div className="min-h-0 flex-1 overflow-auto rounded-md border border-border" role="table" aria-label={`Keys of ${field.name}`}>

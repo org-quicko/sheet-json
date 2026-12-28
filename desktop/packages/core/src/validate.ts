@@ -14,7 +14,7 @@ export interface CellIssue {
   severity: "error" | "warning"
 }
 
-type Rule = Pick<FieldDef, "type" | "required" | "minLength" | "maxLength" | "minimum" | "maximum" | "enum" | "pattern" | "properties">
+type Rule = Pick<FieldDef, "type" | "required" | "minLength" | "maxLength" | "minimum" | "maximum" | "enum" | "pattern" | "properties" | "additionalProperties">
 
 /** Returns an error message for a single value, or null when it is valid. */
 export function checkValue(value: unknown, rule: Rule): string | null {
@@ -44,7 +44,7 @@ export function checkValue(value: unknown, rule: Rule): string | null {
       break
   }
   if (!ok) return `Expected ${rule.type}, got ${typeof value}`
-  if (rule.type === "object" && rule.properties) return checkProperties(typeof value === "object" ? value : JSON.parse(s), rule.properties)
+  if (rule.type === "object" && rule.properties) return checkProperties(typeof value === "object" ? value : JSON.parse(s), rule.properties, rule.additionalProperties)
   if (rule.type === "string") {
     if (rule.minLength !== undefined && s.length < rule.minLength) return `Minimum length is ${rule.minLength}`
     if (rule.maxLength !== undefined && s.length > rule.maxLength) return `Maximum length is ${rule.maxLength}`
@@ -66,16 +66,25 @@ export function checkValue(value: unknown, rule: Rule): string | null {
 }
 
 /** Checks the keys of an object value against the properties of its field. Returns the first problem, with the key path. */
-function checkProperties(value: object, properties: FieldDef[]): string | null {
+function checkProperties(value: object, properties: FieldDef[], others = false): string | null {
   const record = value as Record<string, unknown>
-  for (const key of Object.keys(record)) {
+  for (const key of others ? [] : Object.keys(record)) {
     if (!properties.some((p) => p.name === key)) return `Unknown key "${key}"`
   }
   for (const p of properties) {
-    const message = checkValue(record[p.name], p)
+    const message = checkKey(Object.hasOwn(record, p.name) ? record[p.name] : undefined, p)
     if (message) return `${p.name}: ${message}`
   }
   return null
+}
+
+/** Checks the value of an object key. It is JSON, not the text of a cell, so its type must be exact: "2" is not an integer. */
+function checkKey(value: unknown, p: FieldDef): string | null {
+  if (value === undefined) return p.required ? "Value is required" : null
+  if (value === null) return (p.nullable ?? !p.required) ? null : p.required ? "Value is required" : "Value cannot be null"
+  const type = Array.isArray(value) ? "array" : typeof value
+  if (p.type === "integer" ? !Number.isInteger(value) : type !== p.type) return `Expected ${p.type}, got ${type}`
+  return checkValue(value, p)
 }
 
 function isJson(s: string, pred: (j: unknown) => boolean): boolean {
@@ -142,7 +151,7 @@ export function validateWorkbook(data: WorkbookData, def: WorkbookDef): CellIssu
     issues.push({ sheet: "", block: "", row: -1, col: -1, message: `Workbook name "${data.name}" differs from schema "${def.name}"`, severity: "warning" })
   }
   for (const sheet of data.sheets) {
-    for (const block of sheet.blocks) issues.push(...validateBlock(sheet.name, block, def))
+    for (const block of sheet.blocks) for (const issue of validateBlock(sheet.name, block, def)) issues.push(issue)
   }
   return issues
 }

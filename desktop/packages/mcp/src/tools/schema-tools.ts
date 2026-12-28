@@ -35,7 +35,9 @@ export function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, wr
     ...(f.maximum !== undefined ? { maximum: f.maximum } : {}),
     ...(f.enum ? { enum: f.enum } : {}),
     ...(f.examples ? { examples: f.examples } : {}),
+    ...(f.nullable !== undefined ? { nullable: f.nullable } : {}),
     ...(f.properties ? { keys: f.properties.map(fieldOut) } : {}),
+    ...(f.additionalProperties ? { other_keys: true } : {}),
   })
   const getSDef = (def: WorkbookDef, sheet: string) => {
     const s = def.sheets.find((x) => x.name === sheet)
@@ -65,7 +67,11 @@ export function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, wr
     examples: z.array(z.string()).optional(),
   }
   // A key can have keys of its own. TypeScript cannot infer a recursive type, so it is written out here.
-  const flatField = z.object(fieldRules)
+  const flatField = z.object({
+    ...fieldRules,
+    nullable: z.boolean().optional().describe("Only for a key of an object: whether its value may be null. By default a required key may not be null and any other key may."),
+    other_keys: z.boolean().optional().describe('Only for type "object" with keys: keys that are not listed are allowed too. Default false.'),
+  })
   type KeyOutput = z.output<typeof flatField> & { keys?: KeyOutput[] }
   type KeyInput = z.input<typeof flatField> & { keys?: KeyInput[] }
   const keyShape: z.ZodType<KeyOutput, z.ZodTypeDef, KeyInput> = z.lazy(() => fieldShape)
@@ -86,6 +92,8 @@ export function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, wr
     set("name", f.name)
     set("type", f.type)
     if (f.required !== undefined) out.required = f.required || undefined
+    set("nullable", f.nullable)
+    if (f.other_keys !== undefined) set("additionalProperties", f.other_keys || null)
     set("description", f.description)
     set("format", f.format)
     set("pattern", f.pattern)
@@ -105,6 +113,7 @@ export function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, wr
     }
     // Only an object has keys.
     if (out.type !== "object") delete out.properties
+    if (!out.properties) delete out.additionalProperties
     if (out.pattern) {
       try {
         new RegExp(out.pattern)
