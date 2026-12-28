@@ -129,6 +129,16 @@ mvn -f lib/java/in-org-quicko-sheet-generator/pom.xml install -Dgpg.skip=true
 
 `-Dgpg.skip=true` skips release signing for local builds.
 
+To release a Java library, raise the version in its `pom.xml` and merge to `main`. The
+[workflow](.github/workflows/publish-java.yml) tests both libraries and publishes each version that is not on
+Maven Central yet. It needs these repository secrets:
+
+| Secret | Value |
+| --- | --- |
+| `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD` | A user token from [central.sonatype.com](https://central.sonatype.com/usertoken), not the login of the account |
+| `MAVEN_GPG_PRIVATE_KEY` | The signing key: `gpg --armor --export-secret-keys <key id>` |
+| `MAVEN_GPG_PASSPHRASE` | The passphrase of that key |
+
 The Node.js libraries use npm. From either library's directory, run:
 
 ```shell
