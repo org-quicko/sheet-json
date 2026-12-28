@@ -429,7 +429,7 @@ export function Workbench({ links = {} }: { links?: Links }) {
         <>
       <Titlebar />
       {modeler ? (
-        <ModelerView renderGrid={(doc) => <WorkbookGrid doc={doc} />} />
+        <ModelerView renderGrid={(doc) => <WorkbookGrid doc={doc} />} footer={<McpCard />} />
       ) : (
       <div className="flex min-h-0 flex-1">
         {sidebar && <Sidebar />}

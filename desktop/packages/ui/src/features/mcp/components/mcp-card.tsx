@@ -57,7 +57,7 @@ export function McpCard() {
         </Button>
       </div>
       <div className="mt-2 max-h-24 overflow-auto text-[11px] text-muted-foreground" aria-label="MCP activity">
-        {status.activity.length === 0 && <p>43 tools for files, schemas and data. No calls yet.</p>}
+        {status.activity.length === 0 && <p>Tools for files, schemas and data. No calls yet.</p>}
         {status.activity.slice(0, 6).map((a, i) => (
           <p key={i} className={a.ok ? "" : "text-destructive"}>
             {new Date(a.time).toLocaleTimeString()} · {a.tool} · {a.summary}

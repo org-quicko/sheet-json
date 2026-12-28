@@ -45,8 +45,8 @@ function Row({ depth, children, selected, onClick, onContextMenu, node, expanded
 
 const stem = (f: string) => stripExt(stripExt(f))
 
-/** The Explorer: schemas and workbooks in two sections. The open schema unfolds into sheets and blocks. */
-export function Explorer() {
+/** The Explorer: schemas and workbooks in two sections. The open schema unfolds into sheets and blocks. `footer` stays below the files. */
+export function Explorer({ footer }: { footer?: React.ReactNode }) {
   const schema = useModeler((s) => s.schema)
   const schemas = useModeler((s) => s.schemas)
   const sel = useModeler((s) => s.sel)
@@ -174,6 +174,7 @@ export function Explorer() {
         })}
         {nav === "data" && dataFiles.length === 0 && <p className="px-2 py-1 text-muted-foreground">No workbooks yet. Right-click a schema to create an empty one.</p>}
       </div>
+      {footer}
       <ContextMenu menu={menu} onClose={close} />
     </aside>
   )
