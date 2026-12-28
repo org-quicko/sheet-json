@@ -9,17 +9,17 @@
 				{
 					"@entity": "table",
 					"name": "movies_table",
-					"header": ["movie_id", "title", "release_year", "director", "genre", "runtime_minutes", "average_rating", "vote_count"],
+					"header": ["movie_id", "title", "release_year", "director", "genre", "cast", "production", "runtime_minutes", "average_rating", "vote_count"],
 					"rows": [
-						["MV-001", "The Last Monsoon", 2024, "Mira Shah", "Drama", 112, 8.5, 2],
-						["MV-002", "Signal from Europa", 2025, "Arun Rao", "Science fiction", 128, 9.5, 2],
-						["MV-003", "Platform Seven", 2026, "Leena Roy", "Mystery", 98, null, 0]
+						["MV-001", "The Last Monsoon", 2024, "Mira Shah", "Drama", ["Isha Menon", "Kabir Sen"], { "studio": "Blue Lantern", "countries": ["IN"], "budget": 48500000.75 }, 112, 8.5, 2],
+						["MV-002", "Signal from Europa", 2025, "Arun Rao", "Science fiction", ["Tara Bose"], { "studio": "Orbit House", "countries": ["IN", "FR"], "budget": null }, 128, 9.5, 2],
+						["MV-003", "Platform Seven", 2026, "Leena Roy", "Mystery", [], { "studio": "Night Train", "countries": ["IN"] }, 98, null, 0]
 					]
 				},
 				{
 					"@entity": "list",
 					"name": "summary_list",
-					"items": [{ "total_movies": 3 }, { "total_votes": 4 }, { "rated_movies": 2 }]
+					"items": [{ "total_movies": 3 }, { "total_votes": 4 }, { "rated_movies": 2 }, { "genres": ["Drama", "Mystery", "Science fiction"] }]
 				}
 			]
 		},

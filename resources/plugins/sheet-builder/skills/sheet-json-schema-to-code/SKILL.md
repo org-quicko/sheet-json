@@ -90,7 +90,9 @@ JsonMapper mapper = new in.org.quicko.sheet.mapper.JsonMapper();
 CapitalGainsWorkbook workbook = mapper.readValue(json, CapitalGainsWorkbook.class);
 ```
 
-Generated Java row classes expose typed getters and setters (`getString`, `getBigDecimal`, `getLong` underneath, by the schema's `type` and `format`). A `number` with `"format": "BigDecimal"` becomes `java.math.BigDecimal`, an `integer` with `"format": "Long"` becomes `Long`, and a plain `integer` becomes `Integer`.
+Generated Java row classes expose typed getters and setters (`getString`, `getBigDecimal`, `getLong` underneath, by the schema's `type` and `format`). A `number` with `"format": "BigDecimal"` becomes `java.math.BigDecimal`, an `integer` with `"format": "Long"` becomes `Long`, a plain `number` becomes `Double`, and a plain `integer` becomes `Integer`. An `array` becomes a `List` of the type of its `items`. An `object` with `properties` becomes a nested class of the row with a getter and a setter for each key, and one without them becomes `Map<String, Object>`. In TypeScript, the keys of an object and the items of an array are typed and checked too.
+
+The value of a list item cannot be an object, or an array of objects or arrays. Both generators refuse a schema that has one, so put such data in a table.
 
 ## Make the types good
 

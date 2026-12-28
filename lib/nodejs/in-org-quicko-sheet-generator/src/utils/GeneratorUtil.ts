@@ -174,7 +174,7 @@ export class GeneratorUtil {
 			case "boolean":
 				return "z.boolean()";
 			case "object":
-				return "z.record(z.string(), z.json().optional())";
+				return this.getZodObject(field);
 			case "array":
 				return field.items && !Array.isArray(field.items) && typeof field.items === "object"
 					? `z.array(${this.getZodType(field.items)})`
@@ -182,6 +182,25 @@ export class GeneratorUtil {
 			default:
 				return fallback;
 		}
+	}
+
+	/**
+	 * Converts the JSON Schema of an object to a zod schema. With no `properties`, any object is
+	 * valid. A key that is not in `required` can be absent.
+	 */
+	private static getZodObject(field: Record<string, any>): string {
+		const properties: [string, Record<string, any>][] = Object.entries(field.properties ?? {});
+		if (properties.length === 0) {
+			return "z.record(z.string(), z.json())";
+		}
+
+		const keys = properties.map(([key, schema]) => `${this.propertyName(key)}: ${this.getZodType(schema)}${field.required?.includes(key) ? "" : ".exactOptional()"}`);
+		const shape = `{ ${keys.join(", ")} }`;
+		const others = field.additionalProperties;
+		if (others === false) {
+			return `z.strictObject(${shape})`;
+		}
+		return `z.object(${shape}).catchall(${others && typeof others === "object" ? this.getZodType(others) : "z.json()"})`;
 	}
 
 	/**

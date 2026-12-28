@@ -1,0 +1,56 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<groupId>in.org.quicko.moviespace</groupId>
+	<artifactId>moviespace</artifactId>
+	<version>1.0.0</version>
+
+	<properties>
+		<maven.compiler.release>25</maven.compiler.release>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<sheet-core-version>2.0.0</sheet-core-version>
+		<sheet-generator-version>2.1.0</sheet-generator-version>
+	</properties>
+
+	<dependencies>
+		<dependency>
+			<groupId>in.org.quicko.sheet</groupId>
+			<artifactId>core</artifactId>
+			<version>${sheet-core-version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter</artifactId>
+			<version>5.11.2</version>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<version>3.13.0</version>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.5.4</version>
+			</plugin>
+			<!-- The generated classes are in the repository, so a build does not write them again. See the README. -->
+			<plugin>
+				<groupId>in.org.quicko.sheet</groupId>
+				<artifactId>generator</artifactId>
+				<version>${sheet-generator-version}</version>
+				<configuration>
+					<sourcePath>${project.basedir}/src/main/resources/movies_workbook.schema.json</sourcePath>
+					<targetPackage>in.org.quicko.moviespace.generated</targetPackage>
+					<outputDirectory>${project.basedir}/src/main/java</outputDirectory>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+</project>

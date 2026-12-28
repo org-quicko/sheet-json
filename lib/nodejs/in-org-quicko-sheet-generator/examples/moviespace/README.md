@@ -4,9 +4,22 @@ MovieSpace is a fictional film catalogue where viewers rate films from 1 to 10 a
 
 | Sheet | Block | Purpose |
 | --- | --- | --- |
-| `movies_sheet` | `movies_table` | One row per film with its ID, title, year, director, genre, runtime, average rating and vote count |
-| `movies_sheet` | `summary_list` | Total films, total votes and number of films with votes |
+| `movies_sheet` | `movies_table` | One row per film with its ID, title, year, director, genre, cast, production, runtime, average rating and vote count |
+| `movies_sheet` | `summary_list` | Total films, total votes, number of films with votes and the genres |
 | `ratings_sheet` | `ratings_table` | One row per vote with a movie ID, viewer ID, score and optional review |
+
+## Types of the fields
+
+The [schema](schema/movies_workbook.schema.json) shows each kind of field that you can define in Sheet Tools.
+
+| Field | Schema | TypeScript |
+| --- | --- | --- |
+| `release_year` | `integer` | `number`, checked as a whole number |
+| `vote_count` | `integer` with the format `long` | `number`. The format is for Java |
+| `cast` | `array` with `string` items | `string[]` |
+| `production` | `object` with the required keys `studio` and `countries`, and the optional key `budget` | `{ studio: string; countries: string[]; budget?: number \| null }` |
+
+A film with a key that the schema does not have, or without a studio, is not valid.
 
 ## Add a vote
 
@@ -37,15 +50,16 @@ From the generator package directory, run the tests for vote submission, catalog
 npm test -- tests/submitMovieRating.test.ts tests/moviesWorkbookGeneration.test.ts
 ```
 
-## Regenerate the schema and TypeScript
+## Regenerate the TypeScript
 
-Run these commands from the generator package directory after changing the sample.
+Run these commands from the generator package directory after you change the schema.
 
 ```sh
 npm run build
 cd examples/moviespace
-node ../../dist/commands/json-to-schema.cjs --input input --output schema
 node ../../dist/commands/schema-to-object.cjs --input schema --output generated
 ```
 
-The first command after `cd` infers the [JSON Schema](schema/movies_workbook.schema.json). The second writes the [TypeScript files](generated/index.ts). Keep application rules outside `generated/` because regeneration replaces the generated files.
+The last command writes the [TypeScript files](generated/index.ts). To start a new schema from a sample, use `json-to-schema`. It finds the type of each column, but not the keys of an object, the items of an array or the format of a number. Add these in Sheet Tools. Keep application rules outside `generated/` because regeneration replaces the generated files.
+
+For the same example in Java, see [MovieSpace for Java](../../../../java/in-org-quicko-sheet-generator/examples/moviespace/).

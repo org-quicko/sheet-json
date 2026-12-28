@@ -1,0 +1,380 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "enum": [
+        "movies_workbook"
+      ]
+    },
+    "@entity": {
+      "type": "string",
+      "enum": [
+        "workbook"
+      ]
+    },
+    "sheets": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "enum": [
+                  "movies_sheet"
+                ]
+              },
+              "@entity": {
+                "type": "string",
+                "enum": [
+                  "sheet"
+                ]
+              },
+              "blocks": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "enum": [
+                            "movies_table"
+                          ]
+                        },
+                        "@entity": {
+                          "type": "string",
+                          "enum": [
+                            "table"
+                          ]
+                        },
+                        "header": {
+                          "type": "array",
+                          "items": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "movie_id"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "title"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "release_year"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "director"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "genre"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "cast"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "production"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "runtime_minutes"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "average_rating"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "vote_count"
+                              ]
+                            }
+                          ],
+                          "additionalItems": false,
+                          "minItems": 10,
+                          "maxItems": 10
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "studio": {
+                                    "type": "string"
+                                  },
+                                  "countries": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "budget": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ],
+                                    "format": "bigdecimal"
+                                  }
+                                },
+                                "required": [
+                                  "studio",
+                                  "countries"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              {
+                                "type": "integer",
+                                "format": "long"
+                              }
+                            ],
+                            "additionalItems": false,
+                            "minItems": 10,
+                            "maxItems": 10
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "@entity",
+                        "header",
+                        "rows"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "enum": [
+                            "summary_list"
+                          ]
+                        },
+                        "@entity": {
+                          "type": "string",
+                          "enum": [
+                            "list"
+                          ]
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "total_movies": {
+                                "type": "integer",
+                                "format": "long"
+                              },
+                              "total_votes": {
+                                "type": "integer",
+                                "format": "long"
+                              },
+                              "rated_movies": {
+                                "type": "integer",
+                                "format": "long"
+                              },
+                              "genres": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "@entity",
+                        "items"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "name",
+              "@entity",
+              "blocks"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "enum": [
+                  "ratings_sheet"
+                ]
+              },
+              "@entity": {
+                "type": "string",
+                "enum": [
+                  "sheet"
+                ]
+              },
+              "blocks": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "enum": [
+                            "ratings_table"
+                          ]
+                        },
+                        "@entity": {
+                          "type": "string",
+                          "enum": [
+                            "table"
+                          ]
+                        },
+                        "header": {
+                          "type": "array",
+                          "items": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "movie_id"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "viewer_id"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "rating"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "review"
+                              ]
+                            }
+                          ],
+                          "additionalItems": false,
+                          "minItems": 4,
+                          "maxItems": 4
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            ],
+                            "additionalItems": false,
+                            "minItems": 4,
+                            "maxItems": 4
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "@entity",
+                        "header",
+                        "rows"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "name",
+              "@entity",
+              "blocks"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "name",
+    "@entity",
+    "sheets"
+  ]
+}

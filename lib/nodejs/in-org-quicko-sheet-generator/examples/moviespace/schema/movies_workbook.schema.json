@@ -88,6 +88,18 @@
                             {
                               "type": "string",
                               "enum": [
+                                "cast"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "production"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
                                 "runtime_minutes"
                               ]
                             },
@@ -105,8 +117,8 @@
                             }
                           ],
                           "additionalItems": false,
-                          "minItems": 8,
-                          "maxItems": 8
+                          "minItems": 10,
+                          "maxItems": 10
                         },
                         "rows": {
                           "type": "array",
@@ -120,7 +132,7 @@
                                 "type": "string"
                               },
                               {
-                                "type": "number"
+                                "type": "integer"
                               },
                               {
                                 "type": "string"
@@ -129,7 +141,39 @@
                                 "type": "string"
                               },
                               {
-                                "type": "number"
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "studio": {
+                                    "type": "string"
+                                  },
+                                  "countries": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "budget": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ],
+                                    "format": "bigdecimal"
+                                  }
+                                },
+                                "required": [
+                                  "studio",
+                                  "countries"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "integer"
                               },
                               {
                                 "type": [
@@ -138,12 +182,13 @@
                                 ]
                               },
                               {
-                                "type": "number"
+                                "type": "integer",
+                                "format": "long"
                               }
                             ],
                             "additionalItems": false,
-                            "minItems": 8,
-                            "maxItems": 8
+                            "minItems": 10,
+                            "maxItems": 10
                           }
                         }
                       },
@@ -175,13 +220,22 @@
                             "type": "object",
                             "properties": {
                               "total_movies": {
-                                "type": "number"
+                                "type": "integer",
+                                "format": "long"
                               },
                               "total_votes": {
-                                "type": "number"
+                                "type": "integer",
+                                "format": "long"
                               },
                               "rated_movies": {
-                                "type": "number"
+                                "type": "integer",
+                                "format": "long"
+                              },
+                              "genres": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
                               }
                             },
                             "additionalProperties": false

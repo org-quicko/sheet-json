@@ -67,6 +67,8 @@ The generated beans apply the field rules of the JSON schema: the type, `null` i
 
 Ensure your IDE recognizes the generated directory as part of your project's source paths. Do not edit the generated files. Change the JSON schema and generate again.
 
+The generated code for an object with optional keys uses `exactOptional()`, which needs zod 4.3 or later. Leave such a key out when it has no value. `undefined` is not valid.
+
 ### Example
 
 [MovieSpace](examples/moviespace/) shows how to generate a `MoviesWorkbook`, add viewer ratings, and calculate vote counts and average ratings for a film catalogue.
