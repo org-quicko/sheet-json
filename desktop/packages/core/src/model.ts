@@ -2,6 +2,7 @@
 
 export type FieldType = "string" | "number" | "integer" | "boolean" | "object" | "array"
 export type FieldFormat = "Long" | "BigDecimal"
+export const FIELD_FORMATS: FieldFormat[] = ["Long", "BigDecimal"]
 
 export interface FieldDef {
   name: string
@@ -17,6 +18,17 @@ export interface FieldDef {
   enum?: string[]
   /** Not nullable: the value must be filled in. Off by default, so every field is optional (null allowed) unless marked required. */
   required?: boolean
+  /**
+   * Only for a key of an object, where "must be present" (`required`) and "may be null" are separate rules. Unset, the two go
+   * together as in a table: a required key is not null, any other key may be.
+   */
+  nullable?: boolean
+  /** For an `object` field: its keys and their rules. Not set means any object is allowed. */
+  properties?: FieldDef[]
+  /** For an `object` field with `properties`: other keys are allowed too. Unset: only the listed keys. */
+  additionalProperties?: boolean
+  /** For an `array` field: the rules of each item. Not set means items of any type. */
+  items?: FieldDef
 }
 
 export interface TableDef {
@@ -48,6 +60,9 @@ export interface WorkbookDef {
 }
 
 export const FIELD_TYPES: FieldType[] = ["string", "number", "integer", "boolean", "object", "array"]
+
+/** The rules of the items of an array that holds values of one type. */
+export const arrayItems = (type: FieldType): FieldDef => ({ name: "item", type, nullable: false })
 
 export function newField(name = ""): FieldDef {
   return { name, type: "string" }

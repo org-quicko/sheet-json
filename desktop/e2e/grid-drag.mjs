@@ -5,9 +5,13 @@ import { chromium, _electron } from "playwright"
 import { spawn, execSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import path from "node:path"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const target = process.argv[2] === "desktop" ? "desktop" : "web"
+// A profile and an old workspace folder of its own: the test saves files and accepts every question.
+const tmp = mkdtempSync(path.join(tmpdir(), "sheet-tools-grid-"))
 let server
 let browser
 let page
@@ -29,12 +33,11 @@ async function open() {
     }
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined }) // set CHROMIUM_PATH to use an existing Chromium
     page = await browser.newPage({ viewport: { width: 1360, height: 760 } })
-    await page.addInitScript(() => ((window.showSaveFilePicker = undefined), (window.showOpenFilePicker = undefined)))
     await page.goto("http://localhost:5198/")
   } else {
     execSync("pnpm --filter @sheet-tools/desktop build", { cwd: root, stdio: "ignore", detached: true })
     const electronPath = (await import("node:module")).createRequire(path.join(root, "apps/desktop/package.json"))("electron")
-    browser = await _electron.launch({ executablePath: electronPath, args: [path.join(root, "apps/desktop"), "--no-sandbox", "--disable-gpu"] })
+    browser = await _electron.launch({ executablePath: electronPath, args: [path.join(root, "apps/desktop"), "--no-sandbox", "--disable-gpu", `--user-data-dir=${path.join(tmp, "user")}`], env: { ...process.env, SHEET_TOOLS_WORKSPACE: tmp } })
     page = await browser.firstWindow()
   }
   await page.waitForLoadState()
@@ -197,8 +200,8 @@ try {
   await editorTabs.nth(1).click({ button: "right" })
   await page.getByRole("menuitem", { name: "Close Others" }).click()
   check("Close Others leaves one tab", await tabCount(), 1)
-  // Saving writes the schema next to the data, and the explorer shows one file for the pair (web: the in-page save dialog; desktop uses a native one).
-  if (target === "web") {
+  // Saving writes the schema next to the data, and the explorer shows one file for the pair. Both apps keep files in IndexedDB.
+  {
     await page.keyboard.press("Control+s")
     await page.getByRole("dialog").getByRole("textbox").fill("demo")
     await page.getByRole("dialog").getByRole("button", { name: "Save" }).click()
@@ -208,7 +211,7 @@ try {
     check("the saved data file is listed", explorer.includes("demo.data.json"), true)
     check("its schema file is not listed on its own", explorer.includes("demo.schema.json"), false)
     check("the explorer has no Data/Schema sections", /DATA FILES|SCHEMA FILES/.test(explorer), false)
-    // web storage is IndexedDB: list the saved file names
+    // list the saved file names
     const names = await page.evaluate(
       () =>
         new Promise((resolve) => {
@@ -226,6 +229,7 @@ try {
   console.error("FAIL", e.message)
 } finally {
   await browser?.close()
+  rmSync(tmp, { recursive: true, force: true })
   if (server?.pid) try { process.kill(-server.pid) } catch {} // the whole group: pnpm and the Vite it started
 }
 process.exit(failures ? 1 : 0)

@@ -1,5 +1,5 @@
 import { useStore } from "#stores/workspace"
-import { useModeler } from "#stores/modeler"
+import { openWorkbook, useModeler } from "#stores/modeler"
 import { stripExt } from "#lib/utils"
 import { activeDoc } from "#stores/workspace"
 import { jumpToProblem } from "#lib/problems"
@@ -31,6 +31,11 @@ function commitThen(fn: () => void | Promise<void>) {
   ;(document.activeElement as HTMLElement | null)?.blur?.()
   return new Promise<void>((resolve) => setTimeout(() => resolve(fn()), 0))
 }
+/** The file on screen: in the modeler, the schema or the workbook of the view that shows. */
+const currentFile = () => {
+  const m = useModeler.getState()
+  return m.active ? (m.view === "schema" ? m.schema?.file : m.dataFile) : st().active
+}
 const isData = () => !!activeDoc()?.data
 
 export function getCommands(): Command[] {
@@ -53,9 +58,12 @@ export function getCommands(): Command[] {
       group: "File",
       label: "Export schema…",
       inInput: true,
-      enabled: isData,
-      run: () => st().exportSchema(st().active!),
+      enabled: () => (useModeler.getState().active ? !!useModeler.getState().schema : isData()),
+      run: () => (useModeler.getState().active ? useModeler.getState().exportSchema() : st().exportSchema(st().active!)),
     },
+    { id: "file.check-schema", group: "File", label: "Apply schema…", enabled: () => !!openWorkbook(), run: () => useModeler.getState().showImport("schema", true) },
+    { id: "file.uncheck-schema", group: "File", label: "Remove schema", enabled: () => !!openWorkbook()?.checkedBy, run: () => useModeler.getState().stopCheck() },
+    { id: "file.import", group: "File", label: "Import from file, pasted text or URL…", enabled: () => useModeler.getState().active, run: () => useModeler.getState().showImport() },
     { id: "file.open", group: "File", label: "Open file…", keys: "$mod+o", inInput: true, run: () => (useModeler.getState().active ? void useModeler.getState().importFile() : st().openFromDisk()) },
     { id: "file.save", group: "File", label: "Save", keys: "$mod+s", inInput: true, enabled: () => useModeler.getState().active || !!activeDoc(), run: () => commitThen(() => (useModeler.getState().active ? useModeler.getState().saveAll() : st().save())) },
     { id: "file.save-as", group: "File", label: "Save as…", keys: "$mod+Shift+s", inInput: true, enabled: () => (useModeler.getState().active ? !!useModeler.getState().schema || !!useModeler.getState().dataFile : !!activeDoc()), run: () => commitThen(async () => void (useModeler.getState().active ? await useModeler.getState().saveAs() : await st().saveAs())) },
@@ -82,9 +90,11 @@ export function getCommands(): Command[] {
       id: "file.delete",
       group: "File",
       label: "Delete current file",
-      enabled: () => !!activeDoc(),
+      enabled: () => !!currentFile(),
       run: () => {
-        const a = st().active
+        const a = currentFile()
+        // the modeler asks by itself, and leaves the schema of the same name alone
+        if (a && useModeler.getState().active) return useModeler.getState().remove(a)
         if (a && window.confirm(`Delete ${a} from this workspace? This cannot be undone.`)) void st().deleteFile(a)
       },
     },
@@ -93,16 +103,16 @@ export function getCommands(): Command[] {
       id: "file.rename",
       group: "File",
       label: "Rename current file…",
-      enabled: () => !!activeDoc(),
+      enabled: () => !!currentFile(),
       run: () => {
-        const a = st().active
+        const a = currentFile()
         if (!a) return
         st().askPrompt({
           title: "Rename file",
           label: "New name (the extension is kept)",
           initial: stripExt(a),
           confirmLabel: "Rename",
-          onSubmit: (v) => void st().renameFile(a, v),
+          onSubmit: (v) => void (useModeler.getState().active ? useModeler.getState().rename(a, v) : st().renameFile(a, v)),
         })
       },
     },
@@ -122,6 +132,20 @@ export function getCommands(): Command[] {
         if (!status.running) return st().toast("Start the MCP server first", "error")
         await p.copyText?.(status.claudeCodeCommand)
         st().toast("Claude Code command copied")
+      },
+    },
+    {
+      id: "mcp.copy-codex",
+      group: "MCP",
+      label: "Copy Codex config",
+      enabled: () => !!st().platform?.mcp,
+      run: async () => {
+        const p = st().platform
+        const status = await p?.mcp?.status()
+        if (!p || !status) return
+        if (!status.running) return st().toast("Start the MCP server first", "error")
+        await p.copyText?.(status.codexConfig)
+        st().toast("Codex config copied. Paste it into ~/.codex/config.toml")
       },
     },
     {

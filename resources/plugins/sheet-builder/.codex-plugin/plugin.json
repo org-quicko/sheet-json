@@ -1,0 +1,25 @@
+{
+  "name": "sheet-builder",
+  "version": "0.5.0",
+  "description": "Design, convert and generate code for sheet-json, a spreadsheet-shaped JSON format (workbooks, sheets, tables and lists).",
+  "author": {
+    "name": "Quicko"
+  },
+  "homepage": "https://github.com/org-quicko/sheet-json",
+  "repository": "https://github.com/org-quicko/sheet-json",
+  "keywords": [
+    "sheet-json",
+    "spreadsheet",
+    "xlsx",
+    "schema",
+    "codegen"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.codex-plugin/mcp.json",
+  "interface": {
+    "displayName": "Sheet Builder",
+    "shortDescription": "Design, convert and generate code for sheet-json",
+    "developerName": "Quicko",
+    "category": "Developer Tools"
+  }
+}

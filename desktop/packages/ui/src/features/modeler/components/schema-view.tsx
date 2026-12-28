@@ -15,7 +15,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 export function SchemaView() {
   const schema = useModeler((s) => s.schema)
   const sel = useModeler((s) => s.sel)
-  const importFile = useModeler((s) => s.importFile)
+  const showImport = useModeler((s) => s.showImport)
 
   if (!schema)
     return (
@@ -23,8 +23,8 @@ export function SchemaView() {
         <Button onClick={promptNewSchema}>
           <Plus /> New schema
         </Button>
-        <Button onClick={() => void importFile("schema")}>
-          <FolderOpen /> Open schema…
+        <Button onClick={() => showImport("schema")}>
+          <FolderOpen /> Import schema…
         </Button>
         <Button variant="ghost" onClick={() => useWelcome.getState().show()}>
           Welcome

@@ -206,6 +206,78 @@ describe("ObjectGeneratorUtil", () => {
 		for (const value of [3, "a", null]) expect(RulesRow.safeParse([[value]]).success).toBe(false);
 	});
 
+	const ADDRESS = {
+		type: ["object", "null"],
+		properties: {
+			city: { type: "string" },
+			pin: { type: ["integer", "null"] },
+			"floor-no": { type: "integer" },
+			geo: { type: "object", properties: { lat: { type: "number" } }, required: ["lat"], additionalProperties: false },
+		},
+		required: ["city", "pin"],
+		additionalProperties: false,
+	};
+
+	it("checks the keys of an object in a table cell", async () => {
+		const { RulesRow } = await generate(tableSchema({ address: ADDRESS }));
+		const accepts = (address: unknown) => RulesRow.safeParse([address]).success;
+
+		expect(accepts(null)).toBe(true);
+		expect(accepts({ city: "Pune", pin: null })).toBe(true);
+		expect(accepts({ city: "Pune", pin: 411001, "floor-no": 2, geo: { lat: 18.5 } })).toBe(true);
+		expect(accepts({ city: "Pune" })).toBe(false);
+		expect(accepts({ city: null, pin: 1 })).toBe(false);
+		expect(accepts({ city: "Pune", pin: "411001" })).toBe(false);
+		expect(accepts({ city: "Pune", pin: 1, geo: {} })).toBe(false);
+		expect(accepts({ city: "Pune", pin: 1, zone: 1 })).toBe(false);
+	});
+
+	it("keeps the keys that an object allows but does not list", async () => {
+		const open = { type: "object", properties: { city: { type: "string" } }, required: ["city"] };
+		const { RulesRow } = await generate(tableSchema({ any: open, numbers: { ...open, additionalProperties: { type: "number" } } }));
+		const row = [{ city: "Pune", zone: ["x"] }, { city: "Pune", zone: 1 }];
+
+		expect(RulesRow.parse(row)).toEqual(row);
+		expect(RulesRow.safeParse([row[0], row[0]]).success).toBe(false);
+	});
+
+	it("checks the keys of each object in an array", async () => {
+		const { RulesRow } = await generate(tableSchema({ addresses: { type: "array", items: { ...ADDRESS, type: "object" } } }));
+
+		expect(RulesRow.safeParse([[{ city: "Pune", pin: 1 }]]).success).toBe(true);
+		expect(RulesRow.safeParse([[{ city: "Pune", pin: 1 }, { pin: 1 }]]).success).toBe(false);
+	});
+
+	it("generates code that compiles for each type of a column", async () => {
+		const types = ["string", "number", "integer", "boolean", "object", "array"];
+		await generate(tableSchema({
+			...Object.fromEntries(types.map((type) => [type, { type: [type, "null"] }])),
+			...Object.fromEntries(types.map((type) => [`${type}_items`, { type: "array", items: { type } }])),
+			address: ADDRESS,
+			open_address: { ...ADDRESS, additionalProperties: true },
+			addresses: { type: "array", items: ADDRESS },
+		}));
+		fs.writeFileSync(
+			path.join(workDir, "usage.ts"),
+			`import { TableUtil, Workbook } from "@in-org-quicko/sheet-core";
+import { RulesRow, RulesRowUtil, RulesTableUtil } from "./index";
+
+export function use(row: RulesRow, workbook: import("./index").RulesWorkbook): Workbook {
+	const table = RulesTableUtil.create();
+	TableUtil.addRow(table, row);
+	const city: string | undefined = RulesRowUtil.getAddress(row)?.city;
+	const pin: number | null | undefined = RulesRowUtil.getAddress(row)?.pin;
+	const items: number[] = RulesRowUtil.getIntegerItems(row);
+	RulesRowUtil.setAddress(row, { city: city ?? "Pune", pin: pin ?? items[0] });
+	// @ts-expect-error The pin is a number
+	RulesRowUtil.setAddress(row, { city: "Pune", pin: "411001" });
+	return workbook;
+}
+`,
+		);
+		expect(compile()).toBe("");
+	});
+
 	it("rejects incomplete rows before adding or replacing them", async () => {
 		const { OrdersTableUtil, OrdersRowUtil } = await generateOrders();
 		const table = OrdersTableUtil.create();
@@ -506,6 +578,11 @@ SummaryListUtil.addTotalOrders(OrdersSheetUtil.getSummaryList(sheet)!, "2");
 TableUtil.addRow(table, ["ORD-3", "10"]);
 `,
 		);
+		expect(compile()).toBe("");
+	});
+
+	/** Compiles the code in the work directory in strict mode, and returns the errors. */
+	function compile(): string {
 		const nodeModules = path.join(PACKAGE_DIR, "node_modules").replaceAll("\\", "/");
 		fs.writeFileSync(
 			path.join(workDir, "tsconfig.json"),
@@ -525,7 +602,6 @@ TableUtil.addRow(table, ["ORD-3", "10"]);
 
 		const tsc = path.join(PACKAGE_DIR, "node_modules", "typescript-native", "bin", "tsc");
 		const result = spawnSync(process.execPath, [tsc, "-p", workDir], { encoding: "utf-8" });
-		expect(result.stdout).toBe("");
-		expect(result.status).toBe(0);
-	});
+		return result.stdout || result.stderr || (result.status === 0 ? "" : `exit ${result.status}`);
+	}
 });

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
+  applyOp,
+  arrayItems,
   checkValue,
   createEmptyData,
   inferWorkbookDef,
@@ -8,6 +10,7 @@ import {
   parseWorkbookDataText,
   validateWorkbook,
   workbookToJsonSchema,
+  type FieldDef,
   type WorkbookDef,
 } from "../src"
 
@@ -100,6 +103,72 @@ describe("validation", () => {
     expect(checkValue("true", { type: "boolean" })).toBeNull()
     expect(checkValue("[1]", { type: "array" })).toBeNull()
     expect(checkValue("abc", { type: "string", maxLength: 2 })).toBe("Maximum length is 2")
+  })
+})
+
+describe("object fields", () => {
+  const address = {
+    name: "address",
+    type: "object" as const,
+    properties: [
+      { name: "city", type: "string" as const, required: true },
+      { name: "pin", type: "integer" as const },
+    ],
+  }
+  const def: WorkbookDef = { name: "w", sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [address] }] }] }
+
+  it("keeps the properties of an object field through the JSON Schema", () => {
+    expect(jsonSchemaToWorkbook(workbookToJsonSchema(def))).toEqual(def)
+  })
+
+  it("checks an object value against its properties", () => {
+    expect(checkValue({ city: "Pune", pin: 411001 }, address)).toBeNull()
+    expect(checkValue('{"city":"Pune"}', address)).toBeNull()
+    expect(checkValue({ pin: 411001 }, address)).toBe("city: Value is required")
+    expect(checkValue({ city: "Pune", pin: "x" }, address)).toMatch(/^pin: Expected integer/)
+    expect(checkValue({ city: "Pune", zone: 1 }, address)).toBe('Unknown key "zone"')
+    expect(checkValue({ zone: 1 }, { type: "object" })).toBeNull()
+  })
+
+  /** The schema of the object column, with other rules in it, read and written again. */
+  const roundTrip = (rules: object) => {
+    const at = (s: any) => s.properties.sheets.items.oneOf[0].properties.blocks.items.oneOf[0].properties.rows.items
+    const schema = workbookToJsonSchema(def)
+    at(schema).items[0] = { type: "object", ...rules }
+    const read = jsonSchemaToWorkbook(schema)
+    return { rule: (read.sheets[0]!.blocks[0] as any).columns[0], written: at(workbookToJsonSchema(read)).items[0] }
+  }
+
+  it("keeps which keys must be there, which may be null, and whether others are allowed", () => {
+    const rules = { properties: { city: { type: "string" }, pin: { type: ["integer", "null"] } }, required: ["pin"], additionalProperties: true }
+    const { rule, written } = roundTrip(rules)
+    expect(written).toEqual({ type: "object", ...rules })
+    expect(checkValue({ pin: null, zone: 1 }, rule)).toBeNull()
+    expect(checkValue({ city: "Pune" }, rule)).toMatch(/^pin:/)
+    expect(checkValue({ city: null, pin: 1 }, rule)).toMatch(/^city:/)
+  })
+
+  it("allows other keys when the schema does not say", () => {
+    expect(checkValue({ zone: 1 }, roundTrip({ properties: { city: { type: "string" } } }).rule)).toBeNull()
+  })
+
+  it("does not take a value of another type for the right one", () => {
+    expect(checkValue({ city: 77 }, address)).toMatch(/^city: Expected string/)
+    expect(checkValue({ city: "Pune", pin: "002" }, address)).toMatch(/^pin: Expected integer/)
+  })
+
+  it("does not take what every object has for a key", () => {
+    expect(checkValue({}, { type: "object", properties: [{ name: "constructor", type: "string", required: true }] })).toMatch(/^constructor:/)
+  })
+
+  it("writes allowed numbers as numbers", () => {
+    expect(roundTrip({ properties: { n: { type: "integer", enum: [1, 2] } }, additionalProperties: false }).written.properties.n.enum).toEqual([1, 2])
+  })
+
+  it("drops the properties when the field stops being an object", async () => {
+    const { applyOp } = await import("../src")
+    const r = applyOp(def, [], { t: "updateField", sheet: "s", block: "t", field: "address", patch: { type: "string" } })
+    expect((r.def.sheets[0]!.blocks[0] as any).columns[0].properties).toBeUndefined()
   })
 })
 
@@ -225,5 +294,63 @@ describe("data-first sync", () => {
       expect(opError(def, { t: "addField", sheet: "s", block: "t", field: { name: "a", type: "string" } })).toMatch(/already exists/)
       expect(opError(def, { t: "removeBlock", sheet: "s", block: "nope" })).toMatch(/no block/)
     })
+  })
+})
+
+describe("a table whose header differs from the schema", () => {
+  const def: WorkbookDef = {
+    name: "w",
+    sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [{ name: "name", type: "string", required: true }, { name: "age", type: "integer" }] }] }],
+  }
+  const issues = (header: string[], rows: any[][]) =>
+    validateWorkbook({ "@entity": "workbook", name: "w", sheets: [{ "@entity": "sheet", name: "s", blocks: [{ "@entity": "table", name: "t", header, rows }] }] }, def)
+  const cells = (found: ReturnType<typeof issues>) => found.filter((i) => i.row >= 0).map((i) => [i.row, i.col, i.field])
+
+  it("judges each cell by the column with its header's name, and still reports the header", () => {
+    const found = issues(["age", "name"], [[31, "Asha"], ["old", "Ben"], [45, null]])
+    expect(cells(found)).toEqual([[1, 0, "age"], [2, 1, "name"]])
+    expect(found.filter((i) => i.row < 0)).toHaveLength(1)
+  })
+
+  it("has no rule for a column that the schema does not have", () => {
+    const found = issues(["nick", "age"], [[null, "old"]])
+    expect(cells(found)).toEqual([[0, 1, "age"]])
+    expect(found.filter((i) => i.row < 0)).toHaveLength(1)
+  })
+})
+
+describe("a very large check", () => {
+  it("reports every problem", () => {
+    const n = 200_000
+    const rows = Array.from({ length: n }, () => ["old"])
+    const data = { "@entity": "workbook" as const, name: "w", sheets: [{ "@entity": "sheet" as const, name: "s", blocks: [{ "@entity": "table" as const, name: "t", header: ["age"], rows }] }] }
+    expect(validateWorkbook(data, { name: "w", sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [{ name: "age", type: "integer" }] }] }] })).toHaveLength(n)
+  })
+})
+
+describe("array fields", () => {
+  const tags = (items?: FieldDef) => ({ name: "tags", type: "array" as const, required: true, ...(items ? { items } : {}) })
+  const def = (field: FieldDef): WorkbookDef => ({ name: "w", sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [field] }] }] })
+
+  it("keeps the item type through the JSON Schema, and any type when there is none", () => {
+    for (const field of [tags(), tags(arrayItems("integer")), tags({ name: "item", type: "object", properties: [{ name: "city", type: "string", required: true }] })]) {
+      expect(jsonSchemaToWorkbook(workbookToJsonSchema(def(field)))).toEqual(def(field))
+    }
+  })
+
+  it("checks each item, in a value and in the text of a cell", () => {
+    const numbers = tags(arrayItems("integer"))
+    expect(checkValue([1, 2], numbers)).toBeNull()
+    expect(checkValue([], numbers)).toBeNull()
+    expect(checkValue([1, "2"], numbers)).toBe("Item 2: Expected integer, got string")
+    expect(checkValue('[1, "2"]', numbers)).toMatch(/^Item 2:/)
+    expect(checkValue([null], numbers)).toMatch(/^Item 1:/)
+    expect(checkValue([""], tags(arrayItems("string")))).toBeNull()
+    expect(checkValue([1, "x", null], tags())).toBeNull()
+  })
+
+  it("drops the item type when the field stops being an array", () => {
+    const r = applyOp(def(tags(arrayItems("integer"))), [], { t: "updateField", sheet: "s", block: "t", field: "tags", patch: { type: "string" } })
+    expect(r.def).toEqual(def({ name: "tags", type: "string", required: true }))
   })
 })

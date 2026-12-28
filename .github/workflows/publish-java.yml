@@ -1,0 +1,67 @@
+name: Publish Java libraries to Maven Central
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'lib/java/in-org-quicko-sheet-core/src/main/**'
+      - 'lib/java/in-org-quicko-sheet-core/pom.xml'
+      - 'lib/java/in-org-quicko-sheet-generator/src/main/**'
+      - 'lib/java/in-org-quicko-sheet-generator/pom.xml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time, so that two runs do not upload the same version.
+concurrency: publish-java
+
+jobs:
+  publish-java:
+    name: Build & Publish in.org.quicko.sheet
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lib/java
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Java
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+          server-id: central
+          server-username-env-var: MAVEN_CENTRAL_USERNAME
+          server-password-env-var: MAVEN_CENTRAL_PASSWORD
+
+      # The generator uses the core library, so core comes first.
+      - name: Build and test
+        run: |
+          for lib in core generator; do
+            mvn -B -f "in-org-quicko-sheet-$lib/pom.xml" install -Dgpg.skip
+          done
+
+      # The run ends when Maven Central has checked the files. Central then publishes them by itself, which can take a while.
+      - name: Publish the versions that are not on Maven Central
+        run: |
+          for lib in core generator; do
+            pom="in-org-quicko-sheet-$lib/pom.xml"
+            version=$(mvn -q -f "$pom" help:evaluate -Dexpression=project.version -DforceStdout)
+            status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://repo1.maven.org/maven2/in/org/quicko/sheet/$lib/$version/$lib-$version.pom")
+            case "$status" in
+              200) echo "$lib $version is already published" ;;
+              404) mvn -B -f "$pom" deploy -DskipTests -Dgpg.signer=bc -DautoPublish=true -DwaitUntil=validated ;;
+              *) echo "::error::Maven Central answered $status for $lib $version"; exit 1 ;;
+            esac
+          done
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}

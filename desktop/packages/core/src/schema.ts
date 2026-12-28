@@ -8,17 +8,32 @@ import { SheetJsonError } from "./data"
 function fieldSchema(field: FieldDef, nullable = false): Record<string, unknown> {
   const s: Record<string, unknown> = {}
   // Optional is the default, written the way sheet-json does it: the type plus "null".
-  s.type = field.required && !nullable ? field.type : [field.type, "null"]
+  s.type = nullable || (field.nullable ?? !field.required) ? [field.type, "null"] : field.type
   if (field.format) s.format = field.format.toLowerCase()
   if (field.description) s.description = field.description
   if (field.examples?.length) s.examples = field.examples
-  if (field.enum?.length) s.enum = field.enum
+  if (field.enum?.length) s.enum = field.enum.map((v) => typedText(v, field.type))
   if (field.pattern) s.pattern = field.pattern
   if (field.minLength !== undefined) s.minLength = field.minLength
   if (field.maxLength !== undefined) s.maxLength = field.maxLength
   if (field.minimum !== undefined) s.minimum = field.minimum
   if (field.maximum !== undefined) s.maximum = field.maximum
+  if (field.type === "object" && field.properties) {
+    const named = field.properties.filter((p) => p.name)
+    s.properties = Object.fromEntries(named.map((p) => [p.name, fieldSchema(p)]))
+    const required = named.filter((p) => p.required).map((p) => p.name)
+    if (required.length) s.required = required
+    s.additionalProperties = !!field.additionalProperties
+  }
+  if (field.type === "array" && field.items) s.items = fieldSchema(field.items)
   return s
+}
+
+/** Allowed values are kept as text; in the JSON Schema they have the type of the field, or no value could match them. */
+function typedText(text: string, type: FieldType): unknown {
+  if ((type === "number" || type === "integer") && text.trim() && Number.isFinite(Number(text))) return Number(text)
+  if (type === "boolean" && (text === "true" || text === "false")) return text === "true"
+  return text
 }
 
 const nameProp = (name: string) => ({ type: "string", enum: [name] })
@@ -122,6 +137,22 @@ function fieldFromSchema(name: string, s: any, nullable = false): FieldDef {
   if (typeof s?.pattern === "string") field.pattern = s.pattern
   for (const k of ["minLength", "maxLength", "minimum", "maximum"] as const) {
     if (typeof s?.[k] === "number") field[k] = s[k]
+  }
+  if (type === "object" && s?.properties && typeof s.properties === "object") {
+    field.properties = Object.entries(s.properties as Record<string, unknown>).map(([k, v]) => {
+      const key = fieldFromSchema(k, v)
+      // `required` of the object says that the key is there; the type of the key says whether it may be null.
+      const nullable = !key.required
+      delete key.required
+      if (Array.isArray(s.required) && s.required.includes(k)) key.required = true
+      if (nullable !== !key.required) key.nullable = nullable
+      return key
+    })
+    if (s.additionalProperties !== false) field.additionalProperties = true
+  }
+  if (type === "array" && s?.items?.type) {
+    const { required: notNull, ...item } = fieldFromSchema("item", s.items)
+    field.items = notNull ? { ...item, nullable: false } : item
   }
   return field
 }
@@ -235,6 +266,8 @@ export function inferWorkbookDef(data: import("./data").WorkbookData): WorkbookD
     sheets: data.sheets.map((s) => ({
       name: s.name,
       blocks: s.blocks.map((b): BlockDef => {
+        const bad = (b["@entity"] === "table" ? b.rows : b.items).findIndex((r) => r === null)
+        if (bad >= 0) throw new SheetJsonError(`${b["@entity"] === "table" ? "Row" : "Item"} ${bad + 1} of "${b.name}" in "${s.name}" is null.`)
         if (b["@entity"] === "table") {
           return {
             kind: "table",

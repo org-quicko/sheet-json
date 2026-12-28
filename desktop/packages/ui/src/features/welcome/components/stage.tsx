@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Kbd } from "#components/ui"
+import { Kbd, useDialogOpen } from "#components/ui"
 import { cn, formatKeys } from "#lib/utils"
 import { reducedMotion, useTicker } from "./use-ticker"
 
@@ -135,10 +135,12 @@ const SCENES: Scene[] = [
   { id: "palette", step: "Shortcuts for everything", file: "invoice.data.json", View: Palette },
 ]
 
-/** The product, playing itself: four short scenes in a window. Hovering pauses it, the chips below jump to a scene. */
+/** The product, playing itself: four short scenes in a window. Hovering or an open dialog pauses it, the chips below jump to a scene. */
 export function Stage() {
-  const [paused, setPaused] = useState(false)
-  const [tick] = useTicker(!paused, TICK_MS)
+  const [hovered, setHovered] = useState(false)
+  // a dialog's overlay takes the hover away, and a demo that moves behind a dialog looks like flicker
+  const dialogOpen = useDialogOpen()
+  const [tick] = useTicker(!hovered && !dialogOpen, TICK_MS)
   const [offset, setOffset] = useState(0)
   const abs = tick + offset
   const scene = Math.floor(abs / SCENE_TICKS) % SCENES.length
@@ -149,7 +151,7 @@ export function Stage() {
   }
   const s = SCENES[scene]
   return (
-    <div className="flex flex-col items-center gap-5" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+    <div className={cn("flex flex-col items-center gap-5", dialogOpen && "[&_*]:![animation-play-state:paused]")} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
       <div className="w-full overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_40px_120px_-30px_rgba(0,0,0,.6)] ring-1 ring-[#4caf50]/10 [transform:perspective(1600px)_rotateY(-5deg)_rotateX(2deg)]">
         <div className="flex h-9 items-center gap-1.5 border-b border-border px-3">
           <i className="size-2.5 rounded-full bg-border" />

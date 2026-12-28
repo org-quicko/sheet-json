@@ -1,0 +1,20 @@
+{
+  "name": "sheet-json",
+  "interface": {
+    "displayName": "sheet-json"
+  },
+  "plugins": [
+    {
+      "name": "sheet-builder",
+      "source": {
+        "source": "local",
+        "path": "./resources/plugins/sheet-builder"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

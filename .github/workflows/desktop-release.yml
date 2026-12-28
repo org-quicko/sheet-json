@@ -3,7 +3,11 @@ name: Desktop release
 # Tag desktop-vX.Y.Z to build installers for Windows, macOS and Linux and attach them to a draft GitHub Release.
 # Run it by hand with a version (for example 0.1.0) to do the same without a tag.
 # Run it by hand with the version left empty to try the build: installers are kept as workflow artifacts only.
+# Publishing the draft as a full release updates the Homebrew cask in org-quicko/homebrew-tap; nothing is built then.
 on:
+  release:
+    # A full release is published, or a prerelease is changed to one (`published` misses the change).
+    types: [released]
   push:
     tags:
       - 'desktop-v*'
@@ -26,6 +30,7 @@ jobs:
   # so one draft is created here first and the builds upload into it.
   draft-release:
     name: Create draft release
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
       - name: Create the draft if it does not exist
@@ -41,6 +46,7 @@ jobs:
   build:
     name: Build ${{ matrix.name }}
     needs: draft-release
+    if: github.event_name != 'release'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -92,7 +98,8 @@ jobs:
             echo "args=-c.extraMetadata.version=${RELEASE_VERSION#desktop-v}" >> "$GITHUB_OUTPUT"
           fi
 
-      # Signing is optional. Without these secrets the installers are built unsigned (see desktop/docs/releasing.md).
+      # Certificates are optional. Without them the Windows installers are unsigned and the macOS app
+      # is signed ad-hoc (see desktop/docs/releasing.md).
       - name: Package installers
         working-directory: desktop/apps/desktop
         shell: bash
@@ -101,7 +108,13 @@ jobs:
           for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
             [ -n "${!v}" ] || unset "$v"
           done
-          pnpm exec electron-builder ${{ matrix.flags }} ${{ steps.version.outputs.args }} --publish ${{ env.IS_RELEASE == 'true' && 'always' || 'never' }}
+          # Without a certificate electron-builder skips signing, which leaves a broken signature that
+          # Apple silicon reports as a damaged app. A hardened ad-hoc app does not start, so that is off too.
+          sign_args=()
+          if [ "$RUNNER_OS" = "macOS" ] && [ -z "${CSC_LINK:-}" ]; then
+            sign_args=(-c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false)
+          fi
+          pnpm exec electron-builder ${{ matrix.flags }} ${{ steps.version.outputs.args }} "${sign_args[@]}" --publish ${{ env.IS_RELEASE == 'true' && 'always' || 'never' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ matrix.os == 'windows-latest' && secrets.WIN_CSC_LINK || matrix.os == 'macos-latest' && secrets.MAC_CSC_LINK || '' }}
@@ -122,3 +135,74 @@ jobs:
             desktop/apps/desktop/release/*.AppImage
             desktop/apps/desktop/release/*.deb
           if-no-files-found: error
+
+  homebrew:
+    name: Update the Homebrew cask
+    # The library releases of this repository (no installers) and prereleases are left out.
+    if: >-
+      github.event_name == 'release' && !github.event.release.prerelease &&
+      contains(github.event.release.assets.*.name, 'Sheet-Tools-mac-arm64.dmg')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          path: source
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # GITHUB_TOKEN cannot write to another repository, so the tap needs its own token.
+      - name: Checkout the tap
+        uses: actions/checkout@v7
+        with:
+          repository: org-quicko/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+
+      # Downloaded from the published release, so the checksums in the cask are those of the
+      # files that `brew install` downloads.
+      - name: Fetch the published checksums
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dmg \
+            --pattern Sheet-Tools-mac-arm64.dmg --pattern Sheet-Tools-mac-x64.dmg
+          (cd dmg && sha256sum -- *.dmg) > SHA256SUMS
+
+      - name: Render the cask
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          # The cask downloads from the tag v<version>.
+          if [[ "$TAG" != v* ]]; then
+            echo "::error::release tag '$TAG' is not vX.Y.Z"
+            exit 1
+          fi
+          node source/desktop/packaging/render-cask.mjs \
+            --version "${TAG#v}" \
+            --checksums SHA256SUMS \
+            --out tap/Casks/sheet-tools.rb
+
+      - name: Commit to the tap
+        shell: bash
+        working-directory: tap
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ -z "$(git status --porcelain -- Casks/sheet-tools.rb)" ]; then
+            echo "::notice::cask already at ${TAG#v}"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/sheet-tools.rb
+          git commit -m "sheet-tools ${TAG#v}"
+          git push

@@ -26,7 +26,7 @@ export function Welcome() {
     dismiss()
     promptNewSchema()
   }
-  const importWorkbook = () => void useModeler.getState().importFile("workbook")
+  const importWorkbook = () => useModeler.getState().showImport("workbook")
 
   return (
     <div
@@ -63,7 +63,7 @@ export function Welcome() {
             <br />
             you can ship.
           </h1>
-          <p className="mt-6 max-w-md text-lg text-muted-foreground">Design the shape once. Fill workbooks that can never drift. Plain JSON, keyboard first, ready for Claude.</p>
+          <p className="mt-6 max-w-md text-lg text-muted-foreground">Design the shape once. Fill workbooks that can never drift. Plain JSON, keyboard first, ready for Claude and Codex.</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button variant="default" className="h-11 bg-[#4caf50] text-[#04130a] hover:bg-[#43a047] rounded-xl px-5 text-[15px]" onClick={design}>
               <PencilRuler className="!size-4" /> Design your first schema <Kbd className="ml-1 border-transparent bg-black/15 text-[#04130a]">N</Kbd>

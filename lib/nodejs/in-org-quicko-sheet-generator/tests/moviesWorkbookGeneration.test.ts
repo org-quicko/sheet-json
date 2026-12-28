@@ -3,7 +3,8 @@ import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import input from "../examples/moviespace/input/movies_workbook.json";
 import schema from "../examples/moviespace/schema/movies_workbook.schema.json";
-import { JsonToSchemaGeneratorUtil, ObjectGeneratorUtil } from "../src/utils";
+import { MoviesWorkbook } from "../examples/moviespace/generated";
+import { ObjectGeneratorUtil } from "../src/utils";
 
 /** The path and the contents of each file in a directory, sorted by path. */
 function readFiles(directory: string): [string, string][] {
@@ -25,8 +26,8 @@ describe("MovieSpace workbook generation", () => {
 		fs.rmSync(workDir, { recursive: true, force: true });
 	});
 
-	it("has the schema that the generator makes from the input", () => {
-		expect(JsonToSchemaGeneratorUtil.generate(input)).toEqual(schema);
+	it("has an input that the generated code reads without a change", () => {
+		expect(MoviesWorkbook.parse(input)).toEqual(input);
 	});
 
 	it("has the code that the generator makes from the schema", () => {

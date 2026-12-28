@@ -47,5 +47,6 @@ export function rebuildMovieCatalogue(input: MoviesWorkbook): MoviesWorkbook {
 	SummaryListUtil.addTotalMovies(summary, movieTable.rows.length);
 	SummaryListUtil.addTotalVotes(summary, ratingTable.rows.length);
 	SummaryListUtil.addRatedMovies(summary, ratedMovies);
+	SummaryListUtil.addGenres(summary, [...new Set(movies.rows.map((movie) => MoviesRowUtil.getGenre(movie)))].sort());
 	return output;
 }

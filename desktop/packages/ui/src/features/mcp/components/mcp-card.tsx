@@ -22,7 +22,7 @@ export function useMcpStatus() {
 
 /**
  * Sidebar card for the local MCP server. The server runs whenever the app is open, so there is nothing to switch: it shows that it is
- * up, how to connect Claude, and the latest tool calls.
+ * up, how to connect Claude and Codex, and the latest tool calls.
  */
 export function McpCard() {
   const platform = usePlatform()
@@ -31,10 +31,10 @@ export function McpCard() {
   const [copied, setCopied] = useState("")
   if (!platform.mcp || !status) return null
 
-  const copy = async (label: string, value: string) => {
+  const copy = async (label: string, value: string, next = "") => {
     await platform.copyText?.(value)
     setCopied(label)
-    toast(`${label} copied`)
+    toast(`${label} copied${next}`)
     setTimeout(() => setCopied(""), 1500)
   }
 
@@ -52,12 +52,15 @@ export function McpCard() {
         <Button size="sm" onClick={() => copy("Claude Code command", status.claudeCodeCommand)}>
           {copied === "Claude Code command" ? <Check /> : <Copy />} Claude Code
         </Button>
+        <Button size="sm" title="Copy the entry for ~/.codex/config.toml" onClick={() => copy("Codex config", status.codexConfig, ". Paste it into ~/.codex/config.toml")}>
+          {copied === "Codex config" ? <Check /> : <Copy />} Codex
+        </Button>
         <Button size="sm" onClick={() => copy("Claude Desktop config", status.claudeDesktopConfig)}>
           {copied === "Claude Desktop config" ? <Check /> : <Copy />} Claude Desktop
         </Button>
       </div>
       <div className="mt-2 max-h-24 overflow-auto text-[11px] text-muted-foreground" aria-label="MCP activity">
-        {status.activity.length === 0 && <p>43 tools for files, schemas and data. No calls yet.</p>}
+        {status.activity.length === 0 && <p>Tools for files, schemas and data. No calls yet.</p>}
         {status.activity.slice(0, 6).map((a, i) => (
           <p key={i} className={a.ok ? "" : "text-destructive"}>
             {new Date(a.time).toLocaleTimeString()} · {a.tool} · {a.summary}

@@ -151,6 +151,10 @@ function modelAfter(def: WorkbookDef, op: ModelOp): WorkbookDef {
       const i = fields.findIndex((f) => f.name === op.field)
       // `undefined` in a patch clears the rule.
       const merged = { ...fields[i]!, ...op.patch }
+      // Only an object has properties.
+      if (merged.type !== "object") delete merged.properties
+      if (!merged.properties) delete merged.additionalProperties
+      if (merged.type !== "array") delete merged.items
       fields[i] = Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined && v !== "")) as unknown as FieldDef
       break
     }
