@@ -142,6 +142,22 @@ try {
   await dialog().getByRole("button", { name: "Save" }).click()
   await page.getByLabel("Type of address").selectOption("string")
   check("another type drops the keys", [await keysButton().count(), (await addressSchema()).properties], [0, undefined])
+
+  // An array says what it holds, in the table and for a key in the dialog.
+  const items = (name) => page.getByLabel(`Items of ${name}`, { exact: true })
+  await page.getByLabel("Type of address").selectOption("array")
+  check("a new array holds any type", [await items("address").inputValue(), (await addressSchema()).items], ["", undefined])
+  await items("address").selectOption("integer")
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
+  check("the schema writes the type of the items", (await addressSchema()).items, { type: "integer" })
+  await page.getByLabel("Type of address").selectOption("object")
+  await option("Define its keys").check()
+  await addKey("address", "tags")
+  await page.getByLabel("Type of tags").selectOption("array")
+  await items("tags").selectOption("string")
+  await dialog().getByRole("button", { name: "Save" }).click()
+  s = await addressSchema()
+  check("a key can be an array of a type, and the old item type is gone", [s.properties.tags.items, s.items], [{ type: "string" }, undefined])
 } catch (e) {
   failures++
   console.log("FAIL", e.message)

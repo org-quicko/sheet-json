@@ -1,5 +1,7 @@
 import { z } from "zod"
 import {
+  arrayItems,
+  FIELD_TYPES,
   workbookToJsonSchemaText,
   type BlockDef,
   type FieldDef,
@@ -38,6 +40,7 @@ export function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, wr
     ...(f.nullable !== undefined ? { nullable: f.nullable } : {}),
     ...(f.properties ? { keys: f.properties.map(fieldOut) } : {}),
     ...(f.additionalProperties ? { other_keys: true } : {}),
+    ...(f.items ? { item_type: f.items.type } : {}),
   })
   const getSDef = (def: WorkbookDef, sheet: string) => {
     const s = def.sheets.find((x) => x.name === sheet)
@@ -71,6 +74,7 @@ export function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, wr
     ...fieldRules,
     nullable: z.boolean().optional().describe("Only for a key of an object: whether its value may be null. By default a required key may not be null and any other key may."),
     other_keys: z.boolean().optional().describe('Only for type "object" with keys: keys that are not listed are allowed too. Default false.'),
+    item_type: z.enum(["any", ...FIELD_TYPES] as ["any", ...FieldDef["type"][]]).optional().describe('Only for type "array": the type of every item. Leave out, or pass "any", to allow items of any type.'),
   })
   type KeyOutput = z.output<typeof flatField> & { keys?: KeyOutput[] }
   type KeyInput = z.input<typeof flatField> & { keys?: KeyInput[] }
@@ -103,6 +107,11 @@ export function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, wr
     set("maximum", f.maximum)
     set("enum", f.enum)
     set("examples", f.examples)
+    if (f.item_type !== undefined && f.item_type !== out.items?.type) {
+      if (f.item_type !== "any" && out.type !== "array") throw new ToolError(`"${out.name}" has an item_type, so its type must be array.`)
+      set("items", f.item_type === "any" ? null : arrayItems(f.item_type))
+    }
+    if (out.type !== "array") delete out.items
     if (f.keys !== undefined) {
       if (!f.keys.length) delete out.properties
       else {

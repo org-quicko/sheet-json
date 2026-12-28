@@ -344,6 +344,20 @@ describe("tools", () => {
     expect(await field()).toEqual({ name: "address", type: "string" })
   })
 
+  it("sets what an array field holds, and validation checks the items", async () => {
+    const client = await connect()
+    const args = { file: "wb.schema.json", sheet: "s", block: "t" }
+    expect((await call(client, "schema_add_fields", { ...args, fields: [{ name: "tags", type: "array", item_type: "integer" }] })).isError).toBe(false)
+    const field = () => call(client, "schema_get", { file: "wb.schema.json" }).then((r) => json(r).sheets[0].blocks[0].fields[2])
+    expect(await field()).toEqual({ name: "tags", type: "array", item_type: "integer" })
+    const table = { "@entity": "table", name: "t", header: ["ref", "amt", "tags"], rows: [["P-1", 1, [1, "x"]]] }
+    await writeFile(join(dir, "wb.data.json"), JSON.stringify({ ...data, sheets: [{ ...data.sheets[0], blocks: [table] }] }))
+    expect((await call(client, "workbook_validate", { file: "wb.data.json", schema_file: "wb.schema.json" })).text).toMatch(/Item 2: Expected integer/)
+    expect((await call(client, "schema_add_fields", { ...args, fields: [{ name: "x", item_type: "string" }] })).text).toMatch(/must be array/)
+    await call(client, "schema_update_field", { ...args, field: "tags", changes: { item_type: "any" } })
+    expect(await field()).toEqual({ name: "tags", type: "array" })
+  })
+
   it("rejects file names that escape the workspace", async () => {
     const client = await connect()
     expect((await call(client, "workbook_read_block", { file: "../secret.json", sheet: "s", block: "t" })).isError).toBe(true)

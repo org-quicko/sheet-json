@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { Braces, ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react"
-import { FIELD_TYPES, type BlockDef, type FieldDef, type FieldType } from "@sheet-tools/core"
+import { arrayItems, FIELD_TYPES, type BlockDef, type FieldDef, type FieldType } from "@sheet-tools/core"
 import { useModeler } from "#stores/modeler"
 import { useStore } from "#stores/workspace"
 import { cn } from "#lib/utils"
@@ -96,6 +96,7 @@ function keyOps(owner: string, keys: FieldDef[], set: (next: FieldDef[]) => void
           const merged: FieldDef = { ...k, ...patch }
           if (merged.type !== "object") delete merged.properties
           if (!merged.properties) delete merged.additionalProperties
+          if (merged.type !== "array") delete merged.items
           // "Required" in the table sets both rules: the key is there and it is not null.
           if ("required" in patch) delete merged.nullable
           return Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined && v !== "")) as unknown as FieldDef
@@ -146,7 +147,7 @@ function FieldRows({ fields, isList, numbered, update, add, remove, addLabel, ad
         maximum: undefined,
         format: undefined,
       })
-    if (type === "object") patch.enum = undefined
+    if (type === "object" || type === "array") patch.enum = undefined
     update(f.name, patch)
     // A new object field shows its keys at once: in the tree, or in the dialog (any object, or these keys).
     if (type === "object") tree ? toggle(f.name, true) : setEditingKeys(f.name)
@@ -232,6 +233,19 @@ function FieldRows({ fields, isList, numbered, update, add, remove, addLabel, ad
                     <Braces className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className={cn("truncate", !f.properties?.length && "text-muted-foreground")}>{keysText(f)}</span>
                   </button>
+                ) : f.type === "array" ? (
+                  <Select
+                    aria-label={`Items of ${f.name}`}
+                    title="Choose what this array holds"
+                    className="h-full w-full border-transparent bg-transparent text-xs hover:border-input"
+                    value={f.items?.type ?? ""}
+                    onChange={(e) => update(f.name, { items: e.target.value ? arrayItems(e.target.value as FieldType) : undefined })}
+                  >
+                    <option value="">Array of any type</option>
+                    {FIELD_TYPES.map((t) => (
+                      <option key={t} value={t}>{`Array of ${t}`}</option>
+                    ))}
+                  </Select>
                 ) : (
                   <TextCell mono label={`Allowed values of ${f.name}`} placeholder="any" value={f.enum?.join(", ") ?? ""} onCommit={(t) => update(f.name, { enum: list(t) })} />
                 )}

@@ -14,7 +14,7 @@ export interface CellIssue {
   severity: "error" | "warning"
 }
 
-type Rule = Pick<FieldDef, "type" | "required" | "minLength" | "maxLength" | "minimum" | "maximum" | "enum" | "pattern" | "properties" | "additionalProperties">
+type Rule = Pick<FieldDef, "type" | "required" | "minLength" | "maxLength" | "minimum" | "maximum" | "enum" | "pattern" | "properties" | "additionalProperties" | "items">
 
 /** Returns an error message for a single value, or null when it is valid. */
 export function checkValue(value: unknown, rule: Rule): string | null {
@@ -45,6 +45,12 @@ export function checkValue(value: unknown, rule: Rule): string | null {
   }
   if (!ok) return `Expected ${rule.type}, got ${typeof value}`
   if (rule.type === "object" && rule.properties) return checkProperties(typeof value === "object" ? value : JSON.parse(s), rule.properties, rule.additionalProperties)
+  if (rule.type === "array" && rule.items) {
+    for (const [i, item] of ((Array.isArray(value) ? value : JSON.parse(s)) as unknown[]).entries()) {
+      const message = checkKey(item, rule.items)
+      if (message) return `Item ${i + 1}: ${message}`
+    }
+  }
   if (rule.type === "string") {
     if (rule.minLength !== undefined && s.length < rule.minLength) return `Minimum length is ${rule.minLength}`
     if (rule.maxLength !== undefined && s.length > rule.maxLength) return `Maximum length is ${rule.maxLength}`
@@ -78,7 +84,7 @@ function checkProperties(value: object, properties: FieldDef[], others = false):
   return null
 }
 
-/** Checks the value of an object key. It is JSON, not the text of a cell, so its type must be exact: "2" is not an integer. */
+/** Checks the value of an object key or an array item. It is JSON, not the text of a cell, so its type must be exact: "2" is not an integer. */
 function checkKey(value: unknown, p: FieldDef): string | null {
   if (value === undefined) return p.required ? "Value is required" : null
   if (value === null) return (p.nullable ?? !p.required) ? null : p.required ? "Value is required" : "Value cannot be null"

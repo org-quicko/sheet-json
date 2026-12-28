@@ -26,6 +26,8 @@ export interface FieldDef {
   properties?: FieldDef[]
   /** For an `object` field with `properties`: other keys are allowed too. Unset: only the listed keys. */
   additionalProperties?: boolean
+  /** For an `array` field: the rules of each item. Not set means items of any type. */
+  items?: FieldDef
 }
 
 export interface TableDef {
@@ -57,6 +59,9 @@ export interface WorkbookDef {
 }
 
 export const FIELD_TYPES: FieldType[] = ["string", "number", "integer", "boolean", "object", "array"]
+
+/** The rules of the items of an array that holds values of one type. */
+export const arrayItems = (type: FieldType): FieldDef => ({ name: "item", type, nullable: false })
 
 export function newField(name = ""): FieldDef {
   return { name, type: "string" }

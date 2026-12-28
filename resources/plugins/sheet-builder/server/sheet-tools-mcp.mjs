@@ -21569,6 +21569,7 @@ import { isAbsolute } from "node:path";
 
 // ../core/src/model.ts
 var FIELD_TYPES = ["string", "number", "integer", "boolean", "object", "array"];
+var arrayItems = (type) => ({ name: "item", type, nullable: false });
 
 // ../core/src/data.ts
 var SheetJsonError = class extends Error {
@@ -21635,6 +21636,7 @@ function fieldSchema(field, nullable2 = false) {
     if (required2.length) s.required = required2;
     s.additionalProperties = !!field.additionalProperties;
   }
+  if (field.type === "array" && field.items) s.items = fieldSchema(field.items);
   return s;
 }
 function typedText(text2, type) {
@@ -21748,6 +21750,10 @@ function fieldFromSchema(name, s, nullable2 = false) {
     });
     if (s.additionalProperties !== false) field.additionalProperties = true;
   }
+  if (type === "array" && s?.items?.type) {
+    const { required: notNull, ...item } = fieldFromSchema("item", s.items);
+    field.items = notNull ? { ...item, nullable: false } : item;
+  }
   return field;
 }
 function deref(root, node) {
@@ -21843,6 +21849,12 @@ function checkValue(value2, rule) {
   }
   if (!ok) return `Expected ${rule.type}, got ${typeof value2}`;
   if (rule.type === "object" && rule.properties) return checkProperties(typeof value2 === "object" ? value2 : JSON.parse(s), rule.properties, rule.additionalProperties);
+  if (rule.type === "array" && rule.items) {
+    for (const [i, item] of (Array.isArray(value2) ? value2 : JSON.parse(s)).entries()) {
+      const message = checkKey(item, rule.items);
+      if (message) return `Item ${i + 1}: ${message}`;
+    }
+  }
   if (rule.type === "string") {
     if (rule.minLength !== void 0 && s.length < rule.minLength) return `Minimum length is ${rule.minLength}`;
     if (rule.maxLength !== void 0 && s.length > rule.maxLength) return `Maximum length is ${rule.maxLength}`;
@@ -22534,7 +22546,8 @@ function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, writeFile
     ...f.examples ? { examples: f.examples } : {},
     ...f.nullable !== void 0 ? { nullable: f.nullable } : {},
     ...f.properties ? { keys: f.properties.map(fieldOut) } : {},
-    ...f.additionalProperties ? { other_keys: true } : {}
+    ...f.additionalProperties ? { other_keys: true } : {},
+    ...f.items ? { item_type: f.items.type } : {}
   });
   const getSDef = (def, sheet) => {
     const s = def.sheets.find((x) => x.name === sheet);
@@ -22565,7 +22578,8 @@ function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, writeFile
   const flatField = external_exports.object({
     ...fieldRules,
     nullable: external_exports.boolean().optional().describe("Only for a key of an object: whether its value may be null. By default a required key may not be null and any other key may."),
-    other_keys: external_exports.boolean().optional().describe('Only for type "object" with keys: keys that are not listed are allowed too. Default false.')
+    other_keys: external_exports.boolean().optional().describe('Only for type "object" with keys: keys that are not listed are allowed too. Default false.'),
+    item_type: external_exports.enum(["any", ...FIELD_TYPES]).optional().describe('Only for type "array": the type of every item. Leave out, or pass "any", to allow items of any type.')
   });
   const keyShape = external_exports.lazy(() => fieldShape);
   const fieldShape = flatField.extend({
@@ -22592,6 +22606,11 @@ function registerSchemaTools({ loadSchemaFile, writeText, unique, ask, writeFile
     set("maximum", f.maximum);
     set("enum", f.enum);
     set("examples", f.examples);
+    if (f.item_type !== void 0 && f.item_type !== out.items?.type) {
+      if (f.item_type !== "any" && out.type !== "array") throw new ToolError(`"${out.name}" has an item_type, so its type must be array.`);
+      set("items", f.item_type === "any" ? null : arrayItems(f.item_type));
+    }
+    if (out.type !== "array") delete out.items;
     if (f.keys !== void 0) {
       if (!f.keys.length) delete out.properties;
       else {

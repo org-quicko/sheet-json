@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
+  applyOp,
+  arrayItems,
   checkValue,
   createEmptyData,
   inferWorkbookDef,
@@ -8,6 +10,7 @@ import {
   parseWorkbookDataText,
   validateWorkbook,
   workbookToJsonSchema,
+  type FieldDef,
   type WorkbookDef,
 } from "../src"
 
@@ -322,5 +325,32 @@ describe("a very large check", () => {
     const rows = Array.from({ length: n }, () => ["old"])
     const data = { "@entity": "workbook" as const, name: "w", sheets: [{ "@entity": "sheet" as const, name: "s", blocks: [{ "@entity": "table" as const, name: "t", header: ["age"], rows }] }] }
     expect(validateWorkbook(data, { name: "w", sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [{ name: "age", type: "integer" }] }] }] })).toHaveLength(n)
+  })
+})
+
+describe("array fields", () => {
+  const tags = (items?: FieldDef) => ({ name: "tags", type: "array" as const, required: true, ...(items ? { items } : {}) })
+  const def = (field: FieldDef): WorkbookDef => ({ name: "w", sheets: [{ name: "s", blocks: [{ kind: "table", name: "t", columns: [field] }] }] })
+
+  it("keeps the item type through the JSON Schema, and any type when there is none", () => {
+    for (const field of [tags(), tags(arrayItems("integer")), tags({ name: "item", type: "object", properties: [{ name: "city", type: "string", required: true }] })]) {
+      expect(jsonSchemaToWorkbook(workbookToJsonSchema(def(field)))).toEqual(def(field))
+    }
+  })
+
+  it("checks each item, in a value and in the text of a cell", () => {
+    const numbers = tags(arrayItems("integer"))
+    expect(checkValue([1, 2], numbers)).toBeNull()
+    expect(checkValue([], numbers)).toBeNull()
+    expect(checkValue([1, "2"], numbers)).toBe("Item 2: Expected integer, got string")
+    expect(checkValue('[1, "2"]', numbers)).toMatch(/^Item 2:/)
+    expect(checkValue([null], numbers)).toMatch(/^Item 1:/)
+    expect(checkValue([""], tags(arrayItems("string")))).toBeNull()
+    expect(checkValue([1, "x", null], tags())).toBeNull()
+  })
+
+  it("drops the item type when the field stops being an array", () => {
+    const r = applyOp(def(tags(arrayItems("integer"))), [], { t: "updateField", sheet: "s", block: "t", field: "tags", patch: { type: "string" } })
+    expect(r.def).toEqual(def({ name: "tags", type: "string", required: true }))
   })
 })

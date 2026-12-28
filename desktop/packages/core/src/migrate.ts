@@ -154,6 +154,7 @@ function modelAfter(def: WorkbookDef, op: ModelOp): WorkbookDef {
       // Only an object has properties.
       if (merged.type !== "object") delete merged.properties
       if (!merged.properties) delete merged.additionalProperties
+      if (merged.type !== "array") delete merged.items
       fields[i] = Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined && v !== "")) as unknown as FieldDef
       break
     }

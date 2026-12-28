@@ -25,6 +25,7 @@ function fieldSchema(field: FieldDef, nullable = false): Record<string, unknown>
     if (required.length) s.required = required
     s.additionalProperties = !!field.additionalProperties
   }
+  if (field.type === "array" && field.items) s.items = fieldSchema(field.items)
   return s
 }
 
@@ -148,6 +149,10 @@ function fieldFromSchema(name: string, s: any, nullable = false): FieldDef {
       return key
     })
     if (s.additionalProperties !== false) field.additionalProperties = true
+  }
+  if (type === "array" && s?.items?.type) {
+    const { required: notNull, ...item } = fieldFromSchema("item", s.items)
+    field.items = notNull ? { ...item, nullable: false } : item
   }
   return field
 }
