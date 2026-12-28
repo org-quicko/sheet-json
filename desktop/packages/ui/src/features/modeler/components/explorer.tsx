@@ -125,7 +125,7 @@ export function Explorer({ footer }: { footer?: React.ReactNode }) {
         <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explorer</span>
         {nav === "schema" && iconBtn("New schema", <FilePlus2 />, promptNewSchema)}
         {nav === "schema" ? iconBtn("Import schema…", <FolderOpen />, () => m.showImport("schema")) : iconBtn("Import workbook…", <FolderOpen />, () => m.showImport("workbook"))}
-        {nav === "data" && iconBtn("Import schema…", <FileCheck />, () => m.showImport("schema", true), !openWorkbook(), openWorkbook() ? "Import a schema to check the open workbook" : "Import or open a workbook first, then import a schema to check it")}
+        {nav === "data" && iconBtn("Apply schema…", <FileCheck />, () => m.showImport("schema", true), !openWorkbook(), openWorkbook() ? "Apply a schema to check the open workbook" : "Import or open a workbook first, then apply a schema to check it")}
         {allFolded ? iconBtn("Expand all", <ChevronsUpDown />, toggleAll) : iconBtn("Collapse all", <ChevronsDownUp />, toggleAll)}
       </div>
       <div role="tree" aria-label="Explorer" className="flex-1 overflow-auto px-2 pb-2 pt-1">

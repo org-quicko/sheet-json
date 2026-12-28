@@ -243,8 +243,8 @@ export function DataEditor({ doc, issues }: { doc: Doc; issues: CellIssue[] }) {
               <ChevronsDown /> Next problem <Kbd>F8</Kbd>
             </Button>
             {doc.checkedBy && (
-              <Button variant="ghost" title={`Stop checking against ${doc.checkedBy.name}`} onClick={() => useModeler.getState().stopCheck()}>
-                Stop checking
+              <Button variant="ghost" title={`Stop checking this workbook against ${doc.checkedBy.name}. No file is deleted.`} onClick={() => useModeler.getState().stopCheck()}>
+                Remove schema
               </Button>
             )}
           </>

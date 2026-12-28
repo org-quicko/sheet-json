@@ -35,14 +35,16 @@ export function ImportDialog() {
   const to = importing?.to
   // a schema for a check is not kept, so the dialog says so before the import
   const check = to && to !== "schemas" ? to : undefined
-  const title = expect === "schema" && check ? "Check against schema" : `Import ${expect ?? ""}`
+  const applying = expect === "schema" && !!check
+  const title = applying ? "Apply schema" : `Import ${expect ?? ""}`
+  const submit = applying ? "Apply" : "Import"
   const effect = !check
     ? `A copy of the ${what} goes into the workspace and opens.`
     : expect === "schema"
       ? "Cells that break the schema are marked. The workbook does not change, and the schema does not go into the workspace."
       : check.check
         ? "A workbook goes into the workspace and opens. A schema only checks the open workbook and does not go into the workspace."
-        : "A workbook goes into the workspace and opens. To check a workbook against a schema, open the workbook first."
+        : "A workbook goes into the workspace and opens. To apply a schema to a workbook, open the workbook first."
   // A dialog that was closed and opened again is a new one: an import started in the old one does not touch it.
   const wanted = () => useModeler.getState().importing === importing
   const run = async (fn: () => Promise<boolean>) => {
@@ -113,7 +115,7 @@ export function ImportDialog() {
                 </label>
                 <div className="flex justify-end">
                   <Button type="submit" variant="default" disabled={busy || !text.trim()}>
-                    Import
+                    {submit}
                   </Button>
                 </div>
               </form>
@@ -133,7 +135,7 @@ export function ImportDialog() {
                 </label>
                 <div className="flex justify-end">
                   <Button type="submit" variant="default" disabled={busy || !url.trim()}>
-                    {busy ? "Downloading…" : "Import"}
+                    {busy ? "Downloading…" : submit}
                   </Button>
                 </div>
               </form>

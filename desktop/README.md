@@ -54,9 +54,9 @@ With both parameters, only the workbook is copied into the workspace. The schema
 
 ## Check a workbook against a schema
 
-The check uses a schema that you import for it. It does not use the schemas of the Schemas list. With a workbook on screen, use **Import schema…** (beside **Import workbook…** at the top of the Workbooks list) or **Check against schema…** (File menu or command palette) and give the schema as a file, as pasted text or as a URL. **Import…** and **Open file…** (`Cmd/Ctrl+O`) do the same with a schema while **Workbooks** is selected in the left bar. While **Schemas** is selected, they import the schema into the Schemas list.
+The check uses a schema that you import for it. It does not use the schemas of the Schemas list. With a workbook on screen, use **Apply schema…** (beside **Import workbook…** at the top of the Workbooks list, in the File menu or in the command palette) and give the schema as a file, as pasted text or as a URL. **Import…** and **Open file…** (`Cmd/Ctrl+O`) do the same with a schema while **Workbooks** is selected in the left bar. While **Schemas** is selected, they import the schema into the Schemas list.
 
-The names do not have to agree. Cells that break the schema are marked, with the reason when you point at a cell, and the Problems panel lists them all (`F8` goes to the next one). The workbook does not change. The schema is not saved and does not go into the Schemas list. Import another schema to replace the first one, and use **Stop checking** to end the check. **Import schema…** is not available until a workbook is open. The check lasts until you close the workbook or reload.
+The names do not have to agree. Cells that break the schema are marked, with the reason when you point at a cell, and the Problems panel lists them all (`F8` goes to the next one). The workbook does not change. The schema is not saved and does not go into the Schemas list. Apply another schema to replace the first one, and use **Remove schema** to end the check; no file is deleted. **Apply schema…** is not available until a workbook is open. The check lasts until you close the workbook or reload.
 
 ## Keyboard
 

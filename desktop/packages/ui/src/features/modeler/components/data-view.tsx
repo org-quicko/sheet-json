@@ -19,13 +19,13 @@ export function DataView({ renderGrid }: { renderGrid: RenderGrid }) {
         </Button>
         {/* there is no workbook here, so there is nothing that a schema could check */}
         <Button disabled aria-describedby="check-needs-workbook">
-          <FileCheck /> Import schema…
+          <FileCheck /> Apply schema…
         </Button>
         <Button variant="ghost" onClick={() => useWelcome.getState().show()}>
           Welcome
         </Button>
         <p id="check-needs-workbook" className="w-full text-xs text-muted-foreground">
-          Import or open a workbook first. Then you can import a schema to check it.
+          Import or open a workbook first. Then you can apply a schema to check it.
         </p>
       </EmptyState>
     )

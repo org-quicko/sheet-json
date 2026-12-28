@@ -319,7 +319,7 @@ export const useModeler = create<State>((set, get) => ({
     const base = clean(stem(name)) || clean(stripExt(stripExt(contentName))) || "imported"
     const key = (kind === "schema" ? toSchemaFileName : toDataFileName)(base)
     if (def && to !== "schemas") {
-      if (!to.check) return (toast("Open a workbook first, then import the schema to check it.", "error"), false)
+      if (!to.check) return (toast("Open a workbook first, then apply the schema to check it.", "error"), false)
       // a download takes time: the workbook can be closed or renamed before the schema arrives
       if (!useStore.getState().docs[to.check]) return (toast(`${docTitle(to.check)} is no longer open. Nothing was checked.`, "error"), false)
       setCheckedBy(to.check, { name: key, def })

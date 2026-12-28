@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Copy, FolderOpen, Redo2, Save, Undo2 } from "lucide-react"
-import { useModeler } from "#stores/modeler"
+import { openWorkbook, useModeler } from "#stores/modeler"
 import { useStore } from "#stores/workspace"
 import { Button } from "#components/ui"
 import { ContextMenu, type MenuItem } from "#components/context-menu"
@@ -31,7 +31,7 @@ const buildMenus = (desktop: boolean): { name: string; items: () => MenuItem[] }
       cmd("file.export-schema", "Export schema…"),
       "separator",
       cmd("file.check-schema"),
-      cmd("file.uncheck-schema"),
+      ...(openWorkbook()?.checkedBy ? [cmd("file.uncheck-schema")] : []),
       "separator",
       cmd("file.save", undefined, <Save />),
       cmd("file.save-as", "Save as…"),

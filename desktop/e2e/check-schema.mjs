@@ -1,4 +1,4 @@
-// End-to-end check of "Check against schema…": an open workbook is checked against a schema that is imported for it.
+// End-to-end check of "Apply schema…": an open workbook is checked against a schema that is imported for it.
 //   node e2e/check-schema.mjs web       starts the Vite dev server and drives it in Chromium (set CHROMIUM_PATH to use an installed one)
 //   node e2e/check-schema.mjs desktop   builds the Electron app and drives the real window (needs a display, e.g. xvfb-run)
 import { chromium, _electron } from "playwright"
@@ -69,7 +69,7 @@ try {
     await dialog().getByRole("tab", { name: "Paste" }).click()
     await dialog().getByLabel("JSON").fill(text)
     await dialog().getByLabel(/File name/).fill(name)
-    await dialog().getByRole("button", { name: "Import", exact: true }).click()
+    await dialog().getByRole("button", { name: /^(Import|Apply)$/ }).click()
     await settle()
   }
   const paste = async (name, text) => {
@@ -77,7 +77,7 @@ try {
     await give(name, text)
   }
   const checkAgainst = async (name, text) => {
-    await menu(/^Check against schema…/)
+    await menu(/^Apply schema…/)
     await give(name, text)
   }
   const marked = () => page.locator('[role=gridcell][aria-invalid="true"]').allTextContents()
@@ -103,13 +103,13 @@ try {
     return page.locator('[data-node^="schema:"]').evaluateAll((ns) => ns.map((n) => n.dataset.node))
   }
   /** The button beside Import workbook…, at the top of the Workbooks list. */
-  const button = () => page.getByRole("complementary", { name: "Explorer" }).getByRole("button", { name: "Import schema…" })
+  const button = () => page.getByRole("complementary", { name: "Explorer" }).getByRole("button", { name: "Apply schema…" })
 
   // A new workspace shows the Welcome screen, which can take a moment to appear.
   await page.getByRole("button", { name: /Skip for now/ }).click()
 
   await rail("Workbooks")
-  check("no workbook open: Import schema… is disabled and says why", [await button().isDisabled(), await button().getAttribute("title")], [true, "Import or open a workbook first, then import a schema to check it"])
+  check("no workbook open: Apply schema… is disabled and says why", [await button().isDisabled(), await button().getAttribute("title")], [true, "Import or open a workbook first, then apply a schema to check it"])
   check("the tooltip of the disabled button can be shown", await button().evaluate((b) => getComputedStyle(b).pointerEvents), "auto")
 
   // The Schemas part has a schema, saved and open. It has the same file name as the one imported for the check later.
@@ -118,12 +118,12 @@ try {
   await paste("roster", team)
   await node("file:roster.data.json")
   check("a schema of the Schemas part does not check the workbook", [await marked(), await panel(), await button().isEnabled()], [[], 0, true])
-  check("the button says what the schema is for", await button().getAttribute("title"), "Import a schema to check the open workbook")
+  check("the button says what the schema is for", await button().getAttribute("title"), "Apply a schema to check the open workbook")
   const before = await stored("roster.data.json")
 
   // Keyboard only: the command palette opens the Import dialog for the check.
   await page.keyboard.press("ControlOrMeta+Shift+p")
-  await page.getByPlaceholder(/command/i).fill("Check against")
+  await page.getByPlaceholder(/command/i).fill("Apply schema")
   await page.keyboard.press("Enter")
   await dialog().getByRole("tab", { name: "Paste" }).waitFor()
   check("the dialog offers no schema of the Schemas part, and says what will occur", [await dialog().getByRole("option").count(), await dialog().getByText(/does not go into the workspace/).count()], [0, 1])
@@ -153,8 +153,8 @@ try {
   await page.keyboard.press("ControlOrMeta+z")
   await settle()
 
-  await page.getByRole("button", { name: "Stop checking" }).click()
-  check("Stop checking: no marks and no panel", [await marked(), await panel()], [[], 0])
+  await page.getByRole("button", { name: "Remove schema" }).click()
+  check("Remove schema: no marks and no panel", [await marked(), await panel()], [[], 0])
 
   await checkAgainst("rules", crew)
   await checkAgainst("any", loose)
@@ -168,18 +168,21 @@ try {
   check("a workbook in place of a schema: says so, and the check stays", [await said(/looks like a workbook, not a schema/), await marked()], [true, ["old"]])
   await page.keyboard.press("Escape")
 
-  await page.getByRole("button", { name: "Stop checking" }).click()
+  await page.getByRole("button", { name: "Remove schema" }).click()
   await node("schema:rules.schema.json")
   await rail("Workbooks") // the list is on Workbooks, the main view still on the schema
   await page.getByRole("button", { name: "File", exact: true }).click()
-  check("Check against schema… is available for the open workbook, also with a schema on screen", await page.getByRole("menuitem", { name: /^Check against schema…/ }).isEnabled(), true)
+  check("Apply schema… is available for the open workbook, also with a schema on screen", await page.getByRole("menuitem", { name: /^Apply schema…/ }).isEnabled(), true)
+  check("Remove schema is not in the menu when no schema is applied", await page.getByRole("menuitem", { name: "Remove schema" }).count(), 0)
   await page.keyboard.press("Escape")
   await button().click()
   await give("beside", crew)
-  check("Import schema… with a schema on screen: the open workbook is checked and shown", [await marked(), (await stored()).includes("beside.schema.json"), await schemaList()], [["old"], false, ["schema:rules.schema.json"]])
+  check("Apply schema… with a schema on screen: the open workbook is checked and shown", [await marked(), (await stored()).includes("beside.schema.json"), await schemaList()], [["old"], false, ["schema:rules.schema.json"]])
 
   await node("file:roster.data.json")
-  await page.getByRole("button", { name: "Stop checking" }).click()
+  await menu("Remove schema")
+  check("Remove schema in the File menu: no marks, and the Schemas part keeps its schema", [await marked(), await schemaList()], [[], ["schema:rules.schema.json"]])
+  await rail("Workbooks")
   await paste("imported", crew)
   check("Import… in the Workbooks part: a schema is used for the check only", [await marked(), await schemaList()], [["old"], ["schema:rules.schema.json"]])
 
@@ -189,8 +192,8 @@ try {
   check("closed and opened again: not checked", [await marked(), await panel()], [[], 0])
 
   await menu(/^Close editor/)
-  const inView = page.locator("main").getByRole("button", { name: "Import schema…" })
-  check("the empty view: Import schema… is disabled, and the reason is on screen and tied to it", [await inView.isDisabled(), await inView.getAttribute("aria-describedby"), await page.locator("#check-needs-workbook").isVisible()], [true, "check-needs-workbook", true])
+  const inView = page.locator("main").getByRole("button", { name: "Apply schema…" })
+  check("the empty view: Apply schema… is disabled, and the reason is on screen and tied to it", [await inView.isDisabled(), await inView.getAttribute("aria-describedby"), await page.locator("#check-needs-workbook").isVisible()], [true, "check-needs-workbook", true])
   await paste("orphan", crew)
   check("Import… with no workbook open: says so and imports nothing", [await said(/Open a workbook first/), (await stored()).includes("orphan.schema.json")], [true, false])
   await page.keyboard.press("Escape")
