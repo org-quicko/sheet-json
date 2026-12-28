@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
@@ -424,5 +424,22 @@ describe("the server that ships with the plugin", () => {
       await client.close()
     }
     expect(await read("o.schema.json")).toEqual(JSON.parse(def("after")))
+  })
+
+  it("starts from Codex's plugin cache and keeps its files in the project", async () => {
+    const plugin = new URL("../../../../resources/plugins/sheet-builder/", import.meta.url).pathname
+    const home = join(dir, "codex")
+    await cp(join(plugin, "server"), join(home, "plugins/cache/sheet-json/sheet-builder/1.0.0/server"), { recursive: true })
+    const project = join(dir, "project")
+    await mkdir(project)
+    const { mcpServers } = JSON.parse(await readFile(join(plugin, ".codex-plugin/mcp.json"), "utf8"))
+    const client = new Client({ name: "test", version: "0" })
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: mcpServers["sheet-tools"].args, cwd: project, env: { CODEX_HOME: home } }))
+    try {
+      expect((await call(client, "schema_create", { name: "report" })).isError).toBe(false)
+    } finally {
+      await client.close()
+    }
+    expect(await readdir(join(project, "sheet-json"))).toEqual(["report.schema.json"])
   })
 })

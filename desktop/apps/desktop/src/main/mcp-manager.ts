@@ -98,6 +98,7 @@ export class McpManager {
       activity: this.activity,
       error: this.error,
       claudeCodeCommand: `claude mcp add --transport http sheet-tools ${url} --header "Authorization: Bearer ${token}"`,
+      codexConfig: `[mcp_servers.sheet-tools]\nurl = "${url}"\nhttp_headers = { Authorization = "Bearer ${token}" }\n`,
       claudeDesktopConfig: JSON.stringify(
         { mcpServers: { "sheet-tools": { command: "npx", args: ["-y", "mcp-remote", url, "--header", `Authorization:Bearer ${token}`] } } },
         null,

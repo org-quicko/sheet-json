@@ -47,6 +47,8 @@ export interface McpStatus {
   requests: number
   activity: McpActivity[]
   claudeCodeCommand: string
+  /** The server as an entry for Codex's config.toml. */
+  codexConfig: string
   claudeDesktopConfig: string
   error?: string
 }

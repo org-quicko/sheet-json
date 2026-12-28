@@ -70,7 +70,7 @@ typed IPC surface: native dialogs to open a copy of a file and to export a copy.
 
 ## MCP server
 
-The desktop app runs a local MCP server over the workspace files for as long as it is open; there is nothing to switch on. It listens on `127.0.0.1:7421` only, requires a bearer token (kept in the app's settings, never shown; the **Claude Code** and **Claude Desktop** buttons in the sidebar card copy a ready-made connect command or config that includes it), and rejects browser origins.
+The desktop app runs a local MCP server over the workspace files for as long as it is open; there is nothing to switch on. It listens on `127.0.0.1:7421` only, requires a bearer token (kept in the app's settings, never shown; the **Claude Code**, **Codex** and **Claude Desktop** buttons in the sidebar card copy a ready-made connect command or config that includes it), and rejects browser origins.
 
 The workspace files are in IndexedDB in the app window, so the server reads and writes them through the window. The window must be open for the workspace tools to work.
 
@@ -85,7 +85,7 @@ The workspace files are in IndexedDB in the app window, so the server reads and 
 | `workbook_*` (15) | Read and edit workbook rows | `workbook_get`, `workbook_create` (empty, from a schema: the only way to make one), `workbook_add_rows` / `_update_rows` / `_remove_rows` / `_move_rows`, `workbook_add_items` / `_update_items` / `_remove_items` / `_move_items`, `workbook_read_block`, `workbook_find`, `workbook_validate` (needs `schema_file`), `workbook_import_csv` (rows into an existing table), `workbook_export_csv` |
 
 A workbook's structure is fixed by the schema it was made from: there are no tools to add, rename or remove its sheets, tables, lists or columns, only to edit, remove and reorder rows and items. Schema tools never change workbooks. Row tools accept an optional `schema_file` to convert values to the column types and to return the problems for the rows they touched.
-The sidebar card copies the connect command for Claude Code and a config snippet for Claude Desktop, and shows recent tool
+The sidebar card copies the connect command for Claude Code, an entry for `~/.codex/config.toml` for Codex (replace an earlier `[mcp_servers.sheet-tools]` entry, do not add a second one) and a config snippet for Claude Desktop, and shows recent tool
 calls. Files edited through MCP appear live in the app.
 
 Without the desktop app you can run the same tools over stdio against any folder:

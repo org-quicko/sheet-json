@@ -135,6 +135,20 @@ export function getCommands(): Command[] {
       },
     },
     {
+      id: "mcp.copy-codex",
+      group: "MCP",
+      label: "Copy Codex config",
+      enabled: () => !!st().platform?.mcp,
+      run: async () => {
+        const p = st().platform
+        const status = await p?.mcp?.status()
+        if (!p || !status) return
+        if (!status.running) return st().toast("Start the MCP server first", "error")
+        await p.copyText?.(status.codexConfig)
+        st().toast("Codex config copied. Paste it into ~/.codex/config.toml")
+      },
+    },
+    {
       id: "mcp.copy-desktop",
       group: "MCP",
       label: "Copy Claude Desktop config",

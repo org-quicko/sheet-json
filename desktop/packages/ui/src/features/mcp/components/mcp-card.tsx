@@ -22,7 +22,7 @@ export function useMcpStatus() {
 
 /**
  * Sidebar card for the local MCP server. The server runs whenever the app is open, so there is nothing to switch: it shows that it is
- * up, how to connect Claude, and the latest tool calls.
+ * up, how to connect Claude and Codex, and the latest tool calls.
  */
 export function McpCard() {
   const platform = usePlatform()
@@ -31,10 +31,10 @@ export function McpCard() {
   const [copied, setCopied] = useState("")
   if (!platform.mcp || !status) return null
 
-  const copy = async (label: string, value: string) => {
+  const copy = async (label: string, value: string, next = "") => {
     await platform.copyText?.(value)
     setCopied(label)
-    toast(`${label} copied`)
+    toast(`${label} copied${next}`)
     setTimeout(() => setCopied(""), 1500)
   }
 
@@ -51,6 +51,9 @@ export function McpCard() {
       <div className="mt-2 flex flex-wrap gap-1.5">
         <Button size="sm" onClick={() => copy("Claude Code command", status.claudeCodeCommand)}>
           {copied === "Claude Code command" ? <Check /> : <Copy />} Claude Code
+        </Button>
+        <Button size="sm" title="Copy the entry for ~/.codex/config.toml" onClick={() => copy("Codex config", status.codexConfig, ". Paste it into ~/.codex/config.toml")}>
+          {copied === "Codex config" ? <Check /> : <Copy />} Codex
         </Button>
         <Button size="sm" onClick={() => copy("Claude Desktop config", status.claudeDesktopConfig)}>
           {copied === "Claude Desktop config" ? <Check /> : <Copy />} Claude Desktop

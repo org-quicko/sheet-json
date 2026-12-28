@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "sheet-tools": {
+      "command": "node",
+      "args": [
+        "-e",
+        "const fs=require('fs'),path=require('path');const cache=path.join(process.env.CODEX_HOME||path.join(require('os').homedir(),'.codex'),'plugins','cache');const dirs=(d)=>{try{return fs.readdirSync(d).map((n)=>path.join(d,n))}catch{return[]}};const file=dirs(cache).flatMap(dirs).flatMap(dirs).map((d)=>path.join(d,'server','sheet-tools-mcp.mjs')).filter((f)=>fs.existsSync(f)).sort((a,b)=>fs.statSync(b).mtimeMs-fs.statSync(a).mtimeMs)[0];if(!file)throw new Error('sheet-tools-mcp.mjs is not in '+cache);process.argv=[process.argv[0],file,'--workspace',process.env.SHEET_TOOLS_WORKSPACE||'./sheet-json',...process.argv.slice(1)];import(require('url').pathToFileURL(file).href)"
+      ],
+      "env_vars": [
+        "CODEX_HOME",
+        "SHEET_TOOLS_WORKSPACE"
+      ]
+    }
+  }
+}
