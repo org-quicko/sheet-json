@@ -3,7 +3,6 @@ import { ConverterException } from "@in-org-quicko/core";
 import * as XLSX from "xlsx";
 import { WorkbookConverter } from "../../src/converters/WorkbookConverter";
 import { List, Table, Workbook } from "../../src/beans";
-import { WorkbookUtil } from "../../src/utils";
 
 // 2026-11-03T20:15:00Z, which is 2026-11-04 01:45 in Asia/Kolkata (UTC+05:30)
 const EPOCH = Date.UTC(2026, 10, 3, 20, 15, 0);
@@ -175,14 +174,6 @@ describe("WorkbookConverter", () => {
 
         it("reads a sheet with no cells as a sheet with no blocks", () => {
             expect(converter.toWorkbook(toBuffer([])).sheets[0].blocks).toEqual([]);
-        });
-
-        it("is what WorkbookUtil.fromXlsx and WorkbookUtil.toXlsx use", () => {
-            const xlsx = WorkbookUtil.toXlsx(buildWorkbook());
-            const workbook = WorkbookUtil.fromXlsx(XLSX.write(xlsx, { type: "buffer", bookType: "xlsx" }));
-
-            expect(xlsx.SheetNames).toEqual(["orders_sheet"]);
-            expect((workbook.sheets[0].blocks[0] as Table).rows[0]).toEqual([1, "first", EPOCH]);
         });
 
         it("throws a ConverterException for a block whose first cell isn't text", () => {

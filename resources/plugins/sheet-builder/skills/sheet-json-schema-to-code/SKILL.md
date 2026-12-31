@@ -58,7 +58,7 @@ const trade = TradesTableUtil.getRow(EquitySheetUtil.getTradesTable(sheet)!, 0)
 TradesRowUtil.getSellValue(trade)
 ```
 
-Use `safeParse` to get the problems as data instead of an exception. The generic utils of `@in-org-quicko/sheet-core` (`TableUtil`, `ListUtil`, `SheetUtil`, `WorkbookUtil.toXlsx`) work on the generated types too.
+Use `safeParse` to get the problems as data instead of an exception. The generic utils of `@in-org-quicko/sheet-core` (`TableUtil`, `ListUtil`, `SheetUtil`, `WorkbookUtil`) and `WorkbookConverter` work on the generated types too.
 
 Confirm the exact accessors against the generated files before writing usage code, since the names follow the schema.
 

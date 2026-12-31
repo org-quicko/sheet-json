@@ -1,19 +1,19 @@
 ---
 title: "XLSX import and export with Sheet.js"
 sidebarTitle: "XLSX Import & Export"
-description: "Read an XLSX file into a workbook with WorkbookUtil.fromXlsx and write a workbook as XLSX with WorkbookUtil.toXlsx."
+description: "Read an XLSX file into a workbook and write a workbook as XLSX with WorkbookConverter."
 ---
 
-`WorkbookUtil.fromXlsx` reads the bytes of an XLSX file and gives a workbook. `WorkbookUtil.toXlsx` converts a workbook to a SheetJS workbook, which you write with the `xlsx` package.
+`WorkbookConverter.toWorkbook` reads the bytes of an XLSX file and gives a workbook. `WorkbookConverter.toXlsx` converts a workbook to a SheetJS workbook, which you write with the `xlsx` package.
 
 ## Export to XLSX
 
 ```typescript
 import fs from 'fs';
 import * as XLSX from 'xlsx';
-import { WorkbookUtil } from '@in-org-quicko/sheet-core';
+import { WorkbookConverter } from '@in-org-quicko/sheet-core';
 
-const xlsxWorkbook = WorkbookUtil.toXlsx(workbook);
+const xlsxWorkbook = new WorkbookConverter().toXlsx(workbook);
 
 const buffer = XLSX.write(xlsxWorkbook, { type: 'buffer', bookType: 'xlsx' });
 fs.writeFileSync('orders.xlsx', buffer);
@@ -31,12 +31,13 @@ The converter writes each sheet as one tab:
 
 ```typescript
 import fs from 'fs';
-import { WorkbookUtil } from '@in-org-quicko/sheet-core';
+import { WorkbookConverter } from '@in-org-quicko/sheet-core';
 
-const workbook = WorkbookUtil.fromXlsx(fs.readFileSync('orders.xlsx'));
+const converter = new WorkbookConverter();
+const workbook = converter.toWorkbook(fs.readFileSync('orders.xlsx'));
 
 // Give the workbook a name
-const named = WorkbookUtil.fromXlsx(fs.readFileSync('orders.xlsx'), 'orders_workbook');
+const named = converter.toWorkbook(fs.readFileSync('orders.xlsx'), 'orders_workbook');
 ```
 
 If you do not give a name, the name is the title of the XLSX file. If the file has no title, the name is `workbook`.
@@ -50,7 +51,7 @@ The converter reads each tab as one sheet:
 - In a list, each line after the name is one item: the key in the first cell and the value in the second cell. A line without a key or without a value is ignored.
 - A tab with no cells becomes a sheet with no blocks.
 
-`fromXlsx` throws a `ConverterException` (from `@in-org-quicko/core`) if the file is not a valid workbook. For example, it throws when the first cell of a block is not text.
+`toWorkbook` throws a `ConverterException` (from `@in-org-quicko/core`) if the file is not a valid workbook. For example, it throws when the first cell of a block is not text.
 
 <Warning>
   Always end the name of a list with `list`, and do not end the name of a table with `list`. The converter uses only the name to find the type of a block.
@@ -72,8 +73,10 @@ The converter uses the time zone `Asia/Kolkata`.
 ## Round trip
 
 ```typescript
-const buffer = XLSX.write(WorkbookUtil.toXlsx(workbook), { type: 'buffer', bookType: 'xlsx' });
-const restored = WorkbookUtil.fromXlsx(buffer);
+const converter = new WorkbookConverter();
+
+const buffer = XLSX.write(converter.toXlsx(workbook), { type: 'buffer', bookType: 'xlsx' });
+const restored = converter.toWorkbook(buffer);
 ```
 
 The round trip keeps the workbook name, the rows and the items. It does not keep `metadata`. The sheet name becomes the tab name, which can be shorter than the original name.

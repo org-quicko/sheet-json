@@ -4,7 +4,7 @@ sidebarTitle: "WorkbookConverter"
 description: "API reference for WorkbookConverter, which converts the bytes of an XLSX file to a Sheet.js workbook and a workbook to a SheetJS workbook."
 ---
 
-`WorkbookConverter` converts between XLSX and a workbook. `WorkbookUtil.fromXlsx` and `WorkbookUtil.toXlsx` call it, so most code does not use the class directly.
+`WorkbookConverter` converts between XLSX and a workbook. Only this class imports the `xlsx` package, so a browser bundle that does not use it does not include `xlsx`.
 
 ## Import
 

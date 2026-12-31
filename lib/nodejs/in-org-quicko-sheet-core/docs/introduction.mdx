@@ -29,7 +29,7 @@ Each object has an `@entity` property (`workbook`, `sheet`, `table` or `list`), 
     `WorkbookUtil`, `SheetUtil`, `TableUtil`, `ListUtil` and `ItemUtil` read and change sheets, blocks, rows and items.
   </Card>
   <Card title="XLSX round trip" icon="file-spreadsheet">
-    `WorkbookUtil.fromXlsx(buffer)` reads an XLSX file. `WorkbookUtil.toXlsx(workbook)` gives a SheetJS workbook that you can write.
+    `WorkbookConverter.toWorkbook(buffer)` reads an XLSX file. `WorkbookConverter.toXlsx(workbook)` gives a SheetJS workbook that you can write.
   </Card>
 </CardGroup>
 

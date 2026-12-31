@@ -21,7 +21,7 @@ npm install @in-org-quicko/sheet-core zod
 A workbook is plain JSON. Each bean (`Workbook`, `Sheet`, `Table`, `List`, `Item`) is a zod schema and a TypeScript type with the same name. The util classes have the methods of the 2.x classes, with the object as the first parameter.
 
 ```ts
-import { ItemUtil, List, ListUtil, SheetUtil, Table, TableUtil, Workbook, WorkbookUtil } from "@in-org-quicko/sheet-core";
+import { ItemUtil, List, ListUtil, SheetUtil, Table, TableUtil, Workbook, WorkbookConverter, WorkbookUtil } from "@in-org-quicko/sheet-core";
 
 // Throws a ZodError if the JSON is not a valid workbook. Use safeParse to get the problems as data.
 const workbook: Workbook = Workbook.parse(json);
@@ -36,7 +36,7 @@ const list = SheetUtil.getBlock(sheet, "summary_list") as List;
 ListUtil.addItem(list, ItemUtil.create("total_orders", 2));
 ItemUtil.getValue(ListUtil.getItem(list, "total_orders")!); // 2
 
-const xlsx = WorkbookUtil.toXlsx(workbook); // a SheetJS workbook
+const xlsx = new WorkbookConverter().toXlsx(workbook); // a SheetJS workbook
 ```
 
 To get beans and typed getters and setters for one workbook, use [`@in-org-quicko/sheet-generator`](../in-org-quicko-sheet-generator/).
@@ -59,6 +59,6 @@ Version 1 of the new package replaces the `class-transformer` and `class-validat
 | `getName()`, `getEntity()`, `getMetadata()` | The `name`, `@entity` and `metadata` properties |
 
 The value of an item is now an `ItemValue`: a string, a number, a boolean, `null`, or an array of strings, numbers, booleans and `null`. `undefined` is not a valid value. Use `null` for an item with no value. `Item` rejects an object as a value, and an array that contains an object or an array.
-| `Workbook.fromXlsx(buffer)`, `Workbook.toXlsx(workbook)` | `WorkbookUtil.fromXlsx(buffer)`, `WorkbookUtil.toXlsx(workbook)` |
+| `Workbook.fromXlsx(buffer)`, `Workbook.toXlsx(workbook)` | `new WorkbookConverter().toWorkbook(buffer)`, `new WorkbookConverter().toXlsx(workbook)` |
 
 `reflect-metadata` and the `experimentalDecorators` and `emitDecoratorMetadata` compiler options are not necessary. The `Row` and `Column` classes are removed, and there is no bean in their place. A row is an array of cells, and a column from `getColumns` is an array with the column name first.
