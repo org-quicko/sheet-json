@@ -13,7 +13,7 @@ jsonToSchemaProgram
     .name('json-to-schema')
     .alias('j2s')
     .description('Generate JSON schema from JSON file or directory')
-    .version('1.0.0')
+    .version('1.1.0')
     .requiredOption('-i, --input <path>', 'Input JSON file or directory')
     .requiredOption('-o, --output <path>', 'Output directory for generated schema')
     .action(async (options) => {

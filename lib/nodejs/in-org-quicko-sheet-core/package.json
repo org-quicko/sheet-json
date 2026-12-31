@@ -1,6 +1,6 @@
 {
 	"name": "@in-org-quicko/sheet-core",
-	"version": "1.0.0",
+	"version": "2.0.0",
 	"description": "TypeScript toolkit with zod schemas for a spreadsheet-like data structure & related utilities for modern internet applications.",
 	"author": "Quicko <developer@quicko.org.in>",
 	"main": "dist/cjs/index.cjs",
