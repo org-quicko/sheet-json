@@ -65,6 +65,8 @@ Each generated bean (`OrdersWorkbook`, `OrdersSheet`, `OrdersTable`, `OrdersRow`
 
 The generated beans apply the field rules of the JSON schema: the type, `null` in the type, `enum`, `pattern`, `minLength`, `maxLength`, `minimum` and `maximum`. A row must have one cell for each column of the table.
 
+You can add a column at the end of a table before its consumers generate their beans again. When a bean parses a table, it drops the columns that come after the last column of its schema. A consumer that parses a workbook and saves the result loses those columns. A column that is missing, renamed or in a different position fails validation. `addRow` and `replaceRow` reject a row with extra cells.
+
 Ensure your IDE recognizes the generated directory as part of your project's source paths. Do not edit the generated files. Change the JSON schema and generate again.
 
 ### Example

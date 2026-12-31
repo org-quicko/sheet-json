@@ -308,6 +308,31 @@ describe("ObjectGeneratorUtil", () => {
 		expect(issuePaths(OrdersTable, table).sort()).toEqual(["header.0", "rows.0"]);
 	});
 
+	it("drops the columns after the last column of the schema", async () => {
+		const { OrdersWorkbook } = await generateOrders();
+		const json = structuredClone(ORDERS_JSON) as any;
+		json.sheets[0].blocks[0].header.push("delivery_mode");
+		json.sheets[0].blocks[0].rows[0].push("express");
+
+		expect(OrdersWorkbook.parse(json)).toEqual(ORDERS_JSON);
+	});
+
+	it("rejects a new column that is not at the end", async () => {
+		const { OrdersTable } = await generateOrders();
+		const table = structuredClone(ORDERS_JSON.sheets[0].blocks[0]) as any;
+		table.header.splice(1, 0, "delivery_mode");
+
+		expect(issuePaths(OrdersTable, table)).toEqual(["header.1", "header.2"]);
+	});
+
+	it("rejects a row with extra cells in addRow and replaceRow", async () => {
+		const { OrdersTable, OrdersTableUtil } = await generateOrders();
+		const table = OrdersTable.parse(ORDERS_JSON.sheets[0].blocks[0]);
+
+		expect(() => OrdersTableUtil.addRow(table, ["ORD-2", 120, false, "express"])).toThrow();
+		expect(() => OrdersTableUtil.replaceRow(table, 0, ["ORD-2", 120, false, "express"])).toThrow();
+	});
+
 	it("rejects a list item with a key that the schema does not have, or with a value of a different type", async () => {
 		const { SummaryList } = await generateOrders();
 		const list = { ...ORDERS_JSON.sheets[0].blocks[1], items: [{ total_orders: 1 }, { unknown_key: 1 }, { generated_by: 2 }] };

@@ -31,10 +31,11 @@ export class TableGeneratorUtil {
 import { z } from "zod";
 import { ${rowName} } from "./${rowName}";
 
+/** Parsing drops the columns after the last column of the schema. */
 export const ${tableName} = Table.extend({
 	name: z.literal(${GeneratorUtil.literal(blockName)}),
-	header: z.tuple([${header.map((column) => `z.literal(${GeneratorUtil.literal(column)})`).join(", ")}]),
-	rows: z.array(${rowName}).nullish().transform((rows) => rows ?? []),
+	header: z.array(z.unknown()).transform((names) => names.slice(0, ${header.length})).pipe(z.tuple([${header.map((column) => `z.literal(${GeneratorUtil.literal(column)})`).join(", ")}])),
+	rows: z.array(z.array(z.unknown()).transform((cells) => cells.slice(0, ${header.length})).pipe(${rowName})).nullish().transform((rows) => rows ?? []),
 });
 
 export type ${tableName} = z.infer<typeof ${tableName}>;

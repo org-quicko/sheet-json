@@ -4,10 +4,11 @@ import { Table, TableUtil } from "@in-org-quicko/sheet-core";
 import { z } from "zod";
 import { MoviesRow } from "./MoviesRow";
 
+/** Parsing drops the columns after the last column of the schema. */
 export const MoviesTable = Table.extend({
 	name: z.literal("movies_table"),
-	header: z.tuple([z.literal("movie_id"), z.literal("title"), z.literal("release_year"), z.literal("director"), z.literal("genre"), z.literal("runtime_minutes"), z.literal("average_rating"), z.literal("vote_count")]),
-	rows: z.array(MoviesRow).nullish().transform((rows) => rows ?? []),
+	header: z.array(z.unknown()).transform((names) => names.slice(0, 8)).pipe(z.tuple([z.literal("movie_id"), z.literal("title"), z.literal("release_year"), z.literal("director"), z.literal("genre"), z.literal("runtime_minutes"), z.literal("average_rating"), z.literal("vote_count")])),
+	rows: z.array(z.array(z.unknown()).transform((cells) => cells.slice(0, 8)).pipe(MoviesRow)).nullish().transform((rows) => rows ?? []),
 });
 
 export type MoviesTable = z.infer<typeof MoviesTable>;
