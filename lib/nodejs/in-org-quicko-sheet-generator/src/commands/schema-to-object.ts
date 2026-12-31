@@ -13,7 +13,7 @@ schemaToObjectProgram
     .name('schema-to-objects')
     .alias('s2o')
     .description('Generate zod beans and util classes from JSON schema file or directory')
-    .version('1.0.0')
+    .version('1.1.0')
     .requiredOption('-i, --input <path>', 'Input schema file or directory')
     .requiredOption('-o, --output <path>', 'Output directory for generated TypeScript files')
     .action((options) => {

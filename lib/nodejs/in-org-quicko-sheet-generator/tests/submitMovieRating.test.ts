@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { submitMovieRating } from "../examples/moviespace/submitMovieRating";
-import { WorkbookUtil } from "@in-org-quicko/sheet-core";
+import { WorkbookConverter } from "@in-org-quicko/sheet-core";
 import {
 	MoviesRowUtil, MoviesSheetUtil, MoviesWorkbook, MoviesWorkbookUtil,
 	RatingsRowUtil, RatingsSheetUtil, SummaryListUtil,
@@ -39,7 +39,7 @@ describe("MovieSpace", () => {
 		expect(MoviesRowUtil.getAverageRating(movie)).toBe((8 + 9 + vote.rating) / 3);
 		const ratings = RatingsSheetUtil.getRatingsTable(MoviesWorkbookUtil.getRatingsSheet(result)!)!;
 		expect(ratings.rows.some((row) => RatingsRowUtil.getReview(row) === vote.review)).toBe(true);
-		expect(WorkbookUtil.toXlsx(result).SheetNames).toEqual(result.sheets.map((sheet) => sheet.name));
+		expect(new WorkbookConverter().toXlsx(result).SheetNames).toEqual(result.sheets.map((sheet) => sheet.name));
 	});
 
 	it("rejects votes for missing films", () => {

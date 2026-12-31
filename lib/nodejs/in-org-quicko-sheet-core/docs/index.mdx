@@ -73,13 +73,15 @@ Sheet.js (`@in-org-quicko/sheet-core`) keeps spreadsheet data as plain JSON. A w
     ```typescript
     import fs from 'fs';
     import * as XLSX from 'xlsx';
-    import { WorkbookUtil } from '@in-org-quicko/sheet-core';
+    import { WorkbookConverter } from '@in-org-quicko/sheet-core';
+
+    const converter = new WorkbookConverter();
 
     // Import
-    const imported = WorkbookUtil.fromXlsx(fs.readFileSync('report.xlsx'));
+    const imported = converter.toWorkbook(fs.readFileSync('report.xlsx'));
 
     // Export
-    const buffer = XLSX.write(WorkbookUtil.toXlsx(imported), { type: 'buffer', bookType: 'xlsx' });
+    const buffer = XLSX.write(converter.toXlsx(imported), { type: 'buffer', bookType: 'xlsx' });
     ```
   </Step>
 </Steps>

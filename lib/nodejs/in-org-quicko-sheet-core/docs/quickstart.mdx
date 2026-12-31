@@ -146,17 +146,20 @@ ItemUtil.getValue(currency);        // 'INR'
 
 <Step title="Export to XLSX">
 
-`WorkbookUtil.toXlsx` gives a SheetJS workbook. Write it with `XLSX.write`.
+`WorkbookConverter.toXlsx` gives a SheetJS workbook. Write it with `XLSX.write`.
 
 ```typescript
 import fs from 'fs';
 import * as XLSX from 'xlsx';
+import { WorkbookConverter } from '@in-org-quicko/sheet-core';
 
-const buffer = XLSX.write(WorkbookUtil.toXlsx(workbook), { type: 'buffer', bookType: 'xlsx' });
+const converter = new WorkbookConverter();
+
+const buffer = XLSX.write(converter.toXlsx(workbook), { type: 'buffer', bookType: 'xlsx' });
 fs.writeFileSync('orders.xlsx', buffer);
 
 // Read it again
-const imported = WorkbookUtil.fromXlsx(fs.readFileSync('orders.xlsx'));
+const imported = converter.toWorkbook(fs.readFileSync('orders.xlsx'));
 ```
 
 </Step>

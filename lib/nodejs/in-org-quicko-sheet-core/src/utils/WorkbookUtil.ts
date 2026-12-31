@@ -1,12 +1,12 @@
-import * as XLSX from "xlsx";
-import { WorkbookConverter } from "../converters/WorkbookConverter";
 import { Workbook } from "../beans";
 
 /**
- * Functions to read and change the sheets of a {@link Workbook}, and to convert it from and to XLSX.
+ * Functions to read and change the sheets of a {@link Workbook}.
  *
  * @remarks
  * The functions change the workbook that you give. They do not make a copy.
+ *
+ * To convert a workbook from and to XLSX, use `WorkbookConverter`.
  *
  * @example
  * ```ts
@@ -102,49 +102,6 @@ export class WorkbookUtil {
 			throw new RangeError(`Sheet with name '${name}' not found`);
 		}
 		workbook.sheets.splice(index, 1);
-	}
-
-	/**
-	 * Reads a workbook from the bytes of an XLSX file.
-	 *
-	 * @remarks
-	 * {@link WorkbookConverter} gives the layout that the XLSX file must have.
-	 *
-	 * @param buffer - The bytes of the XLSX file.
-	 * @param name - The name of the workbook. The default is the title of the XLSX file, or
-	 * `"workbook"` if the file has no title.
-	 * @returns The workbook.
-	 *
-	 * @throws ConverterException
-	 * Thrown when the file is not a valid workbook.
-	 *
-	 * @example
-	 * ```ts
-	 * import { readFileSync } from "node:fs";
-	 * import { WorkbookUtil } from "@in-org-quicko/sheet-core";
-	 *
-	 * const workbook = WorkbookUtil.fromXlsx(readFileSync("sales.xlsx"), "sales_workbook");
-	 * ```
-	 */
-	static fromXlsx(buffer: Buffer, name?: string): Workbook {
-		return new WorkbookConverter().toWorkbook(buffer, name);
-	}
-
-	/**
-	 * Converts a workbook to a SheetJS workbook, which SheetJS can write as an XLSX file.
-	 * @param workbook - The workbook to convert.
-	 * @returns The SheetJS workbook.
-	 *
-	 * @example
-	 * ```ts
-	 * import { WorkbookUtil } from "@in-org-quicko/sheet-core";
-	 * import * as XLSX from "xlsx";
-	 *
-	 * XLSX.writeFile(WorkbookUtil.toXlsx(workbook), "sales.xlsx");
-	 * ```
-	 */
-	static toXlsx(workbook: Workbook): XLSX.WorkBook {
-		return new WorkbookConverter().toXlsx(workbook);
 	}
 
 	/** Gets the index of the sheet with the given name, or -1. Case is ignored. */

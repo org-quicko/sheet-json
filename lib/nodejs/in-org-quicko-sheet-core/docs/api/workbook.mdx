@@ -143,40 +143,9 @@ Throws a `RangeError` if the workbook does not have the sheet.
 
 ---
 
-### `fromXlsx(buffer, name?)`
-
-```ts
-static fromXlsx(buffer: Buffer, name?: string): Workbook
-```
-
-Reads a workbook from the bytes of an XLSX file.
-
-<ParamField path="buffer" type="Buffer" required>
-  The bytes of the XLSX file.
-</ParamField>
-
-<ParamField path="name" type="string">
-  The name of the workbook. The default is the title of the XLSX file, or `workbook` if the file has no title.
-</ParamField>
-
-Throws a `ConverterException` if the file is not a valid workbook.
-
----
-
-### `toXlsx(workbook)`
-
-```ts
-static toXlsx(workbook: Workbook): XLSX.WorkBook
-```
-
-Converts a workbook to a SheetJS workbook. Write the result with `XLSX.write` or `XLSX.writeFile`.
-
----
-
 ## Example
 
 ```ts
-import * as XLSX from 'xlsx';
 import { SheetUtil, Workbook, WorkbookUtil } from '@in-org-quicko/sheet-core';
 
 const workbook = WorkbookUtil.create('orders_workbook');
@@ -192,8 +161,6 @@ WorkbookUtil.removeSheet(workbook, 'orders_sheet');
 workbook.sheets.length; // 1
 
 Workbook.parse(workbook);
-
-const buffer = XLSX.write(WorkbookUtil.toXlsx(workbook), { type: 'buffer', bookType: 'xlsx' });
 ```
 
-See [XLSX import and export](/guides/xlsx-import-export) for the rules of the conversion.
+To convert a workbook from and to XLSX, use [WorkbookConverter](/api/workbook-converter).

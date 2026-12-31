@@ -12,7 +12,7 @@ excelToSchemaProgram
     .name('excel-to-schema')
     .alias('e2s')
     .description('Generate JSON schema from Excel file')
-    .version('1.0.0')
+    .version('1.1.0')
     .requiredOption('-i, --input <path>', 'Input Excel file (.xlsx) or directory')
     .requiredOption('-o, --output <path>', 'Output directory for generated schema')
     .action(async (options) => {
